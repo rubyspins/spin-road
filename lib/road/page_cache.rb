@@ -1,0 +1,218 @@
+# Road page cache: rendered HTML pages kept in each worker's memory, gzipped once for
+# the clients that take gzip, and dropped all at once when the app's data changes.
+#
+#   require "road/page_cache"
+#   require "road/sqlite"                         # only for Road::SQLiteVersion
+#
+#   class App < Road
+#     DATA = Road::SQLiteVersion.new("app.sqlite3")
+#     page_cache(megabytes: 64) { DATA.version }  # an Integer that changes with the data
+#
+#     get "/rooms/:id(int)" do |id|
+#       halt 404 unless member?(id)               # access checks stay outside
+#       cached_page(etag: true, vary: ["turbo-frame"]) do
+#         html render_room(id)                    # queries and rendering go inside
+#       end
+#     end
+#   end
+#
+# A page is kept per request: GET or HEAD, path and query, Cookie, Accept, Host,
+# X-Forwarded-Proto, whether the client takes gzip, and the request headers named in
+# vary:. A hit replays the body and its content-type, cache-control, vary,
+# content-language and content-encoding, skipping the block. A page is kept only when
+# the block answers 200 text/html, sets no cookie and leaves the session as it was.
+# The version block runs before each lookup and again before a page is kept, so a
+# change committed while the page rendered is never kept. etag: true adds a weak ETag
+# of the HTML and answers 304 to a matching If-None-Match, cached or not. Each worker
+# keeps at most megabytes of pages (oldest dropped first) and pages of at most 1 MB;
+# megabytes: 0, or no page_cache call, renders every time.
+require_relative "../road"
+require_relative "conditional_get"
+require_relative "gzip"
+require "openssl"
+
+class Road
+  class Response
+    def cookie_count = @cookies.length
+  end
+
+  class PageCache
+    MAX_ENTRY_BYTES = 1_048_576
+    MAX_KEY_BYTES = 4096
+    KEPT_HEADERS = ["content-type", "cache-control", "vary", "content-language"].freeze
+
+    class Entry
+      attr_reader :body, :headers, :etag, :size
+
+      def initialize(body, headers, etag, size)
+        @body = body
+        @headers = headers
+        @etag = etag
+        @size = size
+      end
+    end
+
+    attr_reader :budget
+
+    def initialize(megabytes, version)
+      raise ArgumentError, "page_cache megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
+      @budget = megabytes * 1_048_576
+      @version = version
+      @lock = Road::Lock.new
+      @entries = {}
+      @bytes = 0
+      @pid = 0
+      @seen = -1
+    end
+
+    def enabled? = @budget > 0
+
+    # The app's data version now.
+    def version
+      now = @version.call
+      raise TypeError, "page_cache version must be an Integer" unless now.is_a?(Integer)
+      now
+    end
+
+    def read(key, version)
+      @lock.synchronize do
+        settle(version)
+        @entries[key]
+      end
+    end
+
+    # Keeps entry when the data did not change between before (read before rendering)
+    # and after (read once the page was rendered).
+    def write(key, before, after, entry)
+      size = key.bytesize + entry.size + 256
+      @lock.synchronize do
+        settle(after)
+        return false if before != after || @entries.key?(key)
+        return false if key.bytesize > MAX_KEY_BYTES || size > MAX_ENTRY_BYTES || size > @budget
+        while !@entries.empty? && @bytes + size > @budget
+          oldest = @entries.keys.first
+          @bytes -= @entries.delete(oldest).size + oldest.bytesize + 256
+        end
+        @entries[key] = entry
+        @bytes += size
+        true
+      end
+    end
+
+    def count = @lock.synchronize { @entries.length }
+    def bytes = @lock.synchronize { @bytes }
+
+    private
+
+    # Under the lock: a forked worker starts empty, and a new version empties the cache.
+    def settle(version)
+      if @pid != Process.pid
+        @entries = {}
+        @bytes = 0
+        @pid = Process.pid
+        @seen = -1
+      end
+      return if version == @seen
+      @entries = {}
+      @bytes = 0
+      @seen = version
+    end
+  end
+
+  class Router
+    attr_accessor :page_cache
+  end
+
+  class << self
+    # Turns on the page cache for this app's cached_page calls. The block returns an
+    # Integer that changes whenever any cached page may change; see the top of this file.
+    def page_cache(megabytes: 64, &version)
+      raise ArgumentError, "page_cache needs a block that returns the data version" if version.nil?
+      router.page_cache = PageCache.new(megabytes, version)
+      nil
+    end
+
+    # Serves the page the block renders from the page cache, or renders and keeps it.
+    def cached_page(etag: false, vary: [])
+      cache = router.page_cache
+      method = request_method
+      if cache.nil? || !cache.enabled? || (method != "GET" && method != "HEAD")
+        yield
+        return cached_page_finish(etag, vary, etag ? cached_page_tag(res.body) : "")
+      end
+
+      gzip = Gzip.accepted?(header("accept-encoding"))
+      key = cached_page_key(gzip, vary)
+      before = cache.version
+      entry = cache.read(key, before)
+      unless entry.nil?
+        cached_page_replay(entry, gzip)
+        return cached_page_finish(etag, vary, entry.etag)
+      end
+
+      cookies_before = res.cookie_count
+      session_before = session.dup
+      yield
+      response = res
+      html = response.body
+      keep = response.status == 200 && response.headers["content-type"].to_s.start_with?("text/html") && !html.empty? &&
+             response.cookie_count == cookies_before && session == session_before && response.file_path.nil? &&
+             response.stream_block.nil? && response.events_block.nil? && !response.headers.key?("content-encoding")
+      return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "") unless keep
+      body = gzip ? Gzip.compress(html) : html
+      return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "") if body.empty?
+      cached_page_vary(vary)
+      kept = []
+      size = body.bytesize
+      PageCache::KEPT_HEADERS.each do |name|
+        value = response.headers[name]
+        next if value.nil?
+        kept << [name, value]
+        size += name.bytesize + value.bytesize
+      end
+      entry = PageCache::Entry.new(body, kept, cached_page_tag(html), size)
+      cache.write(key, before, cache.version, entry)
+      cached_page_replay(entry, gzip)
+      cached_page_finish(etag, [], entry.etag)
+    end
+
+    # The response for a kept page: its body, headers and encoding.
+    def cached_page_replay(entry, gzip)
+      response = res
+      response.html(entry.body)
+      entry.headers.each { |pair| response[pair[0]] = pair[1] }
+      response["content-encoding"] = "gzip" if gzip
+      nil
+    end
+
+    def cached_page_key(gzip, vary)
+      key = +"#{path}\n#{req.query_string}\n#{header("cookie")}\n#{header("accept")}\n#{header("host")}\n" \
+             "#{header("x-forwarded-proto")}\n#{gzip ? "gzip" : "identity"}"
+      vary.each { |name| key << "\n" << header(name).to_s }
+      key
+    end
+
+    # Adds the vary: headers and Accept-Encoding to the response's Vary.
+    def cached_page_vary(vary)
+      names = []
+      res.headers["vary"].to_s.split(",").each do |name|
+        name = name.strip.downcase
+        names << name unless name.empty? || names.include?(name)
+      end
+      (vary + ["accept-encoding"]).each do |name|
+        name = name.downcase
+        names << name unless names.include?(name)
+      end
+      res["vary"] = names.join(", ")
+      nil
+    end
+
+    def cached_page_tag(html) = html.empty? ? "" : OpenSSL::Digest::SHA256.hexdigest(html)[0, 32]
+
+    def cached_page_finish(etag, vary, tag)
+      cached_page_vary(vary) unless vary.empty?
+      etag(tag, weak: true) if etag && !tag.empty?
+      nil
+    end
+  end
+end

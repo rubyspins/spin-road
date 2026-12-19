@@ -109,3 +109,22 @@ while scan.step
 end
 [put, scan].each(&:close)
 db.close
+
+# Road::SQLiteVersion changes after another connection commits, and only then.
+watch = Road::SQLiteVersion.new(path)
+writer = Road::SQLite.new(path)
+first = watch.version
+same = watch.version
+writer.exec("INSERT INTO notes (title, n) VALUES ('version', 1)")
+after_write = watch.version
+read = writer.prepare("SELECT count(*) FROM notes")
+read.step
+read.reset
+read.close
+after_read = watch.version
+writer.exec("BEGIN")
+writer.exec("UPDATE notes SET n = n + 1")
+writer.exec("ROLLBACK")
+after_rollback = watch.version
+puts "data version: same=#{same == first} write=#{after_write != first} read=#{after_read == after_write} rollback=#{after_rollback == after_write}"
+writer.close

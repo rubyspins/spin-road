@@ -17,3 +17,4 @@ write after a reset read: ok
 closed
 mixed i:INTEGER=-7 f:FLOAT=2.5 t:TEXT="ü" n:NULL=nil twice:INTEGER=-14
 mixed i:NULL=nil f:FLOAT=-0.125 t:NULL=nil n:TEXT="x" twice:NULL=nil
+data version: same=true write=true read=true rollback=true

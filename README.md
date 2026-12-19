@@ -13,7 +13,8 @@ to read like Sinatra, cover what Roda apps use, and stay plain enough for an age
   output must match byte for byte (`bin/probe`).
 - **The Roda features apps use, without metaprogramming:** routes with typed segments,
   `on`/`mount`, filters, JSON returns, cookies, signed sessions and CSRF, `default_headers`,
-  CORS, request logs, multipart uploads, static files and precompiled ERB views.
+  CORS, request logs, multipart uploads, static files, precompiled ERB views, and a gzipped
+  in-memory page cache that empties when the data changes.
 - **Small and constant-memory:** a native app idles at about 3.5 MB RSS, and a 1 GB upload
   and download peaks at 42 MB (`bin/membench`).
 
