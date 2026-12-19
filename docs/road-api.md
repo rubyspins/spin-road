@@ -488,6 +488,48 @@ their endpoints. Booleans accept exactly `"true"`, `"false"`, `"1"`, and `"0"`.
 An invalid value raises `Road::TypedParams::Invalid`. The exception exposes the
 field name through `field` and omits the raw value from its message.
 
+## Page cache and gzip
+
+Require `road/page_cache` to keep rendered HTML pages in each worker's memory.
+Give `page_cache` a block that returns an Integer that changes whenever any cached
+page may change; for SQLite, `Road::SQLiteVersion` reads `PRAGMA data_version` on a
+read-only connection of its own, which changes after any other connection commits.
+Wrap a page's queries and rendering in `cached_page`, after its access checks.
+
+```ruby
+require "road/page_cache"
+require "road/sqlite"
+
+class App < Road
+  DATA = Road::SQLiteVersion.new("app.sqlite3")
+  page_cache(megabytes: 64) { DATA.version }
+
+  get "/rooms/:id(int)" do |id|
+    halt 404 unless member?(id)
+    cached_page(etag: true, vary: ["turbo-frame"]) { html render_room(id) }
+  end
+end
+```
+
+- A page is kept per GET or HEAD request: path and query, `Cookie`, `Accept`, `Host`,
+  `X-Forwarded-Proto`, whether the client takes gzip, and the headers named in `vary:`,
+  which are also added to the response's `Vary` with `Accept-Encoding`.
+- A hit skips the block and replays the body with its `content-type`, `cache-control`,
+  `vary` and `content-language`. Clients that take gzip get it compressed once, when the
+  page was kept.
+- Only 200 `text/html` answers that set no cookie and leave the session as it was are
+  kept. Files, streams and halts are never kept.
+- The version is read before the lookup and again before a page is kept, so a change
+  committed while it rendered is not kept. A new version empties the worker's cache.
+- `etag: true` adds a weak ETag of the HTML and answers a matching `If-None-Match` with
+  304, from the cache or not.
+- Each worker keeps at most `megabytes` of pages, oldest dropped first, and none over
+  1 MB. `megabytes: 0` renders every time. Forked workers start empty.
+
+`road/gzip` is usable on its own: `Road::Gzip.compress(bytes)` returns gzip bytes,
+the same on both runtimes (zlib natively, `Zlib` on CRuby), and
+`Road::Gzip.accepted?(header("accept-encoding"))` says whether the client takes gzip.
+
 ## Conditional GET and HEAD
 
 Require `road/conditional_get` to enable `etag(tag, weak: false)`. Call it in a

@@ -82,4 +82,37 @@ class Road
       end
     end
   end
+
+  # The data version of a SQLite database, for page_cache: an Integer that changes after
+  # any other connection commits, from this process or another. It reads PRAGMA
+  # data_version on a read-only connection of its own (one per process, shared by its
+  # threads under a lock), which never writes, so every commit counts.
+  #
+  #   DATA = Road::SQLiteVersion.new("app.sqlite3")
+  #   page_cache { DATA.version }
+  class SQLiteVersion
+    def initialize(path)
+      @path = path.to_s
+      @db = nil
+      @st = nil
+      @pid = 0
+      @lock = Road::Lock.new
+    end
+
+    def version
+      @lock.synchronize do
+        if @pid != Process.pid || @db.nil?
+          @db = Road::SQLite.new(@path, readonly: true) # a forked child opens its own
+          @st = @db.prepare("PRAGMA data_version")
+          @pid = Process.pid
+        end
+        st = @st
+        st.reset
+        raise Road::SQLiteError, "PRAGMA data_version returned no row" unless st.step
+        value = st.int(0)
+        st.reset
+        value
+      end
+    end
+  end
 end

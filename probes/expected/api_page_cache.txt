@@ -1,0 +1,12 @@
+gzip miss: 200 text/html; charset=utf-8 vary=cookie, turbo-frame, accept-encoding etag=W/"69517bcf2350ebc91b7dc52b4ac2ccae"
+gzip bytes: 79 sha256=4f2ebf2c0f26c28d3b4a995db4052ec22d100e0484a51cb3f55590c5ad174e32
+gzip hit: 200 vary=cookie, turbo-frame, accept-encoding etag=W/"69517bcf2350ebc91b7dc52b4ac2ccae"
+identity: 2628 bytes, etag=W/"69517bcf2350ebc91b7dc52b4ac2ccae"
+keys: cookie and vary headers are kept apart
+version 2: 200 etag=W/"42cecfd8b5693e9b533e26a7bed6dfc6"
+not kept: cookies, 404, text
+session: kept only when the page leaves it as it was
+budget: oldest page dropped at 1 MB
+megabytes 0: renders every time, etag W/"bc0cbaf575afe0bf2c3d97dda9738fa6"
+gzip of "hello": 1f8b0800000000000003cb48cdc9c9070086a6103605000000
+Rack: 200 gzip
