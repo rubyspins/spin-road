@@ -1,3 +1,4 @@
+mp3: audio/mpeg
 gzip: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-encoding: gzip | content-type: text/css; charset=utf-8 | content-length: 51] 51 bytes sum=13351254
 identity: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-type: text/css; charset=utf-8 | content-length: 880] 880 bytes sum=2235248
 gzip;q=0: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-type: text/css; charset=utf-8 | content-length: 880] 880 bytes sum=2235248
