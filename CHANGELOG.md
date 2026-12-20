@@ -12,6 +12,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- `road/cable`: opt-in Action Cable JSON protocol (`actioncable-v1-json`) over `Road::WebSocket`. `cable(handler, origin:)` negotiates the subprotocol and checks `Origin` (403 on mismatch); `Road::Cable::Connection` handles welcome, 3 s ping ticks, 16 KB / bad-JSON closes (1009/1003), subscription registry (32 limit, duplicate confirm, reject, unsubscribe, close cleanup), `deliver`/`deliver_json` and `disconnect`, calling subclass hooks `connected`, `alive?`, `subscribed`, `perform` and `unsubscribed`.
 - `memo(:key) { ... }` works a value out once per request: later calls in the same request return it without running the block, each worker thread keeps its own, and every request starts empty.
 - `road/static_cache`: `cached_static "/assets", "public/assets"` serves fingerprinted files from each worker's memory, read once and gzipped once, with `cache-control: public, max-age=31536000, immutable` and `vary: accept-encoding` when gzip makes them smaller. Range requests, files over 1 MB and files that no longer fit (`megabytes: 32`, `entries: 1024`) are sent from disk as `static` does.
 - `Road.content_type_for(file)` gives a file name's Content-Type from `MIME_TYPES`, which now knows `mp3`.
