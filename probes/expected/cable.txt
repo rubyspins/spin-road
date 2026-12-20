@@ -1,0 +1,21 @@
+bad origin: HTTP/1.1 403 Forbidden
+bad array origin: HTTP/1.1 403 Forbidden
+array origin ok: HTTP/1.1 101 Switching Protocols sec-websocket-protocol: actioncable-v1-json
+default cable confirm: confirm_subscription
+good origin: HTTP/1.1 101 Switching Protocols sec-websocket-protocol: actioncable-v1-json
+welcome: welcome
+ping: true
+room sub: confirm_subscription
+repeat sub: confirm_subscription
+echo: {"echo":"hi"}
+broadcast: "html:hello"
+json sub: confirm_subscription
+deliver_json: {"n":42}
+bad identifiers rejected
+kicked: reject_subscription true
+still open: confirm_subscription
+unsubscribed: {"items":["RoomChannel","JsonChannel","HeartbeatChannel"]}
+over 32: reject_subscription
+damaged commands closed with 1003/1009
+remote disconnect: disconnect reason=remote reconnect=true code=1000
+tick disconnect: disconnect reason=unauthorized reconnect=false code=1000

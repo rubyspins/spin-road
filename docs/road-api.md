@@ -296,7 +296,7 @@ on Spinel, and the table says what Road does instead.
 | --- | --- | --- | --- | --- |
 | Streaming / SSE | `stream` | `streaming` | **should** (done) | `stream(type) { \|out\| ... }` (chunked HTTP/1.1, raw HTTP/1.0, Rack `StreamBody`) and `events { \|socket\| ... }` (non-blocking SSE on the event loop, `Road.broadcast`, `every` ticks, keep-alive comments, `Last-Event-ID`) |
 | Background jobs | gems | gems | **must** (`Road::Server#every`) | `server.every(300) { Payments.refresh }` before `server.run`: one forked process beside the workers, so a job may block. Probe: `probes/server` |
-| WebSockets | extensions | `websockets` | later | Same |
+| WebSockets | extensions | `websockets` | **should** (done) | `websocket(handler, protocols:)` with `Road.broadcast` and `every`, plus `require "road/cable"` (`cable(handler, origin:)`, `Road::Cable::Connection`) for Action Cable's JSON protocol. Probes: `probes/websocket.rb`, `probes/broadcast.rb`, `probes/cable.rb` |
 | Rack middleware (`use`) | yes | yes | never natively | The native server has no Rack env. Filters cover what middleware does in small apps. On CRuby a `config.ru` may still wrap `Road.call` for development tools |
 | Settings (`set :x, 1`, `settings.x`) | yes | `opts` | never | Accessors would be defined at runtime. Use constants and `ENV` |
 | `helpers do ... end` | yes | `class_eval` blocks | never | Write plain `def`s in a module, and `extend Helpers` in the class body |
@@ -447,6 +447,31 @@ Probe: `probes/rack/websocket.rb`.
 Without a `Road::Server` (tests), a broadcast reaches only the current process.
 State kept in memory, such as a room's member list, still belongs to one worker.
 Probe: `probes/broadcast.rb`.
+
+Require `road/cable` for Action Cable's JSON protocol (`actioncable-v1-json`) over
+`Road::WebSocket`. Mount it with `cable(handler, origin: base_url)` (negotiates
+`actioncable-v1-json` and halts with `403` when a request carries a non-matching
+`Origin` header; `origin:` accepts a String or an Array of Strings). Subclass
+`Road::Cable::Connection` and override only the app-specific hooks:
+
+- `connected`: runs after `welcome` and the 3-second ping timer (`ping_seconds:`
+  overrides the interval) are set up.
+- `alive?`: checked on each ping tick; returning `false` sends
+  `disconnect` (`reason: "unauthorized"`, `reconnect: false`) and closes with `1000`.
+- `subscribed(identifier, params)`: called for a new `subscribe` command (up to
+  `max_subscriptions`, default 32); return a `Road::Cable::Subscription` (or subclass)
+  already listening on its stream to confirm, or `nil` to reject. Repeated subscribes
+  for the same identifier confirm again.
+- `perform(subscription, action, data)`: called for a `message` command on an active
+  subscription.
+- `unsubscribed(subscription)`: called when a subscription is unsubscribed, rejected
+  or the socket closes.
+
+Commands larger than `max_command` (default 16 KB) close with `1009`; malformed or
+non-Hash JSON closes with `1003`. Subclasses use `socket`, `subscriptions`,
+`deliver(identifier, message)`, `deliver_json(identifier, json)`, `reject(identifier)`,
+`unsubscribe(identifier)` and `disconnect(reason: "remote", reconnect: true)`.
+Probes: `probes/cable.rb`, `probes/rack/cable.rb`.
 
 Require `road/nested_params` and call `Road::NestedParams.parse(encoded)` for
 URL-encoded bracket fields such as `answer[name]=A&choices[]=red&choices[]=blue`.
