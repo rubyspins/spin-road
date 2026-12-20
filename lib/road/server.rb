@@ -199,6 +199,7 @@ class Road
       @threads = threads
       @queue_limit = queue_limit > 0 ? queue_limit : (threads > 0 ? (threads * 32 > 256 ? threads * 32 : 256) : 0)
       @jobs = []
+      @cached_gets = []
       @websockets = {}
       @sse = {}
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space

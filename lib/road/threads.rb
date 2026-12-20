@@ -12,7 +12,8 @@
 # zero overhead. With THREADS=N (N > 0), the event loop keeps every socket and hands
 # complete requests to a bounded pool of N threads; results return over a wake-up pipe
 # and are written non-blockingly in strict pipelined order per connection. When the
-# pool's queue is full, new requests answer 503 Service Unavailable immediately.
+# pool's queue is full, requests needing the pool answer 503. Opt-in cached_get hits
+# run before this queue and bypass filters, so the lookup must verify access.
 #
 # Each thread gets its own Road::Context (sessions, params, cookies, observers) and its
 # own Road::SQLiteSessions connection. App code using Road::SQLite or Spinoff directly
@@ -28,6 +29,23 @@ class Road
   end
 
   class Router
+    def cached_reply_for(target, head, peer, lookup)
+      return nil if @log_requests || @observer || @request_id_generator
+
+      path, query = target.split("?", 2)
+      req = Request.new.reset("GET", path, query || "", head, "", nil, nil, peer)
+      return nil if req.header("range") || req.header("if-none-match") || req.header("upgrade")
+
+      res = Response.new
+      defaults(res) unless @default_headers.empty?
+      return nil unless lookup.call(req, res) == true
+      return nil unless res.status == 200 && res.cookies.empty? && !res.file_path &&
+                        !res.stream_block && !res.events_block && !res.upgrade
+
+      res.headers[@request_id_header] = resolve_request_id(req) if @request_id_enabled
+      res.write_to(+"")
+    end
+
     def serve(method, path, query, head, body, out, body_path = nil, http_version = "HTTP/1.1", remote_addr = nil)
       reentered = !@observer.nil? && Road.observing?
       req = Request.new.reset(method, path, query, head, body, nil, body_path, remote_addr)
@@ -159,6 +177,30 @@ class Road
 
   class Server
     def self.threaded_supported? = true
+
+    # Before dispatch, try only explicitly registered, self-authorizing memory
+    # lookups. Return true for a complete response. Misses go to the pool.
+    def cached_get(prefix, &lookup)
+      raise ArgumentError, "cached_get needs a lookup" unless lookup
+      @cached_gets << CachedGet.new(prefix, lookup)
+      self
+    end
+
+    CachedGet = Struct.new(:prefix, :lookup)
+
+    def cached_reply(parsed, peer)
+      return nil unless parsed.method == "GET" && parsed.body_path.nil? && parsed.body.empty?
+      return nil if parsed.close_header || parsed.version != "HTTP/1.1"
+
+      @cached_gets.each do |entry|
+        next unless parsed.target.start_with?(entry.prefix)
+        return @handler.cached_reply_for(parsed.target, parsed.headers, peer, entry.lookup)
+      end
+      nil
+    rescue StandardError
+      # A broken lookup must not take down the loop or send a partial answer.
+      nil
+    end
 
     class WorkItem
       attr_reader :fd, :conn_id, :req, :peer
@@ -471,6 +513,20 @@ class Road
         return
       end
       @parsed = nil
+      peer = @want_peer ? net.peer(fd) : nil
+      # Only a standalone request can finish inline. Let the normal completion
+      # path advance a pipeline, without recursively dispatching its tail.
+      if !@cached_gets.empty? && rest.empty? && err_out.empty? && !@stopping && !@half_closed.key?(fd)
+        reply = cached_reply(req, peer)
+        if reply
+          bufs[fd] = ""
+          ok = write_response(net, fd, reply, nil, req.close_conn, now)
+          if !ok || (req.close_conn && !@writers.key?(fd))
+            close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
+          end
+          return
+        end
+      end
       if pending[0] >= capacity
         File.delete(req.body_path) if req.body_path && File.exist?(req.body_path)
         ok = write_response(net, fd, SERVICE_UNAVAILABLE, nil, true, now)
@@ -487,7 +543,7 @@ class Road
       pending[0] += 1
       in_flight[fd] = cid
       bufs[fd] = rest.empty? ? "" : rest.dup
-      work_q << WorkItem.new(fd, cid, req, @want_peer ? net.peer(fd) : nil)
+      work_q << WorkItem.new(fd, cid, req, peer)
     end
 
     def drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)

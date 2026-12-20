@@ -550,6 +550,34 @@ end
 the same on both runtimes (zlib natively, `Zlib` on CRuby), and
 `Road::Gzip.accepted?(header("accept-encoding"))` says whether the client takes gzip.
 
+## Cached GETs on the event loop
+
+With `road/threads` and `THREADS` above zero, the server can answer a cache hit
+without queuing work. **Hits skip routing, filters and session loading.** Only
+register a public path or verify authorization inside the lookup. Keep lookups
+short. Leave file reads, rendering and other blocking work to the route.
+
+```ruby
+require "road/threads"
+require "road/static_cache"
+
+class App < Road
+  ASSETS = cached_static "/assets", "public/assets"
+end
+
+server = Road::Server.from_env(App.handler)
+server.cached_get("/assets/") do |req, res|
+  App::ASSETS.serve_cached(req.path.delete_prefix("/assets/"), req, res)
+end
+server.run
+```
+
+The first matching prefix gets a fresh request and response with default headers.
+Return `true` for a complete in-memory 200 without cookies. Road adds the request ID
+and uses the normal socket writer. A miss or exception falls back to the pool.
+Range, If-None-Match, requests with bodies, logging, observers and custom request ID
+generators also use the pool. The regular route must work on its own.
+
 ## Conditional GET and HEAD
 
 Require `road/conditional_get` to enable `etag(tag, weak: false)`. Call it in a

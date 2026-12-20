@@ -36,7 +36,8 @@ class Road
 
     attr_reader :root
 
-    def initialize(root, megabytes, entries)
+    def initialize(root, megabytes, entries, cache_control = IMMUTABLE)
+      @cache_control = cache_control
       raise ArgumentError, "cached_static megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
       raise ArgumentError, "cached_static entries must be a positive Integer" unless entries.is_a?(Integer) && entries >= 1
       @root = root.delete_suffix("/")
@@ -71,6 +72,30 @@ class Road
       entry
     end
 
+    # Memory only. The regular route populates the cache on a miss.
+    def serve_cached(file, request, response)
+      return false if request.header("range")
+      entry = read(file)
+      return false unless entry
+      write_entry(entry, request, response)
+      true
+    end
+
+    def write_entry(entry, request, response)
+      response["cache-control"] = @cache_control if @cache_control
+      if entry.gzip.empty?
+        response.file(entry.content_type, entry.body)
+      else
+        response["vary"] = "accept-encoding"
+        if Gzip.accepted?(request.header("accept-encoding"))
+          response["content-encoding"] = "gzip"
+          response.file(entry.content_type, entry.gzip)
+        else
+          response.file(entry.content_type, entry.body)
+        end
+      end
+    end
+
     def count = @lock.synchronize { @entries.length }
     def bytes = @lock.synchronize { @bytes }
   end
@@ -78,7 +103,7 @@ class Road
   class << self
     # Serves the files under root at prefix from memory; see the top of this file.
     def cached_static(prefix, root, cache_control: StaticCache::IMMUTABLE, megabytes: 32, entries: 1024)
-      cache = StaticCache.new(root, megabytes, entries)
+      cache = StaticCache.new(root, megabytes, entries, cache_control)
       get(Road.join(prefix, "*file")) { |file| cached_static_file(cache, file, cache_control) }
       cache
     end
@@ -94,19 +119,7 @@ class Road
         entry = cache.load(file, full, Road.content_type_for(file)) unless ranged
         return send_file(cache.root, file, cache_control) if entry.nil?
       end
-      response = res
-      response["cache-control"] = cache_control if cache_control
-      if entry.gzip.empty?
-        response.file(entry.content_type, entry.body)
-      else
-        response["vary"] = "accept-encoding"
-        if Gzip.accepted?(header("accept-encoding"))
-          response["content-encoding"] = "gzip"
-          response.file(entry.content_type, entry.gzip)
-        else
-          response.file(entry.content_type, entry.body)
-        end
-      end
+      cache.write_entry(entry, req, res)
       nil
     end
   end

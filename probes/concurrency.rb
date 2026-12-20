@@ -6,6 +6,7 @@ require_relative "../lib/road"
 require_relative "../lib/road/session"
 require_relative "../lib/road/server"
 require_relative "../lib/road/threads"
+require_relative "../lib/road/static_cache"
 
 SECRET = "0123456789abcdef0123456789abcdef-concurrency-probe"
 
@@ -36,6 +37,9 @@ class KickSocket
 end
 
 class ConcurrencyApp < Road
+  ASSETS = cached_static "/assets", ENV.fetch("SAVE_DIR")
+  default_headers "x-policy" => "kept"
+  request_ids
   sessions secret: SECRET, cookie: "conc.session"
 
   get "/fast/:tag" do |tag|
@@ -128,4 +132,15 @@ class ConcurrencyApp < Road
   end
 end
 
-Road::Server.from_env(ConcurrencyApp.handler).run
+server = Road::Server.from_env(ConcurrencyApp.handler)
+server.cached_get("/assets/") do |req, res|
+  ConcurrencyApp::ASSETS.serve_cached(req.path.delete_prefix("/assets/"), req, res)
+end
+server.cached_get("/fast/") do |req, res|
+  raise "failed lookup" if req.path == "/fast/error"
+  next false unless req.path == "/fast/hit" && req.cookies["access"] == "yes"
+
+  res.text "hit"
+  true
+end
+server.run
