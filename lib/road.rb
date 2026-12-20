@@ -2610,6 +2610,11 @@ end
     def post(pattern = "", max_body: nil, as: nil, &action) = router.add("POST", scoped(pattern), action, Road.body_limit(max_body), as)
     def put(pattern = "", max_body: nil, as: nil, &action) = router.add("PUT", scoped(pattern), action, Road.body_limit(max_body), as)
     def patch(pattern = "", max_body: nil, as: nil, &action) = router.add("PATCH", scoped(pattern), action, Road.body_limit(max_body), as)
+    # Registers both PATCH and PUT for the same handler.
+    def update(pattern = "", max_body: nil, as: nil, &action)
+      patch(pattern, max_body: max_body, as: as, &action)
+      put(pattern, max_body: max_body, &action)
+    end
     def delete(pattern = "", max_body: nil, as: nil, &action) = router.add("DELETE", scoped(pattern), action, Road.body_limit(max_body), as)
     def head(pattern = "", max_body: nil, as: nil, &action) = router.add("HEAD", scoped(pattern), action, Road.body_limit(max_body), as)
     def options(pattern = "", max_body: nil, as: nil, &action) = router.add("OPTIONS", scoped(pattern), action, Road.body_limit(max_body), as)
@@ -2708,6 +2713,23 @@ end
       nil
     end
 
+    UNSAFE_METHODS = %w[POST PUT PATCH DELETE].freeze
+
+    # Refuses cross-site POST/PUT/PATCH/DELETE requests using Sec-Fetch-Site (and Origin
+    # for older browsers). Requests carrying neither pass so SameSite=Lax cookies and
+    # non-browser API clients still work.
+    def same_origin_writes
+      before do
+        next unless UNSAFE_METHODS.include?(request_method)
+
+        site = header("sec-fetch-site").to_s
+        origin = header("origin").to_s
+        allowed = site.empty? ? (origin.empty? || origin == base_url) : %w[same-origin same-site].include?(site)
+        halt 422, {error: "cross_site"} unless allowed
+      end
+      nil
+    end
+
     # Logs one line per request to stdout, after the response is complete:
     #   GET /posts/1 200 0.215ms
     # Off by default. The optional block replaces the monotonic clock (seconds as a
@@ -2782,6 +2804,34 @@ end
     def path = CURRENT.req.path
     def host = CURRENT.req.host
     def ip = CURRENT.req.ip
+
+    # Direct socket peer unless it is a trusted private/loopback proxy, in which case X-Forwarded-For (ip) wins.
+    def client_ip
+      peer = CURRENT.req.remote_addr.to_s
+      peer.empty? || Road.proxy_address?(peer) ? CURRENT.req.ip.to_s : peer
+    end
+
+    # Request origin ("https://host" or "http://host"), honoring X-Forwarded-Proto.
+    def base_url
+      scheme = header("x-forwarded-proto").to_s == "https" ? "https" : "http"
+      "#{scheme}://#{header("host")}"
+    end
+
+    # True when value is a safe same-site relative path (no protocol-relative "//", backslash, or control chars).
+    def local_path?(value, max_bytes: 1000)
+      value.bytesize <= max_bytes && value.valid_encoding? && value.start_with?("/") &&
+        !value.start_with?("//") && !value.include?("\\") && !value.match?(/[\x00-\x1f\x7f]/)
+    end
+
+    # All values for a repeated form/query parameter such as "user_ids[]".
+    def param_values(name)
+      values = []
+      "#{CURRENT.req.body}&#{CURRENT.req.query_string}".split("&").each do |pair|
+        key, value = pair.split("=", 2)
+        values << Road.unescape(value.to_s) if Road.unescape(key.to_s) == name
+      end
+      values
+    end
 
     # The session Hash (String keys and values), loaded on first use. Needs a store:
     # require lib/road/session.rb and call sessions(secret: ...) in the app.

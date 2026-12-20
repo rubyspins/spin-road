@@ -12,6 +12,9 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- Web helpers on `Road`: `update` (registers both `PATCH` and `PUT`), `same_origin_writes` (checks `Sec-Fetch-Site` and `Origin` on unsafe methods), `client_ip`, `base_url`, `local_path?` and `param_values(name)` for repeated form/query keys.
+- `road/signed` (`Road::Signed`): purpose-scoped HMAC-SHA256 tokens with optional expiry and `decode64`.
+- `road/user_agent` (`Road::UserAgent`): browser, version, platform and OS parsing from `User-Agent` headers.
 - `memo(:key) { ... }` works a value out once per request: later calls in the same request return it without running the block, each worker thread keeps its own, and every request starts empty.
 - `road/static_cache`: `cached_static "/assets", "public/assets"` serves fingerprinted files from each worker's memory, read once and gzipped once, with `cache-control: public, max-age=31536000, immutable` and `vary: accept-encoding` when gzip makes them smaller. Range requests, files over 1 MB and files that no longer fit (`megabytes: 32`, `entries: 1024`) are sent from disk as `static` does.
 - `Road.content_type_for(file)` gives a file name's Content-Type from `MIME_TYPES`, which now knows `mp3`.
