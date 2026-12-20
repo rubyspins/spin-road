@@ -12,6 +12,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- `memo(:key) { ... }` works a value out once per request: later calls in the same request return it without running the block, each worker thread keeps its own, and every request starts empty.
 - `road/page_cache`: `page_cache(megabytes: 64) { version }` and `cached_page(etag:, vary:) { ... }` keep rendered HTML pages in each worker's memory, gzipped once for clients that take gzip, and drop them all when the app's data version changes. Pages that set cookies, change the session, fail or are not HTML are never kept. `Road::SQLiteVersion` (road/sqlite) gives that version from SQLite's `PRAGMA data_version`, and `road/gzip` (`Road::Gzip.compress`, `Road::Gzip.accepted?`) writes the same gzip bytes on both runtimes.
 - RBS signatures for Road's core in `sig/road.rbs` (the routing DSL and request and response helpers, `Road::Request`, `Road::Response`, `Road::Upload` and `Road::Halt`), shipped in the gem. CI validates them with `rbs`, and `bin/probe --rbs` builds every parity probe with them under Spinel's `--strict-rbs` and `-DSP_RBS_CHECK`, compared with CRuby byte for byte.
 

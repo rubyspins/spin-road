@@ -10,6 +10,8 @@ ok   same route during park: header
 ok   same route after park: body
 ok   same route after park: header
 ok   sessions stay apart
+ok   memo during park
+ok   memo after park
 ok   session cookie survives overlap
 ok   catalog ignores accounts session
 ok   nested call: outer keeps its context

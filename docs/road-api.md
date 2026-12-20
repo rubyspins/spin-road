@@ -134,6 +134,7 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `host` | The Host header without its port (Rack: `SERVER_NAME` as fallback) |
 | `ip` | The client address like Rack's `request.ip`: the rightmost `X-Forwarded-For` entry that is not a private or loopback address, else `X-Real-IP`, else Rack's `REMOTE_ADDR`. The native server does not see the socket peer, so it must run behind a proxy that sets these. Probe: `probes/api/client.rb` |
 | `req` | The `Road::Request` itself |
+| `memo(:key) { ... }` | The block's value, worked out once per request: later calls with the same key return it (nil and false too) without running the block. Each worker thread has its own, and every request starts empty, so `memo(:user) { Users.find(session_user_id) }` can sit behind filters and helpers. Probes: `probes/api/memo.rb`, `probes/isolation.rb` |
 
 ### Response helpers
 

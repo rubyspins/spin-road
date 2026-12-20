@@ -126,6 +126,12 @@ class Accounts < Road
     raise "kaboom #{query["n"]}"
   end
 
+  get "/memo/:id" do |id|
+    memo(:who) { id }
+    get_gate(req.query["gate"])&.park
+    text "memo=#{memo(:who) { "again" }}"
+  end
+
   get "/nested" do
     raw = Catalog.serve("GET", "/items/7", "", "", "", +"")
     head, body = raw.split("\r\n\r\n", 2)
@@ -253,6 +259,11 @@ grace = ra2.cookie_named("accounts.session").split(";")[0]
 linus = b2.cookie_named("accounts.session").split(";")[0]
 check "sessions stay apart", grace == linus, false
 
+# 2b. memo keeps one value per request, per thread.
+p_memo = parked(Accounts, "/memo/ada", "memo")
+check "memo during park", hit(Accounts, "/memo/linus").body, "memo=linus"
+check "memo after park", finish(p_memo).body, "memo=ada"
+
 # 3. Session cookie read back while another request is parked.
 p3 = parked(Accounts, "/users/hopper", "cookie")
 b3 = hit(Catalog, "/items/5", grace)
@@ -277,7 +288,7 @@ check "eight overlapping requests", results.map { |r| r.body },
       (1..8).map { |i| "user u#{i} path=/users/u#{i} q=t#{i} session=u#{i}" }
 
 # 6. Observer stayed balanced across all overlapping requests.
-check "observer balanced under overlap", OBS.summary, "requests=14 orphans=0 open=0 phases_positive=true"
+check "observer balanced under overlap", OBS.summary, "requests=16 orphans=0 open=0 phases_positive=true"
 Accounts.observer = nil
 
 # 7. Concurrent SQLiteSessions (per-thread Spinoff connections).

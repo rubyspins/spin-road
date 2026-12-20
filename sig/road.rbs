@@ -173,6 +173,7 @@ class Road
   # Request helpers, for handlers and filters.
   def self.req: () -> Request
   def self.request_id: () -> String?
+  def self.memo: [T] (untyped key) { () -> T } -> T
   def self.params: () -> Hash[untyped, untyped]
   def self.json_body: () -> untyped
   def self.cookie: (String name) -> String?

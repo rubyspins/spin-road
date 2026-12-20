@@ -1,0 +1,7 @@
+GET /boom: boom (RuntimeError)
+once per request: HTTP/1.1 200 OK [content-type: text/plain | content-length: 22] id=7 again=7 lookups=1
+next request looks up again: HTTP/1.1 200 OK [content-type: text/plain | content-length: 22] id=8 again=8 lookups=2
+nil, false and objects: HTTP/1.1 200 OK [content-type: text/plain | content-length: 58] none=nil no=false list=[1, 2, 3] first=nil,false lookups=5
+failed request: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 21] Internal Server Error
+nothing left over: HTTP/1.1 200 OK [content-type: text/plain | content-length: 10] left=fresh
+nested call: HTTP/1.1 200 OK [content-type: text/plain | content-length: 35] outer=outer after=outer inner=inner
