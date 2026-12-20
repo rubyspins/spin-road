@@ -20,9 +20,9 @@ class RackEventsApp < Road
     session["sse"] = "on"
     events(keep_alive: 0.12) do |socket|
       STATS["opens"] += 1
+      socket.subscribe("orders") # before the first event: the client broadcasts once it has that
       socket.retry(1000)
       socket.send_event("hello:#{socket.last_event_id}", event: "init", id: "1")
-      socket.subscribe("orders")
       socket.on_close { |_s| CLOSED << true }
     end
   end
