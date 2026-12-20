@@ -39,7 +39,7 @@ class Road
     "json" => "application/json", "txt" => "text/plain; charset=utf-8", "xml" => "application/xml",
     "svg" => "image/svg+xml", "png" => "image/png", "jpg" => "image/jpeg", "jpeg" => "image/jpeg",
     "gif" => "image/gif", "webp" => "image/webp", "avif" => "image/avif", "ico" => "image/x-icon",
-    "woff" => "font/woff", "woff2" => "font/woff2", "pdf" => "application/pdf",
+    "mp3" => "audio/mpeg", "woff" => "font/woff", "woff2" => "font/woff2", "pdf" => "application/pdf",
     "wasm" => "application/wasm", "map" => "application/json", "webmanifest" => "application/manifest+json"
   }.freeze
 

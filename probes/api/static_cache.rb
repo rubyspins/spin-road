@@ -20,6 +20,8 @@ File.binwrite("#{ROOT}/img/dot-77aa00ff.png", noise)
 File.write("#{ROOT}/.env", "SECRET=1")
 File.write("#{ROOT}/big.bin", "b" * (Road::StaticCache::MAX_FILE_BYTES + 1))
 
+puts "mp3: #{Road.content_type_for("bell-1a2b3c4d.mp3")}"
+
 class CachedApp < Road
   ASSETS = cached_static "/assets", ROOT
   SMALL = cached_static "/small", ROOT, entries: 1, cache_control: "public, max-age=60"

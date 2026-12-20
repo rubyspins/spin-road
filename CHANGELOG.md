@@ -14,9 +14,13 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `memo(:key) { ... }` works a value out once per request: later calls in the same request return it without running the block, each worker thread keeps its own, and every request starts empty.
 - `road/static_cache`: `cached_static "/assets", "public/assets"` serves fingerprinted files from each worker's memory, read once and gzipped once, with `cache-control: public, max-age=31536000, immutable` and `vary: accept-encoding` when gzip makes them smaller. Range requests, files over 1 MB and files that no longer fit (`megabytes: 32`, `entries: 1024`) are sent from disk as `static` does.
-- `Road.content_type_for(file)` gives a file name's Content-Type from `MIME_TYPES`.
+- `Road.content_type_for(file)` gives a file name's Content-Type from `MIME_TYPES`, which now knows `mp3`.
 - `road/page_cache`: `page_cache(megabytes: 64) { version }` and `cached_page(etag:, vary:) { ... }` keep rendered HTML pages in each worker's memory, gzipped once for clients that take gzip, and drop them all when the app's data version changes. Pages that set cookies, change the session, fail or are not HTML are never kept. `Road::SQLiteVersion` (road/sqlite) gives that version from SQLite's `PRAGMA data_version`, and `road/gzip` (`Road::Gzip.compress`, `Road::Gzip.accepted?`) writes the same gzip bytes on both runtimes.
 - RBS signatures for Road's core in `sig/road.rbs` (the routing DSL and request and response helpers, `Road::Request`, `Road::Response`, `Road::Upload` and `Road::Halt`), shipped in the gem. CI validates them with `rbs`, and `bin/probe --rbs` builds every parity probe with them under Spinel's `--strict-rbs` and `-DSP_RBS_CHECK`, compared with CRuby byte for byte.
+
+### Fixed
+
+- `require "road/threads"` resolves under `spin build`, as `road/server` and `road/session` do.
 
 ## [0.10.0] - 2026-12-18
 
