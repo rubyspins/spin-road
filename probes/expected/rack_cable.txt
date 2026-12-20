@@ -1,0 +1,6 @@
+bad origin: 403
+rack upgrade: -1 HTTP/1.1 101 Switching Protocols sec-websocket-protocol: actioncable-v1-json
+welcome: welcome
+confirm: confirm_subscription
+message: hello from rack
+after close reaches 0
