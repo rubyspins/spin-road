@@ -285,7 +285,7 @@ on Spinel, and the table says what Road does instead.
 | Flash messages | sinatra-flash | `flash` | **should** (`road/flash`, done) | `require "road/flash"`: `flash["notice"] = "Saved"` stored in the active session (cookie or server-side), shown once after the redirect and kept on a 5xx response (`flash.now`, `flash.keep`, `flash.discard`). Probe: `probes/api/flash.rb` |
 | Form helpers | — | `forme` | **should** (`road/forms`, done) | `require "road/forms"`: `Road::Form` / `form_for` builds escaped labels, inputs, textareas, selects, checkboxes, inline/summary errors, includes `csrf_tag` on non-GET forms when sessions are active, keeps submitted values on 422, and never echoes passwords. Probe: `probes/api/forms.rb` |
 | Translations / i18n | — | — | **should** (`road/i18n`, done) | `require "road/i18n"`: `road i18n [--check]` compiles `locales/*.json` into frozen Ruby hashes (`locales.rb`); `t("cart.items", count: 2)` supports CLDR plurals (`en`, `ja`, `uk`), single-pass `%{var}` interpolation, and `Accept-Language` selection. Probes: `probes/api/i18n.rb`, `probes/tools/i18n_command.rb` |
-| Static files from `public/` | yes | `public` plugin | **should** (done) | `static "/assets", "public"` (`cache_control:` defaults to an hour) serves regular files with a Content-Type from the extension; `..`, `.`, empty segments and dotfiles are 404s. Files are streamed from disk per request; in production a proxy or CDN usually serves them. Probe: `probes/api/static.rb` |
+| Static files from `public/` | yes | `public` plugin | **should** (done) | `static "/assets", "public"` (`cache_control:` defaults to an hour) serves regular files with a Content-Type from the extension; `..`, `.`, empty segments and dotfiles are 404s. Files are streamed from disk per request; in production a proxy or CDN usually serves them. `cached_static` (`road/static_cache`) answers fingerprinted files from memory instead, gzipped when that is smaller. Probes: `probes/api/static.rb`, `probes/api/static_cache.rb` |
 | Templates | ERB/Haml via Tilt | `render` via Tilt | **should** (done, precompiled) | Tilt evaluates templates at run time with `binding`, which Spinel refuses. `bin/road-views views` compiles `views/**/*.erb` into `views.rb`, one method of `Views` per template, keyword locals declared Rails-style (`<%# locals: (post:) %>`). `<%= %>` escapes, `<%== %>` is raw (partials), `<%= yield %>` takes the layout's block: `html Views.layout(title: t) { Views.show(post: post) }`. `bin/probe` fails when a generated file is stale. Probe: `probes/views`; the board uses it |
 | Layouts | yes | yes | should | With precompiled templates |
 | Escaping | `Rack::Utils.escape_html` | `h` plugin | **must** (done) | `Road.h` for HTML. `Road.query_component(value)` percent-encodes one query key or value (`a+b &雪` → `a%2Bb%20%26%E9%9B%AA`, space as `%20`, `+` as `%2B`), so the route's `params` read `value.to_s` back. Encode each key and value on its own, then `Road.h` the whole URL in an attribute: `href = "/workshops?q=#{Road.query_component(q)}&page=#{page + 1}"`, `%(<a href="#{Road.h(href)}">Next</a>)` |
@@ -489,7 +489,7 @@ their endpoints. Booleans accept exactly `"true"`, `"false"`, `"1"`, and `"0"`.
 An invalid value raises `Road::TypedParams::Invalid`. The exception exposes the
 field name through `field` and omits the raw value from its message.
 
-## Page cache and gzip
+## Page cache, static cache and gzip
 
 Require `road/page_cache` to keep rendered HTML pages in each worker's memory.
 Give `page_cache` a block that returns an Integer that changes whenever any cached
@@ -526,6 +526,25 @@ end
   304, from the cache or not.
 - Each worker keeps at most `megabytes` of pages, oldest dropped first, and none over
   1 MB. `megabytes: 0` renders every time. Forked workers start empty.
+
+Fingerprinted files can come from memory the same way. `cached_static` takes the
+paths `static` takes and keeps each file it serves in the worker, read once and gzipped
+once:
+
+```ruby
+require "road/static_cache"
+
+class App < Road
+  cached_static "/assets", "public/assets"   # megabytes: 32, entries: 1024
+end
+```
+
+- Answers carry `cache_control:`, a year and immutable by default. A file is never read
+  again, so give each one a content hash in its name.
+- A file that gzip makes smaller is answered with `vary: accept-encoding`, and gzipped
+  for clients that take gzip; others, like images, are kept once.
+- Range requests, files over 1 MB and `megabytes: 0` are sent from disk as `static`
+  does. Past `megabytes` or `entries`, the oldest file is dropped.
 
 `road/gzip` is usable on its own: `Road::Gzip.compress(bytes)` returns gzip bytes,
 the same on both runtimes (zlib natively, `Zlib` on CRuby), and
