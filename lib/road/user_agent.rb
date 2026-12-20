@@ -69,6 +69,11 @@ class Road
     end
 
     def mentions?(word) = comments.any? { |part| part.include?(word) }
-    def comments = @agent[/\(([^)]*)\)/, 1].to_s.split(";").map(&:strip)
+    # The first parenthesized group, found by index: a regex here can backtrack on "((((".
+    def comments
+      open = @agent.index("(") or return []
+      close = @agent.index(")", open) or return []
+      @agent[open + 1...close].split(";").map(&:strip)
+    end
   end
 end
