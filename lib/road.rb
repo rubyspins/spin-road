@@ -414,6 +414,13 @@ end
 
   REQUEST_ID_MAX_BYTES = 128
 
+  # The Content-Type for a file name, from its extension (MIME_TYPES).
+  def self.content_type_for(file)
+    dot = file.rindex(".")
+    ext = dot ? file[dot + 1, file.length - dot - 1].downcase : ""
+    MIME_TYPES[ext] || "application/octet-stream"
+  end
+
   # Strict bounded allowlist for request/correlation IDs: 1..128 safe ASCII bytes
   # ([A-Za-z0-9._:-]), preventing header splitting, log injection and unbounded headers.
   def self.valid_request_id?(value)
@@ -2672,11 +2679,9 @@ end
       not_found! unless Road.safe_path?(file)
       full = "#{dir}/#{file}"
       not_found! unless File.file?(full)
-      dot = file.rindex(".")
-      ext = dot ? file[dot + 1, file.length - dot - 1].downcase : ""
       res = CURRENT.res
       res["cache-control"] = cache_control if cache_control
-      res.send_path(MIME_TYPES[ext] || "application/octet-stream", full) # streamed from disk
+      res.send_path(Road.content_type_for(file), full) # streamed from disk
     end
     def error(&action) = router.error << action
 
