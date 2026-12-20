@@ -414,6 +414,13 @@ end
 
   REQUEST_ID_MAX_BYTES = 128
 
+  # The Content-Type for a file name, from its extension (MIME_TYPES).
+  def self.content_type_for(file)
+    dot = file.rindex(".")
+    ext = dot ? file[dot + 1, file.length - dot - 1].downcase : ""
+    MIME_TYPES[ext] || "application/octet-stream"
+  end
+
   # Strict bounded allowlist for request/correlation IDs: 1..128 safe ASCII bytes
   # ([A-Za-z0-9._:-]), preventing header splitting, log injection and unbounded headers.
   def self.valid_request_id?(value)
@@ -1867,6 +1874,7 @@ end
           s_flash = ctx.flash
           s_locale = ctx.locale
           s_rid = ctx.request_id
+          s_memo = ctx.memo
           begin
             run(req, res)
           ensure
@@ -1883,6 +1891,7 @@ end
             ctx.flash = s_flash
             ctx.locale = s_locale
             ctx.request_id = s_rid
+            ctx.memo = s_memo
           end
         else
           DISPATCHING[0] = true
@@ -1918,6 +1927,7 @@ end
       ctx.session_account = ""
       ctx.flash = nil
       ctx.locale = nil
+      ctx.memo = nil
       rid = @request_id_enabled ? resolve_request_id(req) : nil
       ctx.request_id = rid
       req.request_id = rid
@@ -2473,7 +2483,7 @@ end
     # session_id and session_account belong to server-side stores (road/server_sessions):
     # the cookie's identifier and the account the session was logged in to, "" for none.
     attr_accessor :req, :res, :store, :session, :session_json, :session_id, :session_account,
-                  :observer, :observer_router, :request_outcome, :outer, :flash, :locale, :request_id
+                  :observer, :observer_router, :request_outcome, :outer, :flash, :locale, :request_id, :memo
 
     def initialize
       @req = Request.new
@@ -2490,6 +2500,7 @@ end
       @flash = nil
       @locale = nil
       @request_id = nil
+      @memo = nil
     end
   end
 
@@ -2575,6 +2586,11 @@ end
     def request_id = current.request_id
     def request_id=(value)
       current.request_id = value
+    end
+
+    def memo = current.memo
+    def memo=(value)
+      current.memo = value
     end
   end
 
@@ -2663,11 +2679,9 @@ end
       not_found! unless Road.safe_path?(file)
       full = "#{dir}/#{file}"
       not_found! unless File.file?(full)
-      dot = file.rindex(".")
-      ext = dot ? file[dot + 1, file.length - dot - 1].downcase : ""
       res = CURRENT.res
       res["cache-control"] = cache_control if cache_control
-      res.send_path(MIME_TYPES[ext] || "application/octet-stream", full) # streamed from disk
+      res.send_path(Road.content_type_for(file), full) # streamed from disk
     end
     def error(&action) = router.error << action
 
@@ -2742,6 +2756,19 @@ end
     def req = CURRENT.req
     def request_id = CURRENT.request_id
     def params = CURRENT.req.params
+
+    # The block's value, worked out once per request: memo(:user) { Users.find(id) }
+    # runs the block the first time and returns that value for the rest of the request,
+    # nil and false included. Each worker thread has its own, emptied for every request.
+    def memo(key)
+      memos = CURRENT.memo
+      if memos.nil?
+        memos = {}
+        CURRENT.memo = memos
+      end
+      return memos[key] if memos.key?(key)
+      memos[key] = yield
+    end
     def json_body = CURRENT.req.json
     def cookie(name) = CURRENT.req.cookies[name]
     def cookies = CURRENT.req.cookies

@@ -1,0 +1,20 @@
+gzip: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-encoding: gzip | content-type: text/css; charset=utf-8 | content-length: 51] 51 bytes sum=13351254
+identity: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-type: text/css; charset=utf-8 | content-length: 880] 880 bytes sum=2235248
+gzip;q=0: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-type: text/css; charset=utf-8 | content-length: 880] 880 bytes sum=2235248
+head: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-encoding: gzip | content-type: text/css; charset=utf-8 | content-length: 51] 0 bytes sum=0
+not smaller gzipped: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | content-type: image/png | content-length: 300] 300 bytes sum=8465192
+kept after the file changed: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | vary: accept-encoding | content-type: text/css; charset=utf-8 | content-length: 880] 880 bytes sum=2235248
+range from disk: HTTP/1.1 206 Partial Content [cache-control: public, max-age=31536000, immutable | content-type: text/css; charset=utf-8 | content-range: bytes 0-3/8 | content-length: 4] 0 bytes sum=0
+big file from disk: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | content-type: application/octet-stream | content-length: 1048577] 0 bytes sum=0
+kept: 2 files, 1231 bytes
+missing: HTTP/1.1 404 Not Found [content-length: 0] 0 bytes sum=0
+directory: HTTP/1.1 404 Not Found [content-length: 0] 0 bytes sum=0
+dotfile: HTTP/1.1 404 Not Found [content-length: 0] 0 bytes sum=0
+dot dot: HTTP/1.1 404 Not Found [content-length: 0] 0 bytes sum=0
+post: HTTP/1.1 405 Method Not Allowed [content-length: 0] 0 bytes sum=0
+small first: HTTP/1.1 200 OK [cache-control: public, max-age=60 | content-type: text/css; charset=utf-8 | content-length: 8] 8 bytes sum=6353878
+small second: HTTP/1.1 200 OK [cache-control: public, max-age=60 | content-type: image/png | content-length: 300] 300 bytes sum=8465192
+small kept: 1 files, 300 bytes
+off: HTTP/1.1 200 OK [cache-control: public, max-age=31536000, immutable | content-type: text/css; charset=utf-8 | content-length: 8] 0 bytes sum=0
+off kept: 0 files
+refused: cached_static entries must be a positive Integer
