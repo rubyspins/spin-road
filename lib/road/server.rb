@@ -200,6 +200,7 @@ class Road
       @queue_limit = queue_limit > 0 ? queue_limit : (threads > 0 ? (threads * 32 > 256 ? threads * 32 : 256) : 0)
       @jobs = []
       @cached_gets = []
+      @peers = {} # fd => client IP (or "" when unknown), cached for the connection's life
       @websockets = {}
       @sse = {}
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space
@@ -882,11 +883,21 @@ class Road
       end
     end
 
+    def peer_for(net, fd)
+      return nil unless @want_peer
+      held = @peers[fd]
+      if held.nil?
+        held = (net ? net.peer(fd) : nil) || ""
+        @peers[fd] = held if net
+      end
+      held.empty? ? nil : held
+    end
+
     # Only an app that trusts proxies by address gets the client's address; other handlers
     # keep the seven-argument respond.
     def respond_once(fd, req, out)
       if @want_peer
-        @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version, @net.peer(fd))
+        @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version, peer_for(@net, fd))
       else
         @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version)
       end
@@ -1060,6 +1071,7 @@ class Road
             while accepted < ACCEPT_BATCH
               client = net.accept
               break if client < 0
+              @peers.delete(client)
               bufs[client] = ""
               seen[client] = now
               accepted += 1
@@ -1207,6 +1219,7 @@ class Road
       writer = @writers.delete(fd)
       writer&.discard
       @half_closed.delete(fd)
+      @peers.delete(fd)
       bufs.delete(fd)
       seen.delete(fd)
       net.close(fd)

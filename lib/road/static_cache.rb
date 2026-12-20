@@ -48,7 +48,14 @@ class Road
       @bytes = 0
     end
 
-    def read(file) = @lock.synchronize { @entries[file] }
+    def read(file)
+      @lock.lock
+      begin
+        @entries[file]
+      ensure
+        @lock.unlock
+      end
+    end
 
     # Reads full and keeps it under file, or nil when it is too big to keep.
     def load(file, full, content_type)

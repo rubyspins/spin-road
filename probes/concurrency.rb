@@ -138,7 +138,7 @@ server.cached_get("/assets/") do |req, res|
 end
 server.cached_get("/fast/") do |req, res|
   raise "failed lookup" if req.path == "/fast/error"
-  next false unless req.path == "/fast/hit" && req.cookies["access"] == "yes"
+  next false unless req.path == "/fast/hit" && req.cookie("access") == "yes"
 
   res.text "hit"
   true

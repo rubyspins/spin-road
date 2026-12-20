@@ -55,6 +55,7 @@ class Road
     # The body parsed as JSON. Raises Halt (400) for malformed JSON.
     def json: () -> untyped
 
+    def cookie: (String name) -> String?
     def cookies: () -> Hash[untyped, untyped]
     def form?: () -> bool
     def multipart?: () -> bool

@@ -168,9 +168,9 @@ class Road
 
     def load_session(ctx)
       retire = @retire
-      ctx.res.delete_cookie(retire, path: @path, domain: @domain, secure: @secure) if retire && ctx.req.cookies[retire]
+      ctx.res.delete_cookie(retire, path: @path, domain: @domain, secure: @secure) if retire && ctx.req.cookie(retire)
       session = {}
-      raw = ctx.req.cookies[@cookie]
+      raw = ctx.req.cookie(@cookie)
       if raw && ID.match?(raw)
         record = @backend.session_read(digest(raw), @clock.now_s)
         if record
@@ -181,7 +181,7 @@ class Road
         end
       end
       if ctx.session_id.empty?
-        token = ctx.req.cookies[@csrf_cookie]
+        token = ctx.req.cookie(@csrf_cookie)
         session[CSRF_FIELD] = token if token && ID.match?(token)
       end
       ctx.session_json = JSON.generate(session)
@@ -265,7 +265,7 @@ class Road
     end
 
     def drop_csrf_cookie(ctx)
-      return unless ctx.req.cookies[@csrf_cookie]
+      return unless ctx.req.cookie(@csrf_cookie)
       ctx.res.delete_cookie(@csrf_cookie, path: @path, domain: @domain, secure: @secure)
     end
 

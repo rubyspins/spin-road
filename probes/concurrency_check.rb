@@ -137,7 +137,7 @@ pid = start(ARGV)
 warm = get("/assets/test.css")
 check "cache miss", body_of(warm) == "x{}" * 100
 def hit(extra = "")
-  exchange("GET /fast/hit HTTP/1.1\r\nHost: x\r\nCookie: access=yes\r\n#{extra}Connection: close\r\n\r\n")
+  exchange("GET /fast/hit HTTP/1.1\r\nHost: x\r\nCookie: x_access=no; access=yes\r\n#{extra}Connection: close\r\n\r\n")
 end
 one = hit
 check "cached policy", one.include?("x-policy: kept") && one[/x-request-id: (.+)/, 1] != hit[/x-request-id: (.+)/, 1]

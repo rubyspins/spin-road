@@ -30,13 +30,20 @@ class Road
 
   class Router
     def cached_reply_for(target, head, peer, lookup)
-      return nil if @log_requests || @observer || @request_id_generator
+      return nil if @log_requests || @observer || @request_id_generator || !target.is_a?(String)
 
-      path, query = target.split("?", 2)
-      req = Request.new.reset("GET", path, query || "", head, "", nil, nil, peer)
+      qmark = target.index("?")
+      if qmark
+        path = target.byteslice(0, qmark)
+        query = target.byteslice(qmark + 1, target.bytesize - qmark - 1)
+      else
+        path = target
+        query = ""
+      end
+      req = @cached_req.reset("GET", path, query, head, "", nil, nil, peer)
       return nil if req.header("range") || req.header("if-none-match") || req.header("upgrade")
 
-      res = Response.new
+      res = @cached_res.reset
       defaults(res) unless @default_headers.empty?
       return nil unless lookup.call(req, res) == true
       return nil unless res.status == 200 && res.cookies.empty? && !res.file_path &&
@@ -78,10 +85,18 @@ class Road
         @mutex = Mutex.new
       end
 
+      def lock = mutex.lock
+      def unlock = mutex.unlock
+
       def synchronize
+        mutex.synchronize { yield }
+      end
+
+      private
+
+      def mutex
         m = @mutex
-        m = INIT_LOCK.synchronize { @mutex ||= Mutex.new } if m.nil?
-        m.synchronize { yield }
+        m.nil? ? INIT_LOCK.synchronize { @mutex ||= Mutex.new } : m
       end
     end
 
@@ -352,6 +367,7 @@ class Road
               client = net.accept
               break if client < 0
               next_id += 1
+              @peers.delete(client)
               bufs[client] = ""
               seen[client] = now
               conns[client] = next_id
@@ -513,7 +529,7 @@ class Road
         return
       end
       @parsed = nil
-      peer = @want_peer ? net.peer(fd) : nil
+      peer = peer_for(net, fd)
       # Only a standalone request can finish inline. Let the normal completion
       # path advance a pipeline, without recursively dispatching its tail.
       if !@cached_gets.empty? && rest.empty? && err_out.empty? && !@stopping && !@half_closed.key?(fd)

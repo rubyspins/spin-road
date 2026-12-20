@@ -128,8 +128,8 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `req.body_path` | The file holding a spooled body, or nil |
 | `json_body` | `JSON.parse` of the body; malformed JSON halts with 400 |
 | `body` | Raw body String |
-| `header(name)` | Request header, case-insensitive, or nil |
-| `cookie(name)`, `cookies` | Request cookies, parsed on first use |
+| `header(name)` | Request header (`req.header(name)`), case-insensitive, or nil |
+| `cookie(name)`, `cookies` | Request cookie (`req.cookie(name)`) or all cookies, parsed on first use |
 | `path`, `request_method` | As received, or the method `method_override` took from a form |
 | `host` | The Host header without its port (Rack: `SERVER_NAME` as fallback) |
 | `ip` | The client address like Rack's `request.ip`: the rightmost `X-Forwarded-For` entry that is not a private or loopback address, else `X-Real-IP`, else Rack's `REMOTE_ADDR`. The native server does not see the socket peer, so it must run behind a proxy that sets these. Probe: `probes/api/client.rb` |
