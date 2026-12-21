@@ -47,7 +47,7 @@ class Road
     end
 
     def load_session(ctx)
-      raw = ctx.req.cookies[@name]
+      raw = ctx.req.cookie(@name)
       data = raw ? decode(raw) : nil
       session = {}
       data&.each { |key, value| session[key] = value if value.is_a?(String) }

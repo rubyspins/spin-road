@@ -75,9 +75,12 @@ class Road
     end
 
     def read(key, version)
-      @lock.synchronize do
+      @lock.lock
+      begin
         settle(version)
         @entries[key]
+      ensure
+        @lock.unlock
       end
     end
 

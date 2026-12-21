@@ -77,6 +77,8 @@ class Road
         @mutex = nil
       end
 
+      def lock = nil
+      def unlock = nil
       def synchronize = yield
     end
 
@@ -104,6 +106,8 @@ class Road
 
     class Lock
       def initialize = @mutex = Mutex.new
+      def lock = @mutex.lock
+      def unlock = @mutex.unlock
       def synchronize(&block) = @mutex.synchronize(&block)
     end
 
@@ -552,7 +556,7 @@ end
       @method = method
       @path = path
       @query_string = query_string
-      @head = head
+      @head = head.is_a?(String) ? head : ""
       @body = body
       @env = env
       @body_path = body_path
@@ -610,6 +614,12 @@ end
       JSON.parse(body)
     rescue JSON::ParserError
       raise Halt.new(400, "Malformed JSON body")
+    end
+
+    # One request cookie by name, without building the Hash when only one is read.
+    def cookie(name)
+      return @cookies[name] if @cookies
+      find_cookie(header("cookie"), name)
     end
 
     # Request cookies by name, parsed from the Cookie header on first use.
@@ -748,17 +758,14 @@ end
     end
 
     def header(name)
-      key = name.downcase
-      return rack_header(key) if @env
-      headers[key]
+      return rack_header(name.downcase) if @env
+      return @headers[name.downcase] if @headers
+      find_header(@head, name)
     end
 
     # Request headers by lowercase name, parsed on first use.
     def headers
-      @headers ||= @head.split("\r\n").each_with_object({}) do |line, headers|
-        name, value = line.split(":", 2)
-        headers[name.strip.downcase] = value.strip if value
-      end
+      @headers ||= parse_headers(@head)
     end
 
     private
@@ -923,12 +930,85 @@ end
       nil
     end
 
-    def parse_cookies(line)
-      line.split(";").each_with_object({}) do |pair, cookies|
-        name, value = pair.split("=", 2)
-        name = name.strip
-        cookies[name] = Road.unescape(value.strip) if value && !name.empty? && !cookies.key?(name)
+    def self.strip_byte?(byte)
+      byte == 32 || (byte >= 9 && byte <= 13) || byte == 0
+    end
+
+    def parse_headers(raw)
+      headers = {}
+      pos = 0
+      len = raw.bytesize
+      while pos < len
+        eol = raw.index("\r\n", pos) || len
+        colon = raw.index(":", pos)
+        if colon && colon < eol
+          headers[raw.byteslice(pos, colon - pos).strip.downcase] = raw.byteslice(colon + 1, eol - colon - 1).strip
+        end
+        pos = eol + 2
       end
+      headers
+    end
+
+    def find_header(raw, target)
+      found = nil
+      want = target.bytesize
+      pos = 0
+      len = raw.bytesize
+      while pos < len
+        eol = raw.index("\r\n", pos) || len
+        colon = raw.index(":", pos)
+        if colon && colon < eol
+          ns = pos
+          ne = colon
+          ns += 1 while ns < ne && Request.strip_byte?(raw.getbyte(ns).to_i)
+          ne -= 1 while ne > ns && Request.strip_byte?(raw.getbyte(ne - 1).to_i)
+          if ne - ns == want && raw.byteslice(ns, want).casecmp?(target)
+            found = raw.byteslice(colon + 1, eol - colon - 1).strip
+          end
+        end
+        pos = eol + 2
+      end
+      found
+    end
+
+    def parse_cookies(line)
+      cookies = {}
+      pos = 0
+      len = line.bytesize
+      while pos < len
+        semi = line.index(";", pos) || len
+        eq = line.index("=", pos)
+        if eq && eq < semi
+          name = line.byteslice(pos, eq - pos).strip
+          if !name.empty? && !cookies.key?(name)
+            cookies[name] = Road.unescape(line.byteslice(eq + 1, semi - eq - 1).strip)
+          end
+        end
+        pos = semi + 1
+      end
+      cookies
+    end
+
+    def find_cookie(line, target)
+      return nil if line.nil? || line.empty? || !target.is_a?(String) || target.empty?
+      want = target.bytesize
+      pos = 0
+      len = line.bytesize
+      while pos < len
+        semi = line.index(";", pos) || len
+        eq = line.index("=", pos)
+        if eq && eq < semi
+          ns = pos
+          ne = eq
+          ns += 1 while ns < ne && Request.strip_byte?(line.getbyte(ns).to_i)
+          ne -= 1 while ne > ns && Request.strip_byte?(line.getbyte(ne - 1).to_i)
+          if ne - ns == want && line.byteslice(ns, want) == target
+            return Road.unescape(line.byteslice(eq + 1, semi - eq - 1).strip)
+          end
+        end
+        pos = semi + 1
+      end
+      nil
     end
 
     def rack_header(key)
@@ -1496,6 +1576,8 @@ end
       @table = [] # every Route, in the order added
       @req = Request.new
       @res = Response.new
+      @cached_req = Request.new
+      @cached_res = Response.new
       @around = [] # AroundFilter, outermost first
       @before = []
       @after = []
@@ -2151,9 +2233,9 @@ end
     end
 
     def resolve_request_id(req)
-      if trusted_proxy_request?(req)
+      if @request_id_trust_mode != 0
         inbound = req.header(@request_id_header)
-        return inbound if Road.valid_request_id?(inbound)
+        return inbound if inbound && trusted_proxy_request?(req) && Road.valid_request_id?(inbound)
       end
       next_request_id
     end
@@ -2177,7 +2259,8 @@ end
         end
         return val
       end
-      @request_id_lock.synchronize do
+      @request_id_lock.lock
+      begin
         pid = Process.pid
         if @request_id_pid != pid
           @request_id_pid = pid
@@ -2186,6 +2269,8 @@ end
         end
         @request_id_seq += 1
         "#{@request_id_prefix}-#{@request_id_seq.to_s(16)}"
+      ensure
+        @request_id_lock.unlock
       end
     end
 
@@ -2488,6 +2573,8 @@ end
     def initialize
       @req = Request.new
       @res = Response.new
+      @cached_req = Request.new
+      @cached_res = Response.new
       @store = NO_SESSIONS
       @session = nil
       @session_json = ""
@@ -2770,7 +2857,7 @@ end
       memos[key] = yield
     end
     def json_body = CURRENT.req.json
-    def cookie(name) = CURRENT.req.cookies[name]
+    def cookie(name) = CURRENT.req.cookie(name)
     def cookies = CURRENT.req.cookies
     def query = CURRENT.req.query
     def form = CURRENT.req.form

@@ -151,7 +151,9 @@ Road::Server.from_env(App.handler).run   # THREADS=8 QUEUE_LIMIT=256
 - **Queue and ordering:** the event loop keeps all sockets and hands complete requests to
   the pool, returning responses over a wake-up pipe. Pipelined requests on one connection
   stay strictly ordered. When active plus queued requests reach `THREADS + QUEUE_LIMIT`
-  (default `max(THREADS * 32, 256)`), new requests answer `503 Service Unavailable`.
+  (default `max(THREADS * 32, 256)`), requests needing a pool slot answer `503 Service Unavailable`.
+  [Explicit cached GET hits](road-api.md#cached-gets-on-the-event-loop) can still run on
+  the loop. They skip filters, so verify access in the lookup itself.
   Setting `THREADS > 0` without `require "road/threads"` fails at boot.
 - **WebSockets stay on the event loop:** `received`, `closed` and `every` callbacks run
   there, not in the pool, so a slow one stops every connection of that worker.

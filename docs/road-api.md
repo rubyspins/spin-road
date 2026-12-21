@@ -128,8 +128,8 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `req.body_path` | The file holding a spooled body, or nil |
 | `json_body` | `JSON.parse` of the body; malformed JSON halts with 400 |
 | `body` | Raw body String |
-| `header(name)` | Request header, case-insensitive, or nil |
-| `cookie(name)`, `cookies` | Request cookies, parsed on first use |
+| `header(name)` | Request header (`req.header(name)`), case-insensitive, or nil |
+| `cookie(name)`, `cookies` | Request cookie (`req.cookie(name)`) or all cookies, parsed on first use |
 | `path`, `request_method` | As received, or the method `method_override` took from a form |
 | `host` | The Host header without its port (Rack: `SERVER_NAME` as fallback) |
 | `ip` | The client address like Rack's `request.ip`: the rightmost `X-Forwarded-For` entry that is not a private or loopback address, else `X-Real-IP`, else Rack's `REMOTE_ADDR`. The native server does not see the socket peer, so it must run behind a proxy that sets these. Probe: `probes/api/client.rb` |
@@ -574,6 +574,34 @@ end
 `road/gzip` is usable on its own: `Road::Gzip.compress(bytes)` returns gzip bytes,
 the same on both runtimes (zlib natively, `Zlib` on CRuby), and
 `Road::Gzip.accepted?(header("accept-encoding"))` says whether the client takes gzip.
+
+## Cached GETs on the event loop
+
+With `road/threads` and `THREADS` above zero, the server can answer a cache hit
+without queuing work. **Hits skip routing, filters and session loading.** Only
+register a public path or verify authorization inside the lookup. Keep lookups
+short. Leave file reads, rendering and other blocking work to the route.
+
+```ruby
+require "road/threads"
+require "road/static_cache"
+
+class App < Road
+  ASSETS = cached_static "/assets", "public/assets"
+end
+
+server = Road::Server.from_env(App.handler)
+server.cached_get("/assets/") do |req, res|
+  App::ASSETS.serve_cached(req.path.delete_prefix("/assets/"), req, res)
+end
+server.run
+```
+
+The first matching prefix gets a fresh request and response with default headers.
+Return `true` for a complete in-memory 200 without cookies. Road adds the request ID
+and uses the normal socket writer. A miss or exception falls back to the pool.
+Range, If-None-Match, requests with bodies, logging, observers and custom request ID
+generators also use the pool. The regular route must work on its own.
 
 ## Conditional GET and HEAD
 

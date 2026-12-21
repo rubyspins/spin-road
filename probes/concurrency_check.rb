@@ -132,7 +132,17 @@ end
 [TMP_DIR, SAVE_DIR, MARK_DIR].each { |dir| FileUtils.rm_rf(dir) && FileUtils.mkdir_p(dir) }
 File.binwrite(File.join(SAVE_DIR, "big.bin"), Random.new(42).bytes(3 * 1024 * 1024))
 
+File.write(File.join(SAVE_DIR, "test.css"), "x{}" * 100)
 pid = start(ARGV)
+warm = get("/assets/test.css")
+check "cache miss", body_of(warm) == "x{}" * 100
+def hit(extra = "")
+  exchange("GET /fast/hit HTTP/1.1\r\nHost: x\r\nCookie: x_access=no; access=yes\r\n#{extra}Connection: close\r\n\r\n")
+end
+one = hit
+check "cached policy", one.include?("x-policy: kept") && one[/x-request-id: (.+)/, 1] != hit[/x-request-id: (.+)/, 1]
+check "pool fallbacks", [get("/fast/hit"), get("/fast/error"), hit("Range: bytes=1-2\r\n"), hit("If-None-Match: *\r\n")].map { |r| body_of(r) }.join(", ")
+
 
 # 1. One slow request (800 ms) does not block fast requests.
 slow1 = Thread.new { get("/slow/800?mark=s1") }
@@ -162,6 +172,10 @@ end
 sleep 0.1 # ensure both queued requests are accepted and enqueued
 overflow = get("/fast/overflow")
 check "full queue answers 503", status_line(overflow)
+check "cache with full pool", body_of(hit)
+css = exchange("GET /assets/test.css?v=1 HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n")
+check "static with full pool", css.include?("content-encoding: gzip") && css.include?("vary: accept-encoding") && body_of(css).b.start_with?("\x1f\x8b".b)
+check "miss with full pool", status_line(get("/fast/hit"))
 fill_active.each(&:join)
 fill_queued.each { |s| s.read; s.close }
 check "recovers after queue drains", "#{status_line(get("/fast/after"))} | #{body_of(get("/fast/after"))}"

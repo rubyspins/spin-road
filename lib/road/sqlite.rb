@@ -100,7 +100,8 @@ class Road
     end
 
     def version
-      @lock.synchronize do
+      @lock.lock
+      begin
         if @pid != Process.pid || @db.nil?
           @db = Road::SQLite.new(@path, readonly: true) # a forked child opens its own
           @st = @db.prepare("PRAGMA data_version")
@@ -112,6 +113,8 @@ class Road
         value = st.int(0)
         st.reset
         value
+      ensure
+        @lock.unlock
       end
     end
   end
