@@ -40,7 +40,7 @@ Dir.mktmpdir do |base|
   show "road-views (no arguments)", road_views(app)
   puts "same bytes: #{first == File.binread(File.join(app, "views.rb"))}"
   puts "UTF-8 kept: #{first.force_encoding("UTF-8").include?("将棋")}"
-  puts "loads: #{system(RbConfig.ruby, "-e", "require './views'; class Road; def self.h(s) = s.to_s; end; " \
+  puts "loads: #{system(RbConfig.ruby, "-e", "# encoding: utf-8\nrequire './views'; class Road; def self.h(s) = s.to_s; end; " \
                                          "exit(Views.layout(title: 'T') { Views.posts_row(post: 'p') }.include?('<li>将棋 p</li>'))",
                         chdir: app)}"
 
