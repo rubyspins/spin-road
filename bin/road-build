@@ -131,7 +131,7 @@ unless result.ok?
           "A first build on a small host can take minutes: retry with a larger budget, " \
           "for example --timeout #{[timeout * 2, Road::Build::DEFAULT_TIMEOUT].max}"
   when :failed
-    hint = spinoff ? "" : "; this bundle has no spin-off gem, which road/sqlite and spinoff need (gem \"spin-off\", \">= 0.8.3\")"
+    hint = spinoff ? "" : "; this bundle has no spin-off gem, which road/sqlite and spinoff need (gem \"spin-off\", \"#{Road::SPINOFF}\")"
     abort "road-build: spinel failed on #{entry} (exit #{result.exit_status}); #{kept}#{hint}"
   end
 end

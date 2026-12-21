@@ -17,7 +17,7 @@
 # SPINOFF_SOURCE is a spinoff git repository (path or URL; default
 # https://github.com/rubyspins/spinoff.git) and SPINOFF_REF the tag, branch or commit to
 # build (default v0.11.0). The bundles ask for exactly the built packages;
-# SPINOFF_REQUIREMENT (say '">= 0.8.0", "< 0.12"') replaces the pair app's spin-off
+# SPINOFF_REQUIREMENT (say '"~> 0.10.0"') replaces the pair app's spin-off
 # requirement to try older releases. Road is this checkout's HEAD, packaged by bin/package. Prints a report and exits non-zero on the first
 # mismatch; the scratch directory is printed and kept.
 set -euo pipefail

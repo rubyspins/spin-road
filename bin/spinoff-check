@@ -1,0 +1,44 @@
+#!/usr/bin/env ruby
+# Road supports one spin-off minor, Road::SPINOFF in lib/road/version.rb. This fails when
+# Gemfile.lock or a file that repeats the range or the release has drifted from it.
+#
+#   bin/spinoff-check            # offline; bin/probe runs it as meta/spinoff
+#   bin/spinoff-check --latest   # also asks RubyGems for a newer spin-off (canary.yml)
+require "json"
+require "net/http"
+require_relative "../lib/road/version"
+
+abort "usage: bin/spinoff-check [--latest]" unless ARGV.empty? || ARGV == ["--latest"]
+root = File.expand_path("..", __dir__)
+read = ->(file) { File.read(File.join(root, file), encoding: "UTF-8") }
+range = Road::SPINOFF
+locked = read.call("Gemfile.lock")[/^    spin-off \((\d+\.\d+\.\d+)\)$/, 1] or abort "Gemfile.lock has no spin-off release"
+
+problems = []
+expected = "~> #{locked[/\A\d+\.\d+/]}.0"
+problems << "Road::SPINOFF is #{range.inspect}, but Gemfile.lock has spin-off #{locked}: use #{expected.inspect}" if range != expected
+{
+  "Gemfile" => [%(tag: "v#{locked}")],
+  "README.md" => [%(bundle add spin-off --version "#{range}")],
+  "docs/getting-started.md" => [%(gem "spin-off", "#{range}")],
+  "docs/contract.md" => ["| spin-off (optional) | `#{range}`", "move to `#{range}`", "bundle at v#{locked}"],
+  "examples/starter/Gemfile" => [%(gem "spin-off", "#{range}")],
+  "lib/road/sqlite.rb" => [%(gem "spin-off", "#{range}")],
+  "bin/installed-pair" => ["SPINOFF_REF=${2:-v#{locked}}"],
+  "bin/starter-check" => ["SPINOFF_REF=${SPINOFF_REF:-v#{locked}}"]
+}.each do |file, snippets|
+  text = read.call(file)
+  snippets.each { |snippet| problems << "#{file} does not say #{snippet}" unless text.include?(snippet) }
+end
+
+if ARGV == ["--latest"]
+  response = Net::HTTP.get_response(URI("https://rubygems.org/api/v1/versions/spin-off/latest.json"))
+  abort "RubyGems answered #{response.code} for spin-off's latest release" unless response.is_a?(Net::HTTPSuccess)
+  latest = JSON.parse(response.body).fetch("version")
+  unless Gem::Requirement.new(range).satisfied_by?(Gem::Version.new(latest))
+    problems << "spin-off #{latest} is on RubyGems, but Road allows #{range.inspect}: test it and move Road::SPINOFF (DEVELOPING.md)"
+  end
+end
+
+abort problems.join("\n") unless problems.empty?
+puts "spin-off #{range}, tested with #{locked}#{", newest release #{latest}" if latest}"

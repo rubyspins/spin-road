@@ -18,7 +18,7 @@
 # (or INSERT for a new session); an unchanged session writes nothing. operations counts
 # the statements this process ran.
 #
-# Needs the spin-off gem (0.8.3 or later), as road/sqlite does. A failing statement
+# Needs the spin-off gem (Road::SPINOFF), as road/sqlite does. A failing statement
 # raises Spinoff::SQLiteError (DatabaseBusy past the busy timeout), which the request
 # answers with a 500.
 require "spinoff"
