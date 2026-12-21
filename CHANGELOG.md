@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
 ### Added
 
 - `road/cable`: opt-in Action Cable JSON protocol (`actioncable-v1-json`) over `Road::WebSocket`. `cable(handler, origin:)` negotiates the subprotocol and checks `Origin` (403 on mismatch); `Road::Cable::Connection` handles welcome, 3 s ping ticks, 16 KB / bad-JSON closes (1009/1003), subscription registry (32 limit, duplicate confirm, reject, unsubscribe, close cleanup), `deliver`/`deliver_json` and `disconnect`, calling subclass hooks `connected`, `alive?`, `subscribed`, `perform` and `unsubscribed`.
@@ -22,6 +24,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `Road.content_type_for(file)` gives a file name's Content-Type from `MIME_TYPES`, which now knows `mp3`.
 - `road/page_cache`: `page_cache(megabytes: 64) { version }` and `cached_page(etag:, vary:) { ... }` keep rendered HTML pages in each worker's memory, gzipped once for clients that take gzip, and drop them all when the app's data version changes. Pages that set cookies, change the session, fail or are not HTML are never kept. `Road::SQLiteVersion` (road/sqlite) gives that version from SQLite's `PRAGMA data_version`, and `road/gzip` (`Road::Gzip.compress`, `Road::Gzip.accepted?`) writes the same gzip bytes on both runtimes.
 - RBS signatures for Road's core in `sig/road.rbs` (the routing DSL and request and response helpers, `Road::Request`, `Road::Response`, `Road::Upload` and `Road::Halt`), shipped in the gem. CI validates them with `rbs`, and `bin/probe --rbs` builds every parity probe with them under Spinel's `--strict-rbs` and `-DSP_RBS_CHECK`, compared with CRuby byte for byte.
+
+### Changed
+
+- The Spinel pin moves from `417947878` to `73b9ab8a3`, which brings in matz/spinel master
+  through `3e1072e` ([rubyspins/spinel#27](https://github.com/rubyspins/spinel/pull/27),
+  [#28](https://github.com/rubyspins/spinel/pull/28), [#29](https://github.com/rubyspins/spinel/pull/29),
+  [#30](https://github.com/rubyspins/spinel/pull/30)).
+- Road works with spin-off 0.11: apps that use `road/sqlite` ask for `">= 0.8.3", "< 0.12"`,
+  and Road is tested with spin-off 0.11.0.
 
 ### Fixed
 
@@ -426,7 +437,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/rubyspins/spin-road/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rubyspins/spin-road/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/rubyspins/spin-road/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/rubyspins/spin-road/compare/v0.8.3...v0.9.0

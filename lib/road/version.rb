@@ -5,10 +5,10 @@
 # compatible features, PATCH for fixes. Before 1.0.0, MINOR may break. Record each
 # release in CHANGELOG.md and cut it with bin/release, which tags vX.Y.Z.
 class Road
-  VERSION = "0.10.0"
+  VERSION = "0.11.0"
   # The Spinel revision and trusted repository this release is verified on: road setup
   # fetches only from SPINEL_REPO and verifies HEAD == SPINEL before building; bin/probe
   # tests against it and bin/road-build refuses any other.
-  SPINEL = "4179478788f298873e8206d07c503f664bd90723"
+  SPINEL = "73b9ab8a388d8026da09d7ee8c20d0b8810f894e"
   SPINEL_REPO = "https://github.com/rubyspins/spinel.git"
 end
