@@ -19,7 +19,20 @@ echo "spin-off: $SPINOFF_REF $(git -C "$WORK/src/spinoff-git" rev-parse --short=
 # Each package as its own repository makes it: bin/package stamps a .dev version with
 # its commit. A spin-off release before bin/package existed is built with gem build.
 mkdir -p "$WORK/registry/gems"
-"$ROAD_ROOT/bin/package" --out "$WORK/registry/gems" > "$WORK/packages/road.txt" 2> /dev/null || fail "bin/package (road)"
+# bin/package builds a release version only from its tag. Between releases, package a
+# throwaway clone of HEAD whose version is marked .dev.
+PACKAGE_ROOT=$ROAD_ROOT
+release=$(sed -n 's/^  VERSION = "\([0-9.]*\)"$/\1/p' "$ROAD_ROOT/lib/road/version.rb")
+if [ -n "$release" ] && ! git -C "$ROAD_ROOT" tag --points-at HEAD | grep -qxF "v$release"; then
+  PACKAGE_ROOT="$WORK/src/road-git"
+  git clone --quiet "$ROAD_ROOT" "$PACKAGE_ROOT"
+  git -C "$PACKAGE_ROOT" checkout --quiet --detach "$(git -C "$ROAD_ROOT" rev-parse HEAD)"
+  sed -i.bak "s/^  VERSION = \"$release\"$/  VERSION = \"$release.dev\"/" "$PACKAGE_ROOT/lib/road/version.rb"
+  rm "$PACKAGE_ROOT/lib/road/version.rb.bak"
+  git -C "$PACKAGE_ROOT" -c user.name=road -c user.email=road@example.test -c commit.gpgsign=false \
+    commit --quiet --no-verify -m "Mark $release as .dev" lib/road/version.rb
+fi
+"$PACKAGE_ROOT/bin/package" --out "$WORK/registry/gems" > "$WORK/packages/road.txt" 2> /dev/null || fail "bin/package (road)"
 if [ -x "$WORK/src/spinoff-git/bin/package" ]; then
   "$WORK/src/spinoff-git/bin/package" --out "$WORK/registry/gems" > "$WORK/packages/spin-off.txt" 2> /dev/null || fail "bin/package (spin-off)"
 else
@@ -47,10 +60,11 @@ grep -qx "bin/road-build" "$WORK/packages/road.files" || fail "road package lack
 grep -qx "bin/road" "$WORK/packages/road.files" || fail "road package lacks bin/road"
 grep -qx "bin/road-views" "$WORK/packages/road.files" || fail "road package lacks bin/road-views"
 grep -qx "examples/starter/AGENTS.md" "$WORK/packages/road.files" || fail "road package lacks the starter's AGENTS.md"
-for file in spin.toml spin-road.rb road.rb road/{cli,server,session,sqlite,sqlite_sessions}.rb; do
+for file in spin.toml spin-road.rb road.rb sig/road.rbs \
+  road/{cable,cli,gzip,page_cache,server,session,signed,sqlite,sqlite_sessions,static_cache,threads,user_agent}.rb; do
   grep -qxF "$file" "$WORK/packages/road.files" || fail "road package lacks $file"
 done
-if grep -qEv '^(lib/.*|spin[.]toml|(spin-)?road[.]rb|road/(cli|server|session|sqlite|sqlite_sessions)[.]rb|bin/road|bin/road-build|bin/road-views|examples/starter/.*|README.md|CHANGELOG.md|LICENSE)$' "$WORK/packages/road.files"; then
+if grep -qEv '^(lib/.*|spin[.]toml|(spin-)?road[.]rb|sig/road[.]rbs|road/(cable|cli|gzip|page_cache|server|session|signed|sqlite|sqlite_sessions|static_cache|threads|user_agent)[.]rb|bin/road|bin/road-build|bin/road-views|examples/starter/.*|README.md|CHANGELOG.md|LICENSE)$' "$WORK/packages/road.files"; then
   fail "road package carries unexpected files"
 fi
 
