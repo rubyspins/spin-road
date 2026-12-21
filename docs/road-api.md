@@ -128,8 +128,8 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `req.body_path` | The file holding a spooled body, or nil |
 | `json_body` | `JSON.parse` of the body; malformed JSON halts with 400 |
 | `body` | Raw body String |
-| `header(name)` | Request header, case-insensitive, or nil |
-| `cookie(name)`, `cookies` | Request cookies, parsed on first use |
+| `header(name)` | Request header (`req.header(name)`), case-insensitive, or nil |
+| `cookie(name)`, `cookies` | Request cookie (`req.cookie(name)`) or all cookies, parsed on first use |
 | `path`, `request_method` | As received, or the method `method_override` took from a form |
 | `host` | The Host header without its port (Rack: `SERVER_NAME` as fallback) |
 | `ip` | The client address like Rack's `request.ip`: the rightmost `X-Forwarded-For` entry that is not a private or loopback address, else `X-Real-IP`, else Rack's `REMOTE_ADDR`. The native server does not see the socket peer, so it must run behind a proxy that sets these. Probe: `probes/api/client.rb` |
@@ -296,7 +296,7 @@ on Spinel, and the table says what Road does instead.
 | --- | --- | --- | --- | --- |
 | Streaming / SSE | `stream` | `streaming` | **should** (done) | `stream(type) { \|out\| ... }` (chunked HTTP/1.1, raw HTTP/1.0, Rack `StreamBody`) and `events { \|socket\| ... }` (non-blocking SSE on the event loop, `Road.broadcast`, `every` ticks, keep-alive comments, `Last-Event-ID`) |
 | Background jobs | gems | gems | **must** (`Road::Server#every`) | `server.every(300) { Payments.refresh }` before `server.run`: one forked process beside the workers, so a job may block. Probe: `probes/server` |
-| WebSockets | extensions | `websockets` | later | Same |
+| WebSockets | extensions | `websockets` | **should** (done) | `websocket(handler, protocols:)` with `Road.broadcast` and `every`, plus `require "road/cable"` (`cable(handler, origin:)`, `Road::Cable::Connection`) for Action Cable's JSON protocol. Probes: `probes/websocket.rb`, `probes/broadcast.rb`, `probes/cable.rb` |
 | Rack middleware (`use`) | yes | yes | never natively | The native server has no Rack env. Filters cover what middleware does in small apps. On CRuby a `config.ru` may still wrap `Road.call` for development tools |
 | Settings (`set :x, 1`, `settings.x`) | yes | `opts` | never | Accessors would be defined at runtime. Use constants and `ENV` |
 | `helpers do ... end` | yes | `class_eval` blocks | never | Write plain `def`s in a module, and `extend Helpers` in the class body |
@@ -448,6 +448,31 @@ Without a `Road::Server` (tests), a broadcast reaches only the current process.
 State kept in memory, such as a room's member list, still belongs to one worker.
 Probe: `probes/broadcast.rb`.
 
+Require `road/cable` for Action Cable's JSON protocol (`actioncable-v1-json`) over
+`Road::WebSocket`. Mount it with `cable(handler, origin: base_url)` (negotiates
+`actioncable-v1-json` and halts with `403` when a request carries a non-matching
+`Origin` header; `origin:` accepts a String or an Array of Strings). Subclass
+`Road::Cable::Connection` and override only the app-specific hooks:
+
+- `connected`: runs after `welcome` and the 3-second ping timer (`ping_seconds:`
+  overrides the interval) are set up.
+- `alive?`: checked on each ping tick; returning `false` sends
+  `disconnect` (`reason: "unauthorized"`, `reconnect: false`) and closes with `1000`.
+- `subscribed(identifier, params)`: called for a new `subscribe` command (up to
+  `max_subscriptions`, default 32); return a `Road::Cable::Subscription` (or subclass)
+  already listening on its stream to confirm, or `nil` to reject. Repeated subscribes
+  for the same identifier confirm again.
+- `perform(subscription, action, data)`: called for a `message` command on an active
+  subscription.
+- `unsubscribed(subscription)`: called when a subscription is unsubscribed, rejected
+  or the socket closes.
+
+Commands larger than `max_command` (default 16 KB) close with `1009`; malformed or
+non-Hash JSON closes with `1003`. Subclasses use `socket`, `subscriptions`,
+`deliver(identifier, message)`, `deliver_json(identifier, json)`, `reject(identifier)`,
+`unsubscribe(identifier)` and `disconnect(reason: "remote", reconnect: true)`.
+Probes: `probes/cable.rb`, `probes/rack/cable.rb`.
+
 Require `road/nested_params` and call `Road::NestedParams.parse(encoded)` for
 URL-encoded bracket fields such as `answer[name]=A&choices[]=red&choices[]=blue`.
 Malformed keys, conflicting shapes and oversized field counts raise
@@ -549,6 +574,34 @@ end
 `road/gzip` is usable on its own: `Road::Gzip.compress(bytes)` returns gzip bytes,
 the same on both runtimes (zlib natively, `Zlib` on CRuby), and
 `Road::Gzip.accepted?(header("accept-encoding"))` says whether the client takes gzip.
+
+## Cached GETs on the event loop
+
+With `road/threads` and `THREADS` above zero, the server can answer a cache hit
+without queuing work. **Hits skip routing, filters and session loading.** Only
+register a public path or verify authorization inside the lookup. Keep lookups
+short. Leave file reads, rendering and other blocking work to the route.
+
+```ruby
+require "road/threads"
+require "road/static_cache"
+
+class App < Road
+  ASSETS = cached_static "/assets", "public/assets"
+end
+
+server = Road::Server.from_env(App.handler)
+server.cached_get("/assets/") do |req, res|
+  App::ASSETS.serve_cached(req.path.delete_prefix("/assets/"), req, res)
+end
+server.run
+```
+
+The first matching prefix gets a fresh request and response with default headers.
+Return `true` for a complete in-memory 200 without cookies. Road adds the request ID
+and uses the normal socket writer. A miss or exception falls back to the pool.
+Range, If-None-Match, requests with bodies, logging, observers and custom request ID
+generators also use the pool. The regular route must work on its own.
 
 ## Conditional GET and HEAD
 

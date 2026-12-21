@@ -12,6 +12,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- `road/cable`: opt-in Action Cable JSON protocol (`actioncable-v1-json`) over `Road::WebSocket`. `cable(handler, origin:)` negotiates the subprotocol and checks `Origin` (403 on mismatch); `Road::Cable::Connection` handles welcome, 3 s ping ticks, 16 KB / bad-JSON closes (1009/1003), subscription registry (32 limit, duplicate confirm, reject, unsubscribe, close cleanup), `deliver`/`deliver_json` and `disconnect`, calling subclass hooks `connected`, `alive?`, `subscribed`, `perform` and `unsubscribed`.
+- `road/threads`: opt in to serving cached GETs on the event loop with `server.cached_get`. Hits skip filters, so the lookup must check access itself (including `req.cookie(name)`). `StaticCache#serve_cached` answers from memory only.
 - Web helpers on `Road`: `update` (registers both `PATCH` and `PUT`), `same_origin_writes` (checks `Sec-Fetch-Site` and `Origin` on unsafe methods), `client_ip`, `base_url`, `local_path?` and `param_values(name)` for repeated form/query keys.
 - `road/signed` (`Road::Signed`): purpose-scoped HMAC-SHA256 tokens with optional expiry and `decode64`.
 - `road/user_agent` (`Road::UserAgent`): browser, version, platform and OS parsing from `User-Agent` headers.

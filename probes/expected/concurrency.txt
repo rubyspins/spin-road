@@ -1,6 +1,12 @@
+cache miss: true
+cached policy: true
+pool fallbacks: fast hit, fast error, fast hit, fast hit
 1 slow request: fast route unaffected: ok=10/10 fast=true slow=slow 800
 N-1 slow requests: fast route unaffected: ok=10/10 fast=true slow=3/3
 full queue answers 503: HTTP/1.1 503 Service Unavailable
+cache with full pool: hit
+static with full pool: true
+miss with full pool: HTTP/1.1 503 Service Unavailable
 recovers after queue drains: HTTP/1.1 200 OK | fast after
 pipelined response order: slow 150, fast second, fast third
 pipelined flood closed: closed=true healthy=true
