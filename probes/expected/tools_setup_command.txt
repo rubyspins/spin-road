@@ -50,6 +50,9 @@ first native use: source cache, ok true, builds 1
 second native use: source cache, ok true, builds 1
 failed fetch: exit 1
   road: setup failed: git clone failed
+download limits: ["1000", "60"]
+stalled download: exit 1, too slow: true
+  road: setup failed: git clone failed
 wrong revision in repo: exit 1, make ran: false
   road: setup failed: failed to checkout revision bbbbbbbbbbbb
 bad binary version: exit 1, published: false

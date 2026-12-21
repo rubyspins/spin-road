@@ -19,6 +19,9 @@ class Road
   module SetupCommand
     SMOKE_PROGRAM = "puts \"road-setup-smoke\"\n"
     SMOKE_EXPECTED = "road-setup-smoke\n"
+    # Git never gives up on a silent connection by itself. Under 1000 bytes a second for
+    # 60 seconds, a download fails instead; the same variables in the caller's environment win.
+    GIT_ENV = {"GIT_HTTP_LOW_SPEED_LIMIT" => "1000", "GIT_HTTP_LOW_SPEED_TIME" => "60"}.freeze
 
     def self.help(program = "road setup")
       <<~TEXT
@@ -130,7 +133,7 @@ class Road
 
         staging = File.join(cache_root, ".staging-#{key}-#{Process.pid}-#{SecureRandom.hex(4)}")
         begin
-          child_env = env.to_h.merge("GIT_TERMINAL_PROMPT" => "0")
+          child_env = self.child_env(env)
 
           out.puts "setup: fetching Spinel #{pin} from #{repo}"
           ok, output = run_step(["git", "clone", "--no-checkout", "--filter=blob:none", repo, staging],
@@ -175,6 +178,8 @@ class Road
         end
       end
     end
+
+    def self.child_env(env) = GIT_ENV.merge(env.to_h, "GIT_TERMINAL_PROMPT" => "0")
 
     def self.checkout_revision(staging, revision, env)
       ok, out = run_step(["git", "-C", staging, "checkout", "--detach", revision], chdir: staging, env: env)
