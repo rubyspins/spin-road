@@ -133,6 +133,7 @@ class Road
   def self.post: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
   def self.put: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
   def self.patch: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
+  def self.update: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
   def self.delete: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
   def self.head: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
   def self.options: (?String pattern, ?max_body: Integer?, ?as: untyped) { (*untyped) -> untyped } -> void
@@ -158,6 +159,7 @@ class Road
   # trust_proxy is false, true, :private or an Array of proxy addresses.
   def self.request_ids: (?header: String, ?trust_proxy: untyped) ?{ () -> String } -> void
   def self.method_override: (?bool enabled) -> nil
+  def self.same_origin_writes: () -> nil
   def self.log_requests: () ?{ () -> untyped } -> nil
 
   # The instrumentation observer (spin-profiler's Sink, for one), or nil.
@@ -188,6 +190,10 @@ class Road
   def self.path: () -> String
   def self.host: () -> String
   def self.ip: () -> String?
+  def self.client_ip: () -> String
+  def self.base_url: () -> String
+  def self.local_path?: (String value, ?max_bytes: Integer) -> bool
+  def self.param_values: (String name) -> Array[untyped]
   def self.request_method: () -> String
 
   # Response helpers.

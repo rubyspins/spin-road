@@ -1,0 +1,13 @@
+info: 200 https://chat.example ip=198.51.100.7 ids=1,2
+patch: 200 PATCH 9 ids=3,4
+put: 200 PUT 9 ids=5
+cross_site_fetch: 422 {"error":"cross_site"}
+cross_site_origin: 422 {"error":"cross_site"}
+local_path: true,true,false,false,false
+signed_ok: 42
+signed_wrong_purpose: ""
+signed_before_exp: 7
+signed_at_exp: ""
+decode64: hello
+ua_chrome: Chrome 120.0.0.0 on Macintosh os=macOS desktop=true chrome=true
+ua_ios: Safari 17.2 on iPhone os=iPhone ios=true safari=true
