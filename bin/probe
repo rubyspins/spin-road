@@ -34,6 +34,7 @@
 Encoding.default_external = Encoding::UTF_8
 require "etc"
 require "json"
+require "open3"
 require "pathname"
 require "rbconfig"
 require_relative "../lib/road/version"
@@ -357,11 +358,18 @@ def version_check
   {"status" => problem ? "failure" : "pass", "diagnostic" => problem || "Road::VERSION #{version}"}
 end
 
+# The spin-off range, the lockfile and the files that repeat them agree.
+def spinoff_check
+  out, status = Open3.capture2e(RbConfig.ruby, (ROOT / "bin/spinoff-check").to_s)
+  {"status" => status.success? ? "pass" : "failure", "diagnostic" => out.strip}
+end
+
 def ruby_only_main
   matrix = {}
   report = {"platform" => capture("uname", "-srm"), "ruby" => RUBY_DESCRIPTION, "mode" => "ruby-only",
             "bundle" => BUNDLE, "checks" => matrix}
   matrix["meta/version"] = version_check
+  matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
   ruby_probes(matrix)
   stale_expected(matrix)
@@ -381,6 +389,7 @@ def main
   report = {"platform" => capture("uname", "-srm"), "ruby" => capture("ruby", "-v"), "spinel" => rev, "jobs" => JOBS,
             "pinned" => REV, "edge" => EDGE, "rbs" => RBS, "compiler" => compiler_version, "checks" => matrix}
   matrix["meta/version"] = version_check
+  matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
   ruby_probes(matrix)
   stale_expected(matrix)

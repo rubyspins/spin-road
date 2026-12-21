@@ -27,7 +27,7 @@ runtimes, checked by the probe.
 |---|---|---|
 | CRuby | 3.3, 3.4, 4.0 (`required_ruby_version >= 3.3`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
 | Spinel | exactly `Road::SPINEL` (one revision per Road release) | `bin/probe` refuses any other; `road doctor` |
-| spin-off (optional) | `>= 0.8.3, < 0.12`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.11.0); `bin/installed-pair` |
+| spin-off (optional) | `~> 0.11.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.11.0); `bin/installed-pair` |
 | rack | 3.x on CRuby | the Gemfile pins 3.2.9 for the probes |
 | sqlite3 gem | 2.x, CRuby side of spin-off | the Gemfile pins 2.10.2 |
 | libsqlite3 | 3.37 or later, native | macOS system 3.43.2; Debian 12/13 |
@@ -206,6 +206,7 @@ across threads (class instance variables, caches) is not made thread-safe by Roa
 | Native parity | `SPINEL_ROOT=... bin/probe` | macOS arm64 and Linux amd64; hosted runners when the compiler builds there, else a required local run | every PR that touches lib/ or probes/, and before a tag |
 | Installed packages | `bin/installed-pair`, `bin/starter-check`, `bin/cli-check` | macOS arm64 | before a tag |
 | Compiler canary | `bin/probe --edge` | any | advisory, weekly |
+| spin-off release | `bin/spinoff-check --latest` | any | fails weekly once RubyGems has a spin-off outside the range |
 | Load and benchmarks | `probes/bench/run`, `bin/membench` | local | never a gate (not deterministic) |
 
 **What fails a gate:**
@@ -216,6 +217,7 @@ across threads (class instance variables, caches) is not made thread-safe by Roa
 - A refused or failed native build.
 - A Spinel checkout at another revision.
 - A `Road::VERSION` that disagrees with the CHANGELOG.
+- A spin-off range, `Gemfile.lock` or doc that disagrees with the others (`bin/spinoff-check`).
 
 Each run's `build/matrix.json` records the platform, the Ruby, the compiler revision and
 version string, and every check's status and diagnostic. Archive it with the candidate's
@@ -228,7 +230,7 @@ For apps upgrading from 0.5.x:
 
 - **Custom `SessionStore` subclasses:** rename `load(ctx)` to `load_session(ctx)` and
   `save(ctx)` to `save_session(ctx)`. The built-in stores are already renamed.
-- **spin-off:** move to `>= 0.8.3, < 0.12` if you use `road/sqlite`.
+- **spin-off:** move to `~> 0.11.0` if you use `road/sqlite`.
 - **Spinel:** rebuild your compiler at the new `Road::SPINEL`. `road doctor` checks it.
 - **Apps made from the starter:** in the original inventory example, the starter's `bin/check` exited 0 when a
   test failed. Take the new `bin/check` from `road new`.

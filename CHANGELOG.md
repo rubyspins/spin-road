@@ -10,6 +10,18 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- **Road supports one spin-off minor:** `"~> 0.11.0"` (`Road::SPINOFF`) replaces
+  `">= 0.8.3", "< 0.12"` in `road new`, the starter and the docs. CI fails when the range,
+  `Gemfile.lock` and the docs disagree, and a weekly check fails once RubyGems has a
+  newer spin-off.
+- **Existing apps:** Road's gemspec does not depend on spin-off, so updating Road changes
+  neither your Gemfile nor your lockfile, and nothing checks the version at run time.
+  spin-off 0.8, 0.9 and 0.10 are no longer supported. To move, set
+  `gem "spin-off", "~> 0.11.0"`, run `bundle update spin-off` and read
+  [spin-off's changelog](https://github.com/rubyspins/spinoff/blob/main/CHANGELOG.md).
+
 ## [0.11.0] - 2026-12-21
 
 ### Added
