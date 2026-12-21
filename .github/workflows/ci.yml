@@ -27,7 +27,7 @@ jobs:
     env:
       LANG: C.UTF-8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Check Ubuntu build dependencies
         run: |
           packages=(libsqlite3-dev)
@@ -47,7 +47,7 @@ jobs:
       - run: gem install --no-document rbs && rbs -I sig validate
       - run: mkdir -p build && bin/probe --ruby-only > build/ruby-only.json
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ruby-only-${{ matrix.ruby }}
           path: |
@@ -65,7 +65,7 @@ jobs:
       LANG: en_US.UTF-8
       SPINEL_ROOT: ${{ github.workspace }}/.spinel # actions/cache refuses paths with ..
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - if: runner.os == 'Linux'
         name: Check Ubuntu build dependencies
         run: |
@@ -86,7 +86,7 @@ jobs:
       - id: pin
         run: echo "rev=$(ruby -e 'print File.read("lib/road/version.rb")[/SPINEL = "(\h+)"/, 1]')" >> "$GITHUB_OUTPUT"
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.SPINEL_ROOT }}
           key: spinel-${{ matrix.os }}-${{ steps.pin.outputs.rev }}
@@ -109,7 +109,7 @@ jobs:
           mkdir -p build/rbs
           bin/probe --rbs > build/rbs/matrix.json
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: matrix-${{ matrix.os }}
           path: |
