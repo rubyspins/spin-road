@@ -25,6 +25,14 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road/page_cache`: `page_cache(megabytes: 64) { version }` and `cached_page(etag:, vary:) { ... }` keep rendered HTML pages in each worker's memory, gzipped once for clients that take gzip, and drop them all when the app's data version changes. Pages that set cookies, change the session, fail or are not HTML are never kept. `Road::SQLiteVersion` (road/sqlite) gives that version from SQLite's `PRAGMA data_version`, and `road/gzip` (`Road::Gzip.compress`, `Road::Gzip.accepted?`) writes the same gzip bytes on both runtimes.
 - RBS signatures for Road's core in `sig/road.rbs` (the routing DSL and request and response helpers, `Road::Request`, `Road::Response`, `Road::Upload` and `Road::Halt`), shipped in the gem. CI validates them with `rbs`, and `bin/probe --rbs` builds every parity probe with them under Spinel's `--strict-rbs` and `-DSP_RBS_CHECK`, compared with CRuby byte for byte.
 
+### Changed
+
+- The Spinel pin moves from `417947878` to `05410f9c4`, which brings in matz/spinel master
+  through `3e1072e` ([rubyspins/spinel#27](https://github.com/rubyspins/spinel/pull/27),
+  [#28](https://github.com/rubyspins/spinel/pull/28), [#29](https://github.com/rubyspins/spinel/pull/29)).
+- Road works with spin-off 0.11: apps that use `road/sqlite` ask for `">= 0.8.3", "< 0.12"`,
+  and Road is tested with spin-off 0.11.0.
+
 ### Fixed
 
 - `require "road/threads"` resolves under `spin build`, as `road/server` and `road/session` do.
