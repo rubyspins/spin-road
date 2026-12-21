@@ -8,7 +8,7 @@ Road needs Ruby 3.3 or newer. Both gems are on RubyGems:
 source "https://rubygems.org"
 
 gem "spin-road"
-gem "spin-off", ">= 0.8.3", "< 0.12"  # only for Road::SQLite or Spinoff datasets
+gem "spin-off", "~> 0.11.0"             # only for Road::SQLite or Spinoff datasets
 gem "rack", "~> 3.2"                  # to run on CRuby, with a server such as puma
 gem "puma"
 ```
@@ -37,10 +37,7 @@ the same bytes every time, and prints its sha256. A release version is built onl
 tag. The tags also work as git sources:
 `gem "spin-road", git: "https://github.com/rubyspins/spin-road.git", tag: "v0.7.1"`.
 
-Older releases fall short natively: before 0.8.3
-a write refused with "database is locked" could leave the connection unable to write
-after the lock was gone, before 0.8.2 a build that also loads `net/http` or `uri` was
-refused, and 0.2.0, the release Road pinned before, has no migrations. Without spin-off, `require "road/sqlite"` raises a LoadError that names the gem.
+Each Road release supports one spin-off minor, the one it is tested with, so move both together. Without spin-off, `require "road/sqlite"` raises a LoadError that names the gem.
 
 [examples/starter](../examples/starter) is the app to start from: an inventory service
 with a migration, GET and POST, explicit errors, a test that runs on both runtimes and a

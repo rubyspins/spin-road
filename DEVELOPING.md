@@ -34,6 +34,9 @@ bumps MINOR (0.2.0 -> 0.3.0) and anything else PATCH; from 1.0.0 breaking change
 - `bin/probe` fails its `meta/version` check when `Road::VERSION` is not the newest release
   in CHANGELOG.md.
 - Apps depend on a released gem (`gem "spin-road", "~> 0.7"`), never on main.
+- Road supports one spin-off minor. For a new one, move `Road::SPINOFF` and the `tag:` in the
+  Gemfile, run `bundle update spin-off`, then fix what `bin/spinoff-check` lists and run the
+  gates. The weekly canary fails while RubyGems has a spin-off outside the range.
 - Before tagging, `SPINEL_ROOT=... bin/installed-pair` builds the spin-road and spin-off gems from
   clean exports, installs only those packages into a scratch gem home, and runs
   examples/installed on Rack and natively from that bundle (no downloads, no pushes).

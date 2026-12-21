@@ -1,5 +1,6 @@
-# Advisory: the same probes against upstream Spinel master (bin/probe --edge). A failure
-# opens no gate; it says master broke something Road relies on, or fixed a workaround.
+# Weekly, and no pull request waits for it. edge: the same probes against upstream Spinel
+# master (bin/probe --edge), advisory: a failure opens no gate; it says master broke something
+# Road relies on, or fixed a workaround. spinoff: RubyGems against Road::SPINOFF.
 name: canary
 on:
   schedule:
@@ -29,3 +30,13 @@ jobs:
           name: edge-matrix
           path: build/edge/
           retention-days: 30
+  # Fails once RubyGems has a spin-off release outside Road::SPINOFF. Scheduled only, so a
+  # new release does not break unrelated pull requests.
+  spinoff:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+      - run: bin/spinoff-check --latest

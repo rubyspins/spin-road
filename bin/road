@@ -44,7 +44,7 @@ module RoadCommand
   NAME = /\A[a-z][a-z0-9_]{0,39}\z/
   FRONTEND_NAME = /\A[a-z][a-z0-9_-]{0,39}\z/
   # The spin-off releases this road supports, as a Gemfile writes them.
-  SPINOFF_REQUIREMENT = '">= 0.8.3", "< 0.12"'
+  SPINOFF_REQUIREMENT = Road::SPINOFF.inspect
   # Names an app cannot take: they clash with a gem, a constant or a directory of the app.
   RESERVED = %w[road spinoff spin_off rack puma sqlite3 json test app bin db build lib config server
                 object kernel class module string].freeze

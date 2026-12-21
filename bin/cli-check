@@ -89,9 +89,9 @@ grep -v '^#' "$ROAD_ROOT/examples/starter/FILES" | grep -v '^$' | while read -r 
       -e 's/inventory/bookstore/g' "$ROAD_ROOT/examples/starter/$rel" > "$EXPECTED/$rel"
 done
 # Its Gemfile asks for exactly the installed road, from the --source gem server.
-ruby -e '
+ruby -r "$ROAD_ROOT/lib/road/version" -e '
   path, version, registry = ARGV
-  lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", ">= 0.8.3", "< 0.12"\nend\n)
+  lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", #{Road::SPINOFF.inspect}\nend\n)
   text = File.read(path).sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { lines }
   File.write(path, text)' "$EXPECTED/Gemfile" "$ROAD_VERSION" "$REGISTRY"
 diff -r "$EXPECTED" "$APP" > "$WORK/new.diff" || { cat "$WORK/new.diff"; fail "road new differs from the starter with its names replaced"; }
