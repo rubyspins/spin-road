@@ -10,6 +10,12 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- `road setup`, and the compiler install on the first `road build` or `road test`, no longer
+  hang on a stalled download: Git gives up after 60 seconds under 1000 bytes a second. Set
+  `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME` to change that.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added

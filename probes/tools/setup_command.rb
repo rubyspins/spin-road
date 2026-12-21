@@ -2,13 +2,14 @@
 # isolated HOME with spaces, conflicting global spinel on PATH, untouched shell files,
 # dry run, missing tools, mismatched explicit SPINEL_ROOT, cold install, offline cache hit,
 # two simultaneous installs serialized on flock, wrong revision (aborts before make),
-# failed fetch, interrupted build (no orphan child, no staging leftover), survival of the
+# failed fetch, stalled download, interrupted build (no orphan child, no staging leftover), survival of the
 # last working cache, and CRuby-only road test before setup vs mismatched SPINEL_ROOT.
 require "open3"
 require "tmpdir"
 require "fileutils"
 require "rbconfig"
 require "stringio"
+require "socket"
 require_relative "../../lib/road/setup_command"
 
 ROOT = File.expand_path("../..", __dir__)
@@ -182,6 +183,18 @@ Dir.mktmpdir do |base|
                                        revision: "a" * 40, repo: "file://#{File.join(tmp, "missing-repo")}")
   puts "failed fetch: exit #{s_fetch}"
   puts "  #{err_fetch.string.lines.first.to_s.strip}"
+
+  # A server that accepts and never answers: Git's low-speed limits end the download.
+  limits = Road::SetupCommand.child_env(base_env)
+  puts "download limits: #{limits.values_at("GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME").inspect}"
+  silent = TCPServer.new("127.0.0.1", 0)
+  err_stall = StringIO.new
+  s_stall, = Road::SetupCommand.ensure(out: StringIO.new, err: err_stall, revision: "c" * 40,
+                                       env: base_env.merge("GIT_HTTP_LOW_SPEED_TIME" => "1", "no_proxy" => "127.0.0.1"),
+                                       repo: "http://127.0.0.1:#{silent.addr[1]}/spinel.git")
+  silent.close
+  puts "stalled download: exit #{s_stall}, too slow: #{err_stall.string.include?("too slow")}"
+  puts "  #{err_stall.string.lines.first.to_s.strip}"
 
   unmatched_count = File.join(tmp, "unmatched.count")
   unmatched_repo = File.join(tmp, "unmatched repo")
