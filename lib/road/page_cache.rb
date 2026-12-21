@@ -29,6 +29,7 @@
 require_relative "../road"
 require_relative "conditional_get"
 require_relative "gzip"
+require_relative "page_parts"
 require "openssl"
 
 class Road
@@ -52,7 +53,7 @@ class Road
       end
     end
 
-    attr_reader :budget
+    attr_reader :budget, :parts
 
     def initialize(megabytes, version)
       raise ArgumentError, "page_cache megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
@@ -63,6 +64,7 @@ class Road
       @bytes = 0
       @pid = 0
       @seen = -1
+      @parts = PageParts::Store.new
     end
 
     def enabled? = @budget > 0
@@ -93,8 +95,8 @@ class Road
         return false if before != after || @entries.key?(key)
         return false if key.bytesize > MAX_KEY_BYTES || size > MAX_ENTRY_BYTES || size > @budget
         while !@entries.empty? && @bytes + size > @budget
-          oldest = @entries.keys.first
-          @bytes -= @entries.delete(oldest).size + oldest.bytesize + 256
+          oldest, dropped = @entries.shift
+          @bytes -= dropped.size + oldest.bytesize + 256
         end
         @entries[key] = entry
         @bytes += size
@@ -155,28 +157,63 @@ class Road
 
       cookies_before = res.cookie_count
       session_before = session.dup
-      yield
-      response = res
-      html = response.body
-      keep = response.status == 200 && response.headers["content-type"].to_s.start_with?("text/html") && !html.empty? &&
-             response.cookie_count == cookies_before && session == session_before && response.file_path.nil? &&
-             response.stream_block.nil? && response.events_block.nil? && !response.headers.key?("content-encoding")
-      return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "") unless keep
-      body = gzip ? Gzip.compress(html) : html
-      return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "") if body.empty?
-      cached_page_vary(vary)
-      kept = []
-      size = body.bytesize
-      PageCache::KEPT_HEADERS.each do |name|
-        value = response.headers[name]
-        next if value.nil?
-        kept << [name, value]
-        size += name.bytesize + value.bytesize
+      ctx = CURRENT.current
+      previous_parts = ctx.page_parts
+      collector = PageParts::Collector.new
+      ctx.page_parts = collector
+      expanded = false
+      begin
+        yield
+        response = res
+        html = response.body
+        keep = response.status == 200 && response.headers["content-type"].to_s.start_with?("text/html") && !html.empty? &&
+               response.cookie_count == cookies_before && session == session_before && response.file_path.nil? &&
+               response.stream_block.nil? && response.events_block.nil? && !response.headers.key?("content-encoding")
+        unless keep
+          unless collector.empty?
+            response.body = PageParts.expand(html, collector)
+            html = response.body
+          end
+          expanded = true
+          return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "")
+        end
+
+        assembled = if collector.empty?
+                      cache.parts.whole(html, gzip)
+                    else
+                      cache.parts.assemble(html, collector, gzip)
+                    end
+        body = gzip ? assembled.gzip : PageParts.expand(html, collector)
+        tag = assembled.etag
+        if body.nil? || body.empty?
+          unless collector.empty?
+            response.body = PageParts.expand(html, collector)
+            html = response.body
+          end
+          expanded = true
+          return cached_page_finish(etag, vary, etag ? cached_page_tag(html) : "")
+        end
+        expanded = true
+        cached_page_vary(vary)
+        kept = []
+        size = body.bytesize
+        PageCache::KEPT_HEADERS.each do |name|
+          value = response.headers[name]
+          next if value.nil?
+          kept << [name, value]
+          size += name.bytesize + value.bytesize
+        end
+        entry = PageCache::Entry.new(body, kept, tag, size)
+        cache.write(key, before, cache.version, entry)
+        cached_page_replay(entry, gzip)
+        cached_page_finish(etag, [], entry.etag)
+      ensure
+        ctx.page_parts = previous_parts
+        if !expanded && !collector.empty?
+          response = res
+          response.body = PageParts.expand(response.body, collector) unless response.body.empty?
+        end
       end
-      entry = PageCache::Entry.new(body, kept, cached_page_tag(html), size)
-      cache.write(key, before, cache.version, entry)
-      cached_page_replay(entry, gzip)
-      cached_page_finish(etag, [], entry.etag)
     end
 
     # The response for a kept page: its body, headers and encoding.

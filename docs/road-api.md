@@ -551,6 +551,14 @@ end
   304, from the cache or not.
 - Each worker keeps at most `megabytes` of pages, oldest dropped first, and none over
   1 MB. `megabytes: 0` renders every time. Forked workers start empty.
+- For pages built from reusable fragments (such as messages in a chat room), emit each
+  cached fragment with `Road.page_part(key, html)` inside `cached_page`. On a page-cache
+  miss, Road splices cached raw-deflate blocks for consecutive fragment runs (using a
+  32 KiB preset dictionary per piece when a run shifts) and for the surrounding layout
+  segments, and computes the weak ETag from the parts' digests instead of recompressing
+  or rehashing the whole page. Outside `cached_page`, or with `megabytes: 0`,
+  `Road.page_part` returns `html` as is. Unfragmented pages up to 128 KiB also reuse
+  their whole-page gzip and ETag by body.
 
 Fingerprinted files can come from memory the same way. `cached_static` takes the
 paths `static` takes and keeps each file it serves in the worker, read once and gzipped
@@ -572,8 +580,11 @@ end
   does. Past `megabytes` or `entries`, the oldest file is dropped.
 
 `road/gzip` is usable on its own: `Road::Gzip.compress(bytes)` returns gzip bytes,
-the same on both runtimes (zlib natively, `Zlib` on CRuby), and
-`Road::Gzip.accepted?(header("accept-encoding"))` says whether the client takes gzip.
+the same on both runtimes (zlib natively, `Zlib` on CRuby),
+`Road::Gzip.deflate_block(bytes, dict = nil)`, `Road::Gzip.crc32(bytes)`,
+`Road::Gzip.crc32_combine(crc1, crc2, len2)` and `Road::Gzip.trailer(crc, size)` build
+spliced gzip streams, and `Road::Gzip.accepted?(header("accept-encoding"))` says whether
+the client takes gzip.
 
 ## Cached GETs on the event loop
 

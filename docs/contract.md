@@ -68,7 +68,7 @@ supported.
 | HTTP byte ranges on files (`Range`, `Accept-Ranges: bytes`, `Content-Range`, `If-Range` with strong `ETag`, `206`, `416`, `HEAD`; malformed or multi-range falls back to `200`; streamed without buffering) | [api/byte_ranges](../probes/api/byte_ranges.rb), [rack/byte_ranges](../probes/rack/byte_ranges.rb), [server](../probes/server/check.rb) |
 | Conditional GET (`road/conditional_get`): `etag(tag, weak:)`, `if_none_match`, 304 | [api/conditional_get](../probes/api/conditional_get.rb) |
 | Static cache (`road/static_cache`): `cached_static` from memory, gzip when smaller with `vary`, Range, big files and `megabytes: 0` from disk, the entry limit, the same 404s as `static` | [api/static_cache](../probes/api/static_cache.rb) |
-| Page cache (`road/page_cache`): `page_cache`, `cached_page(etag:, vary:)`, version changes, what is never kept, the byte budget; `Road::Gzip` bytes; `Road::SQLiteVersion` | [api/page_cache](../probes/api/page_cache.rb), [road_sqlite](../probes/road_sqlite.rb) |
+| Page cache (`road/page_cache`): `page_cache`, `cached_page(etag:, vary:)`, `Road.page_part(key, html)` spliced gzip and part-based ETag, version changes, what is never kept, the byte budget; `Road::Gzip` bytes and deflate blocks; `Road::SQLiteVersion` | [api/page_cache](../probes/api/page_cache.rb), [api/page_parts](../probes/api/page_parts.rb), [road_sqlite](../probes/road_sqlite.rb) |
 | `Road::Testing` client (`App.serve` and its test client) | [api/test_client](../probes/api/test_client.rb) |
 
 ### Cookies and sessions: stable, both runtimes

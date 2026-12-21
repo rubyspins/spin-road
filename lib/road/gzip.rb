@@ -103,8 +103,8 @@ class Road
   module Gzip
     LEVEL = 6 # zlib's default
     WINDOW = 32_768
-    HEADER = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03".b
-    FINAL_BLOCK = "\x03\x00".b
+    HEADER = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03".b.freeze
+    FINAL_BLOCK = "\x03\x00".b.freeze
 
     # The gzip bytes of text, or "" when zlib fails.
     def self.compress(text)
