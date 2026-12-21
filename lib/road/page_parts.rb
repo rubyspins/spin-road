@@ -102,16 +102,19 @@ class Road
 
     # Per-worker bounded caches for compressed runs, pieces, literal segments and whole pages.
     class Store
-      DEFAULT_BUDGET = 8 * 1_048_576
+      DEFAULT_BUDGET = 4 * 1_048_576
+      MIN_BUDGET = 262_144
 
       def initialize(budget = DEFAULT_BUDGET)
+        scaled = budget < MIN_BUDGET ? MIN_BUDGET : budget
         @lock = Road::Lock.new
         @pid = Process.pid
-        @runs = Generations.new(budget)
-        @pieces = Generations.new(budget)
-        @segments = Generations.new(budget)
-        @whole = Generations.new(budget)
-        @digests = Generations.new(budget / 4)
+        @runs = Generations.new(scaled)
+        @pieces = Generations.new(scaled)
+        @segments = Generations.new(scaled)
+        @whole = Generations.new(scaled)
+        @assembled = Generations.new(scaled)
+        @digests = Generations.new(scaled / 4)
       end
 
       # Cached whole-page gzip and weak-ETag hash for an unfragmented HTML page.
@@ -126,13 +129,13 @@ class Road
         found = read_cache(@whole, bytes)
         return found unless found.nil?
 
-        tag = html.empty? ? "" : OpenSSL::Digest::SHA256.hexdigest(html)[0, 32]
+        tag = html.empty? ? "" : OpenSSL::Digest::SHA256.hexdigest(html)[0, 32].freeze
         return Whole.new(nil, tag) unless need_gzip
 
         gz = Gzip.compress(html)
         return Whole.new("", tag) if gz.empty?
 
-        entry = Whole.new(gz, tag)
+        entry = Whole.new(gz.freeze, tag)
         write_cache(@whole, bytes, entry, bytes.bytesize + gz.bytesize + ENTRY_OVERHEAD)
         entry
       end
@@ -143,18 +146,14 @@ class Road
         return whole(marked, need_gzip) if items.nil?
 
         digests = +"".b
-        out = need_gzip ? Gzip::HEADER.dup : nil
-        crc = 0
-        total = 0
+        blocks = need_gzip ? [] : nil
 
         items.each do |item|
           if item.is_a?(Run)
             if need_gzip
               block = run_block(item)
               return Whole.new("", "") if block.nil?
-              out << block.deflated
-              crc = Gzip.crc32_combine(crc, block.crc, block.bytesize)
-              total += block.bytesize
+              blocks << block
               digests << block.digest
             else
               digests << run_digest(item)
@@ -163,9 +162,7 @@ class Road
             if need_gzip
               block = segment_block(item)
               return Whole.new("", "") if block.nil?
-              out << block.deflated
-              crc = Gzip.crc32_combine(crc, block.crc, block.bytesize)
-              total += block.bytesize
+              blocks << block
               digests << block.digest
             else
               digests << segment_digest(item)
@@ -173,10 +170,29 @@ class Road
           end
         end
 
-        if need_gzip
-          out << Gzip::FINAL_BLOCK << Gzip.trailer(crc, total)
+        unless need_gzip
+          found = read_cache(@assembled, digests)
+          return Whole.new(nil, found.etag) unless found.nil?
+          return Whole.new(nil, OpenSSL::Digest::SHA256.hexdigest(digests)[0, 32])
         end
-        Whole.new(out, OpenSSL::Digest::SHA256.hexdigest(digests)[0, 32])
+
+        found = read_cache(@assembled, digests)
+        return found unless found.nil?
+
+        chunks = [Gzip::HEADER]
+        crc = 0
+        total = 0
+        blocks.each do |block|
+          chunks << block.deflated
+          crc = Gzip.crc32_combine(crc, block.crc, block.bytesize)
+          total += block.bytesize
+        end
+        chunks << Gzip::FINAL_BLOCK << Gzip.trailer(crc, total)
+        out = chunks.join.freeze
+        tag = OpenSSL::Digest::SHA256.hexdigest(digests)[0, 32].freeze
+        entry = Whole.new(out, tag)
+        write_cache(@assembled, digests, entry, digests.bytesize + out.bytesize + ENTRY_OVERHEAD)
+        entry
       end
 
       private
@@ -189,6 +205,7 @@ class Road
         @pieces.clear
         @segments.clear
         @whole.clear
+        @assembled.clear
         @digests.clear
       end
 

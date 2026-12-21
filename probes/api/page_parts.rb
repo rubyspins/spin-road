@@ -82,6 +82,14 @@ class UncachedPartsApp < Road
   end
 end
 
+class BoundedPartsApp < Road
+  sessions secret: "s" * 32
+  page_cache(megabytes: 1, entries: 8) { 1 }
+  get "/room" do
+    cached_page(etag: true) { html PartsApp.render_room("Bounded") }
+  end
+end
+
 def expect_eq(label, actual, expected)
   raise "#{label}: expected #{expected.inspect}, got #{actual.inspect}" unless actual == expected
 end
@@ -168,6 +176,11 @@ expect_eq("spoof literal preserved", [sp, plainp.include?("\x0100000000000000000
 if RUBY_ENGINE != "spinel"
   expect_eq("spoof gunzip matches", Zlib.gunzip(gzp).force_encoding(Encoding::UTF_8), plainp)
 end
+
+# 9. Entry cap bounds PageCache count and bytes under unique URLs
+20.times { |i| fetch(BoundedPartsApp, "GET", "/room", "n=#{i}", ALICE + GZIP) }
+expect_eq("bounded count", BoundedPartsApp.router.page_cache.count, 8)
+expect_eq("bounded bytes", BoundedPartsApp.router.page_cache.bytes <= 1_048_576, true)
 
 puts "page_parts: gzip=#{gz1.bytesize} sha=#{OpenSSL::Digest::SHA256.hexdigest(gz1)} etag=#{h1["etag"]}"
 puts "shifted: gzip=#{gz_shift.bytesize} sha=#{OpenSSL::Digest::SHA256.hexdigest(gz_shift)} etag=#{h_shift["etag"]}"

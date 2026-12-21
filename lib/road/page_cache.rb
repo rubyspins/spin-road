@@ -40,6 +40,9 @@ class Road
   class PageCache
     MAX_ENTRY_BYTES = 1_048_576
     MAX_KEY_BYTES = 4096
+    MAX_ENTRIES = 4096
+    ENTRY_OVERHEAD = 1024
+    MAX_HEADER_SETS = 64
     KEPT_HEADERS = ["content-type", "cache-control", "vary", "content-language"].freeze
 
     class Entry
@@ -55,19 +58,37 @@ class Road
 
     attr_reader :budget, :parts
 
-    def initialize(megabytes, version)
+    def initialize(megabytes, version, entries = MAX_ENTRIES)
       raise ArgumentError, "page_cache megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
+      raise ArgumentError, "page_cache entries must be a positive Integer" unless entries.is_a?(Integer) && entries > 0
       @budget = megabytes * 1_048_576
+      @max_entries = entries
       @version = version
       @lock = Road::Lock.new
       @entries = {}
+      @header_sets = {}
       @bytes = 0
       @pid = 0
       @seen = -1
-      @parts = PageParts::Store.new
+      parts_budget = @budget / 8
+      parts_budget = PageParts::Store::DEFAULT_BUDGET if parts_budget > PageParts::Store::DEFAULT_BUDGET
+      @parts = PageParts::Store.new(parts_budget)
     end
 
     def enabled? = @budget > 0
+
+    # Interns small repeated header arrays so cached entries share them instead of allocating per entry.
+    def intern_headers(pairs)
+      key = +""
+      pairs.each { |pair| key << pair[0] << "\x00" << pair[1] << "\x01" }
+      @lock.synchronize do
+        existing = @header_sets[key]
+        return existing unless existing.nil?
+
+        @header_sets.clear if @header_sets.length >= MAX_HEADER_SETS
+        @header_sets[key] = pairs.freeze
+      end
+    end
 
     # The app's data version now.
     def version
@@ -89,14 +110,14 @@ class Road
     # Keeps entry when the data did not change between before (read before rendering)
     # and after (read once the page was rendered).
     def write(key, before, after, entry)
-      size = key.bytesize + entry.size + 256
+      size = key.bytesize + entry.size + ENTRY_OVERHEAD
       @lock.synchronize do
         settle(after)
         return false if before != after || @entries.key?(key)
         return false if key.bytesize > MAX_KEY_BYTES || size > MAX_ENTRY_BYTES || size > @budget
-        while !@entries.empty? && @bytes + size > @budget
+        while !@entries.empty? && (@entries.length >= @max_entries || @bytes + size > @budget)
           oldest, dropped = @entries.shift
-          @bytes -= dropped.size + oldest.bytesize + 256
+          @bytes -= dropped.size + oldest.bytesize + ENTRY_OVERHEAD
         end
         @entries[key] = entry
         @bytes += size
@@ -131,9 +152,9 @@ class Road
   class << self
     # Turns on the page cache for this app's cached_page calls. The block returns an
     # Integer that changes whenever any cached page may change; see the top of this file.
-    def page_cache(megabytes: 64, &version)
+    def page_cache(megabytes: 64, entries: PageCache::MAX_ENTRIES, &version)
       raise ArgumentError, "page_cache needs a block that returns the data version" if version.nil?
-      router.page_cache = PageCache.new(megabytes, version)
+      router.page_cache = PageCache.new(megabytes, version, entries)
       nil
     end
 
@@ -203,7 +224,7 @@ class Road
           kept << [name, value]
           size += name.bytesize + value.bytesize
         end
-        entry = PageCache::Entry.new(body, kept, tag, size)
+        entry = PageCache::Entry.new(body, cache.intern_headers(kept), tag, size)
         cache.write(key, before, cache.version, entry)
         cached_page_replay(entry, gzip)
         cached_page_finish(etag, [], entry.etag)

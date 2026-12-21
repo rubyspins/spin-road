@@ -549,8 +549,9 @@ end
   committed while it rendered is not kept. A new version empties the worker's cache.
 - `etag: true` adds a weak ETag of the HTML and answers a matching `If-None-Match` with
   304, from the cache or not.
-- Each worker keeps at most `megabytes` of pages, oldest dropped first, and none over
-  1 MB. `megabytes: 0` renders every time. Forked workers start empty.
+- Each worker keeps at most `megabytes` of pages and `entries:` entries (default `4096`),
+  oldest dropped first, and none over 1 MB. `megabytes: 0` renders every time. Forked
+  workers start empty.
 - For pages built from reusable fragments (such as messages in a chat room), emit each
   cached fragment with `Road.page_part(key, html)` inside `cached_page`. On a page-cache
   miss, Road splices cached raw-deflate blocks for consecutive fragment runs (using a
