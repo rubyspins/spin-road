@@ -141,6 +141,16 @@ puts "megabytes 0: renders every time, etag #{headers["etag"]}"
   expect_cache("accepted? #{field.inspect}", Road::Gzip.accepted?(field), wanted)
 end
 expect_cache("empty gzip", Road::Gzip.compress("").bytesize, 20)
+expect_cache("empty deflate_block", Road::Gzip.deflate_block(""), "".b)
+expect_cache("empty crc32", Road::Gzip.crc32(""), 0)
+part_a = "<div>hello world " * 20
+part_b = "<div>hello world again " * 20
+spliced_crc = Road::Gzip.crc32_combine(Road::Gzip.crc32(part_a), Road::Gzip.crc32(part_b), part_b.bytesize)
+expect_cache("crc32_combine", spliced_crc, Road::Gzip.crc32(part_a + part_b))
+spliced_gz = Road::Gzip::HEADER + Road::Gzip.deflate_block(part_a) + Road::Gzip.deflate_block(part_b, part_a) +
+             Road::Gzip::FINAL_BLOCK + Road::Gzip.trailer(spliced_crc, part_a.bytesize + part_b.bytesize)
+expect_cache("spliced gzip magic", spliced_gz.byteslice(0, 3).bytes, [0x1f, 0x8b, 8])
+expect_cache("spliced gzip digest", OpenSSL::Digest::SHA256.hexdigest(spliced_gz).length, 64)
 puts "gzip of \"hello\": #{Road::Gzip.compress("hello").bytes.map { |b| b.to_s(16).rjust(2, "0") }.join}"
 
 status, headers, body = CacheApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/room", "HTTP_COOKIE" => "who=alice",

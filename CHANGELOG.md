@@ -10,6 +10,11 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `road/page_cache`: `Road.page_part(key, html)` splices compressed fragment runs and literal layout segments on page-cache misses, using 32 KiB dictionary-chained pieces when a run shifts and part digests for the weak ETag, while caching whole-page gzip for unfragmented pages up to 128 KiB. `page_cache` also accepts `entries:` (default `4096`), scales its part-cache budget to `megabytes:`, interns kept header lists, and shares identical assembled gzip bodies across entries.
+- `road/gzip`: `Road::Gzip.deflate_block(text, dict = nil)`, `Road::Gzip.crc32`, `Road::Gzip.crc32_combine`, `Road::Gzip.trailer` and `Road::Gzip::FINAL_BLOCK`, matching byte for byte on CRuby and Spinel.
+
 ### Fixed
 
 - `road setup`, and the compiler install on the first `road build` or `road test`, no longer
