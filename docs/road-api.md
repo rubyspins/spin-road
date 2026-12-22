@@ -587,6 +587,46 @@ the same on both runtimes (zlib natively, `Zlib` on CRuby),
 spliced gzip streams, and `Road::Gzip.accepted?(header("accept-encoding"))` says whether
 the client takes gzip.
 
+## Running a route on the event loop
+
+With `THREADS` above zero, every route runs on a pool thread: the loop parses the
+request, hands it over and waits for the answer over a wake-up pipe. For a route that
+finishes in microseconds that trip costs more than the route. `on: :loop` runs it on
+the loop instead.
+
+```ruby
+get "/up", on: :loop do                 # answered right here
+  text "ok"
+end
+
+post "/photos", on: :pool do            # a worker thread, which is also the default
+  save(upload("file"))
+end
+```
+
+Everything else is the same: filters, sessions, params, `halt`, errors and 404s behave
+as they do in the pool, because it is the same dispatch. Only the hand-off is gone. A
+route that streams, sends a file, opens events or upgrades still runs once, on the loop;
+the pool then finishes its reply.
+
+**While an `on: :loop` route runs, that process serves nothing else.** Mark only a route
+that always finishes in microseconds. A database query, a password hash, an upload or an
+HTTP call belongs in the pool: put it there, and a slow route then delays nothing but
+itself.
+
+`on:` sits beside `max_body:` and `as:` on `get`, `post`, `put`, `patch`, `update`,
+`delete`, `head` and `options`. `update` applies it to both the PATCH and the PUT. Any
+value but `:loop` or `:pool` raises when the route is defined. Without `THREADS` every
+route already runs on the loop, so the option changes nothing; under Rack the server
+schedules requests itself and the option is ignored.
+
+A slow one holds up only its own worker: `WORKERS=3` runs three processes, and the other
+two keep accepting and answering. Requests on the stalled worker's open connections still
+wait, so workers limit the damage and do not make a slow loop route safe.
+
+The gain is largest on CRuby, where the global lock makes a hand-off expensive. Measure
+your own route before marking it: when the work is the cost, there is nothing to save.
+
 ## Cached GETs on the event loop
 
 The server can answer a cache hit without routing it, with or without a thread pool.
