@@ -183,6 +183,14 @@ GZIP = "Accept-Encoding: gzip\r\n"
   2.times { get("/flash", "Cookie: #{alert}\r\n") }
   check "#{label} flash page", get("/flash", "Cookie: #{alert}\r\n")[0]
 
+  # A loop reply must close the connection when the client asked it to, as the normal
+  # path does: otherwise every such client waits out its own timeout. Timed, because the
+  # bytes are right either way and only the wait gives it away.
+  get("/rooms/2", ALICE + GZIP)
+  began = now
+  closed = get("/rooms/2", ALICE + GZIP)
+  check "#{label} closes when asked", "#{closed[0]} under a second=#{now - began < 1.0}"
+
   # A loop reply inside a pipeline keeps the order and lets the rest through. With a
   # pool only a standalone request finishes inline, so the counts below differ by mode.
   check "#{label} pipeline", pipelined(["/rooms/2", "/rooms/2", "/rooms/2"], ALICE + GZIP)

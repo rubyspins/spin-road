@@ -24,8 +24,9 @@ pool sidebar conditional: 304
 pool sidebar no cookie: 404
 pool cookie page: 200 set-cookie=true
 pool flash page: 200
+pool closes when asked: 200 under a second=true
 pool pipeline: 200,200,200,200
-pool total loop hits: 11
+pool total loop hits: 13
 == THREADS=0
 loop first request: 200 encoding=gzip bytes=85
 loop loop hits after a miss: 0
@@ -52,5 +53,6 @@ loop sidebar conditional: 304
 loop sidebar no cookie: 404
 loop cookie page: 200 set-cookie=true
 loop flash page: 200
+loop closes when asked: 200 under a second=true
 loop pipeline: 200,200,200,200
-loop total loop hits: 14
+loop total loop hits: 16

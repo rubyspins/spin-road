@@ -791,6 +791,10 @@ class Road
           reply = cached_reply(req, peer_for(@net, fd))
           if reply
             out << reply
+            # As the normal path does below: a client that asked to close gets no
+            # further replies on this connection, and waits for none.
+            return nil if req.close_conn
+
             next
           end
         end
