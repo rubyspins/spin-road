@@ -1,0 +1,28 @@
+loop route: 200 loop loop before=ran after=ran
+pool route: pool pool
+default route: default pool
+params: loop Integer 42 ada ada
+query: loop yes
+session first: 200 loop 1
+session second: loop 2
+pool session first: 200 pool 1
+pool session second: pool 2
+error: 500
+halt: 403 no
+alive after an error: loop loop
+stream falls back: 200 chunked=chunked ab
+file falls back: 200 from a file
+post: loop hello
+spooled body: loop 0 spooled=true
+spooled body in the pool: pool 0 spooled=true
+no temp file left: true
+patch: loop PATCH
+put: loop PUT
+unknown path: 404
+loop route during a slow pool route: loop loop under 200ms=true
+slow route finished: slow
+slow loop route warned: 1 time(s)
+warning names the route: true
+no pool: loop route: loop loop
+no pool: pool route: pool loop
+no pool: stream: ab

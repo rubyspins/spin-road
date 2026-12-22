@@ -258,6 +258,8 @@ class Road
       @wake_w = wake_w
       net.watch(wake_r)
       @net = net
+      # Asked once: with no on: :loop route, the loop never looks a route up.
+      @loop_routes = @handler.respond_to?(:any_loop_routes?) && @handler.any_loop_routes?
       listener = server.fileno
       loop_thread = Thread.current
       bufs = {}
@@ -371,6 +373,7 @@ class Road
     private
 
     def pool_worker(work_q, done_lock, done, ws_writes, wake_w)
+      Thread.current[:road_pool_worker] = true # so app code can tell where it is running
       while (job = work_q.pop)
         req = job.req
         out = nil
@@ -484,8 +487,24 @@ class Road
       peer = peer_for(net, fd)
       # Only a standalone request can finish inline. Let the normal completion
       # path advance a pipeline, without recursively dispatching its tail.
-      if !@cached_gets.empty? && rest.empty? && err_out.empty? && !@stopping && !@half_closed.key?(fd)
+      inline = rest.empty? && err_out.empty? && !@stopping && !@half_closed.key?(fd)
+      if inline && !@cached_gets.empty?
         reply = cached_reply(req, peer)
+        if reply
+          bufs[fd] = ""
+          ok = write_response(net, fd, reply, nil, req.close_conn, now)
+          if !ok || (req.close_conn && !@writers.key?(fd))
+            close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
+          end
+          return
+        end
+      end
+      # on: :loop. Filters, sessions and errors run as they do in the pool, because
+      # this is the same dispatch; only the hand-off is gone. A route that streams,
+      # sends a file or upgrades still needs the completion path, so it goes to the
+      # pool instead: the loop writes its reply and nothing more.
+      if inline && @loop_routes && @handler.route_on_loop?(req.method, req.target)
+        reply = loop_reply(req, peer)
         if reply
           bufs[fd] = ""
           ok = write_response(net, fd, reply, nil, req.close_conn, now)
@@ -512,6 +531,42 @@ class Road
       in_flight[fd] = cid
       bufs[fd] = rest.empty? ? "" : rest.dup
       work_q << WorkItem.new(fd, cid, req, peer)
+    end
+
+    # A route on the loop holds up every other request on this process, so one that
+    # takes longer than this is worth saying out loud, once per method and target so a
+    # slow route cannot flood the log.
+    LOOP_ROUTE_BUDGET = 0.010
+
+    # Runs an on: :loop route here and returns its response bytes, or nil to queue it
+    # after all. A reply that streams, sends a file, upgrades or opens events needs the
+    # pool's completion path, so those take the normal route; the body has been read
+    # already, so running the route twice is not a risk the loop takes.
+    def loop_reply(req, peer)
+      began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      res = @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, peer)
+      warn_slow_loop_route(req, Process.clock_gettime(Process::CLOCK_MONOTONIC) - began)
+      return nil if res.file_to_send || res.stream_to_send || res.events_to_send || res.upgrade_to
+
+      File.delete(req.body_path) if req.body_path && File.exist?(req.body_path)
+      req.close_header ? Server.with_close_header(res.out) : res.out
+    rescue StandardError => e
+      # The pool answers 500 for these; keep that one path by queuing it.
+      warn "road loop route: #{e.class}: #{e.message}"
+      nil
+    end
+
+    def warn_slow_loop_route(req, seconds)
+      return if seconds < LOOP_ROUTE_BUDGET
+
+      @slow_loop_routes ||= {}
+      key = "#{req.method} #{req.target}"
+      return if @slow_loop_routes.key?(key)
+
+      @slow_loop_routes.clear if @slow_loop_routes.length >= 64 # a path per id would grow forever
+      @slow_loop_routes[key] = true
+      warn "road: on: :loop route #{key} took #{(seconds * 1000).round(1)} ms and held the event loop. " \
+           "Move it to on: :pool, or do its slow work elsewhere."
     end
 
     def drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)

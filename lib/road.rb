@@ -408,6 +408,17 @@ end
     max_body
   end
 
+  # A route's on: option as the router keeps it. :loop asks the event loop to run the
+  # route itself, instead of handing it to a pool thread; :pool is today's behaviour and
+  # the default. Only a route that always finishes in microseconds belongs on the loop:
+  # while it runs, nothing else on that process is served.
+  def self.on_loop(where)
+    return false if where.nil? || where == :pool
+    return true if where == :loop
+
+    raise ArgumentError, "on: must be :loop or :pool, got #{where.inspect}"
+  end
+
   # A relative file path with no way out of its root: no "..", "." or empty segment,
   # no dotfile, no backslash or NUL.
   def self.safe_path?(path)
@@ -1455,10 +1466,11 @@ end
   # An action and the names of the path parameters it receives, in order. method and
   # pattern are kept so mount can add the route to another app.
   class Route
-    attr_reader :method, :pattern, :param_names, :action, :max_body, :name, :slots, :ints, :source_pattern
+    attr_reader :method, :pattern, :param_names, :action, :max_body, :name, :slots, :ints, :source_pattern,
+                :on_loop
 
     def initialize(method, pattern, param_names, action, ints = [], max_body = -1, name = nil, slots = nil,
-                   source_pattern = nil)
+                   source_pattern = nil, on_loop = false)
       @method = method
       @pattern = pattern
       @param_names = param_names
@@ -1468,6 +1480,7 @@ end
       @name = name
       @slots = slots # nil for plain routes; else maps block arg index -> values index (-1 => nil)
       @source_pattern = source_pattern
+      @on_loop = on_loop # on: :loop, so the event loop runs it instead of a pool thread
     end
 
     def declared_pattern = @source_pattern || @pattern
@@ -1703,7 +1716,8 @@ end
       end
     end
 
-    def add(method, pattern, action, max_body = -1, name = nil, slots = nil, slot_ints = nil, source_pattern = nil)
+    def add(method, pattern, action, max_body = -1, name = nil, slots = nil, slot_ints = nil, source_pattern = nil,
+            on_loop = false)
       route_name = nil
       unless name.nil?
         route_name = name.to_s
@@ -1714,14 +1728,15 @@ end
       if slots.nil? && (expanded = Road.expand_route_patterns(pattern))
         last = nil
         expanded.each do |item|
-          last = add_plain(method, item.pattern, action, max_body, route_name, item.slots, item.ints, pattern)
+          last = add_plain(method, item.pattern, action, max_body, route_name, item.slots, item.ints, pattern, on_loop)
         end
         return last
       end
-      add_plain(method, pattern, action, max_body, route_name, slots, slot_ints, source_pattern)
+      add_plain(method, pattern, action, max_body, route_name, slots, slot_ints, source_pattern, on_loop)
     end
 
-    def add_plain(method, pattern, action, max_body, route_name, slots, slot_ints, source_pattern = nil)
+    def add_plain(method, pattern, action, max_body, route_name, slots, slot_ints, source_pattern = nil,
+                  on_loop = false)
       segments = pattern.delete_prefix("/").split("/", -1)
       segments = [] if pattern == "/" || pattern.empty?
       names = []
@@ -1759,7 +1774,8 @@ end
           parent.child(segment)
         end
       end
-      route = Route.new(method, pattern, names, action, slot_ints || ints, max_body, route_name, slots, source_pattern)
+      route = Route.new(method, pattern, names, action, slot_ints || ints, max_body, route_name, slots,
+                        source_pattern, on_loop)
       @table << route
       node.routes[method] = route
     end
@@ -1932,6 +1948,18 @@ end
       end
       return -1 unless any
       unbounded ? -1 : best
+    end
+
+    # True when this app has any on: :loop route, so a server can skip the lookup below
+    # entirely when it has none.
+    def any_loop_routes? = @table.any?(&:on_loop)
+
+    # True when the route for method and target asked for on: :loop, so the event loop
+    # runs it instead of queuing it. Unknown routes answer false: a 404 is the router's
+    # to give, on a pool thread, where a not_found block may do real work.
+    def route_on_loop?(method, target)
+      route = match_route(method, target)
+      !route.nil? && route.on_loop
     end
 
     # True when a route matches method and target (used before answering 100-continue).
@@ -2750,18 +2778,18 @@ end
     # accepts in a request body, instead of the server's default (MAX_BODY natively,
     # none under Rack): post "/upload", max_body: 3 * 1024 * 1024 do ... end. A larger
     # body is answered 413 before any filter or the route runs, on both runtimes.
-    def get(pattern = "", max_body: nil, as: nil, &action) = router.add("GET", scoped(pattern), action, Road.body_limit(max_body), as)
-    def post(pattern = "", max_body: nil, as: nil, &action) = router.add("POST", scoped(pattern), action, Road.body_limit(max_body), as)
-    def put(pattern = "", max_body: nil, as: nil, &action) = router.add("PUT", scoped(pattern), action, Road.body_limit(max_body), as)
-    def patch(pattern = "", max_body: nil, as: nil, &action) = router.add("PATCH", scoped(pattern), action, Road.body_limit(max_body), as)
+    def get(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("GET", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def post(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("POST", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def put(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("PUT", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def patch(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("PATCH", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     # Registers both PATCH and PUT for the same handler.
-    def update(pattern = "", max_body: nil, as: nil, &action)
-      patch(pattern, max_body: max_body, as: as, &action)
-      put(pattern, max_body: max_body, &action)
+    def update(pattern = "", max_body: nil, as: nil, on: nil, &action)
+      patch(pattern, max_body: max_body, as: as, on: on, &action)
+      put(pattern, max_body: max_body, on: on, &action)
     end
-    def delete(pattern = "", max_body: nil, as: nil, &action) = router.add("DELETE", scoped(pattern), action, Road.body_limit(max_body), as)
-    def head(pattern = "", max_body: nil, as: nil, &action) = router.add("HEAD", scoped(pattern), action, Road.body_limit(max_body), as)
-    def options(pattern = "", max_body: nil, as: nil, &action) = router.add("OPTIONS", scoped(pattern), action, Road.body_limit(max_body), as)
+    def delete(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("DELETE", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def head(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("HEAD", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def options(pattern = "", max_body: nil, as: nil, on: nil, &action) = router.add("OPTIONS", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
 
     # Nesting, resolved at boot into plain patterns:
     #   on "/posts" do
