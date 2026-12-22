@@ -22,6 +22,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- Native gzip is Ruby over a few zlib calls, with the same bytes and about the same speed. It needs a Spinel with `ffi_struct` headers.
 - Native builds keep the server's request path typed in every app: its connections, bytes and headers have inline RBS signatures. A library such as `uri` could untype them, and each header byte became a slow comparison.
 - A `cached_get` lookup that raises is reported once for each prefix. Its requests take the normal route, as before, so the answers were right and only slow, with nothing to say why.
 - The Spinel pin moves from `73b9ab8a3` to `4b8a96cec`, which brings in matz/spinel master through
