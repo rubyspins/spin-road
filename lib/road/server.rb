@@ -71,7 +71,11 @@ class Road
       end
     end
 
+    # These run for every byte of every request's headers, so their types are declared: a
+    # native build infers them from the whole program, and a library can blur them.
+
     # RFC 9110 section 5.6.2 token character (tchar).
+    #: (Integer) -> bool
     def self.tchar?(b)
       return true if (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
       b == 33 || b == 35 || b == 36 || b == 37 || b == 38 || b == 39 || b == 42 ||
@@ -79,6 +83,7 @@ class Road
     end
 
     # True when str contains a LF byte not preceded by CR.
+    #: (String) -> bool
     def self.bare_lf?(str)
       pos = 0
       while (lf = str.index("\n", pos))
@@ -90,6 +95,7 @@ class Road
 
     # Strict HTTP/1.1 header/trailer field-line syntax: 1+ tchar, ":", value without
     # bare CR/LF or disallowed control bytes (RFC 9110 section 5.5).
+    #: (String) -> bool
     def self.valid_field_line?(line)
       colon = line.index(":")
       return false if colon.nil? || colon == 0
@@ -139,6 +145,7 @@ class Road
       end
     end
 
+    #: (String, String) -> Framing
     def self.parse_framing(headers, version)
       return NO_BODY_FRAMING if RUBY_ENGINE != "spinel" && plain_head?(headers)
 
@@ -180,11 +187,13 @@ class Road
       Framing.new(chunked, length, expect_continue, nil)
     end
 
+    #: (String) -> bool
     def self.close_requested?(headers)
       headers.match?(CONNECTION_CLOSE)
     end
 
     # Returns response with "connection: close" added to its headers when absent.
+    #: (String) -> String
     def self.with_close_header(response)
       sep = response.index("\r\n\r\n")
       return response if sep.nil?
@@ -306,6 +315,7 @@ class Road
 
     CachedGet = Struct.new(:prefix, :lookup)
 
+    # @rbs peer: String?
     def cached_reply(parsed, peer)
       method = parsed.method
       return nil unless (method == "GET" || method == "HEAD") && parsed.body_path.nil? && parsed.body.empty?
@@ -743,6 +753,9 @@ class Road
     # from buf. Sets @parsed and returns remaining bytes; returns remaining bytes with
     # @parsed = nil when more data is needed; appends an error response to out and returns
     # nil when the request is rejected and the connection must close.
+    # @rbs fd: Integer
+    # @rbs buf: String
+    # @rbs out: String
     def parse_one(fd, buf, out)
       @parsed = nil
       loop do
@@ -863,6 +876,7 @@ class Road
       end
     end
 
+    # @rbs version: String
     def capture_pending(version)
       @file = @handler.file_to_send
       @file_offset = @file && @handler.respond_to?(:file_offset) ? @handler.file_offset : 0
@@ -882,6 +896,9 @@ class Road
     # Serves what arrived on fd: drains it, writes responses non-blockingly, streams any
     # file or block response, hands off upgrades/SSE, and drains again after streamed bodies.
     # Returns the bytes kept for later, or nil when the connection must close.
+    # @rbs fd: Integer
+    # @rbs data: String
+    # @rbs now: Float
     def serve_bytes(net, fd, data, now)
       out = +""
       rest = drain(fd, data, out)
@@ -983,6 +1000,8 @@ class Road
       end
     end
 
+    # @rbs fd: Integer
+    # @rbs return: String?
     def peer_for(net, fd)
       return nil unless @want_peer
       held = @peers[fd]
@@ -1005,6 +1024,12 @@ class Road
 
     # Writes a response (and optional file) non-blockingly. Returns false when the peer
     # went away or the connection should close immediately.
+    # @rbs fd: Integer
+    # @rbs bytes: String
+    # @rbs close_after: bool
+    # @rbs now: Float
+    # @rbs file_offset: Integer
+    # @rbs file_length: Integer
     def write_response(net, fd, bytes, file, close_after, now, file_offset = 0, file_length = -1)
       writer = @writers[fd]
       if writer.nil? && file.nil? && !bytes.empty?
@@ -1042,6 +1067,8 @@ class Road
 
     # Non-blocking write for WebSocket frames: fast path sends immediately; partial or
     # EAGAIN writes queue in @writers[fd] up to Outbox::MAX_BUFFER.
+    # @rbs fd: Integer
+    # @rbs str: String
     def write_nonblock(net, fd, str)
       return true if str.empty?
       now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -1342,6 +1369,7 @@ class Road
       nil
     end
 
+    # @rbs fd: Integer
     def close_conn(net, bufs, seen, fd)
       socket = @websockets.delete(fd)
       sse = @sse.delete(fd)
@@ -1363,6 +1391,9 @@ class Road
 
     # True when fd has stalled on a write for @write_timeout seconds, expired as a
     # WebSocket/SSE stream, or sat idle for @idle_timeout seconds.
+    # @rbs fd: Integer
+    # @rbs last: Float
+    # @rbs now: Float
     def connection_expired?(fd, last, now)
       writer = @writers[fd]
       return true if writer && now - writer.since >= @write_timeout

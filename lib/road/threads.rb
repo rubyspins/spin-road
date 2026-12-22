@@ -440,6 +440,9 @@ class Road
     # Runs a route's stream block on this pool thread, handing each chunk to the event
     # loop with per-chunk backpressure so slow readers never grow memory and fast
     # requests keep flowing on other pool threads.
+    # @rbs fd: Integer
+    # @rbs conn_id: Integer
+    # @rbs head: String
     def run_pooled_stream(fd, conn_id, head, block, chunked, done_lock, ws_writes, wake_w)
       ack = Queue.new
       return false unless send_pooled_bytes(fd, conn_id, head, ack, done_lock, ws_writes, wake_w)
@@ -459,6 +462,9 @@ class Road
       false
     end
 
+    # @rbs fd: Integer
+    # @rbs conn_id: Integer
+    # @rbs bytes: String
     def send_pooled_bytes(fd, conn_id, bytes, ack, done_lock, ws_writes, wake_w)
       return true if bytes.empty?
       return false if @stopping && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= @stop_at
@@ -473,6 +479,9 @@ class Road
 
     # Parses at most one complete request from data and submits it to the thread pool,
     # keeping any pipelined trailing bytes in bufs[fd] so responses stay strictly ordered.
+    # @rbs capacity: Integer
+    # @rbs fd: Integer
+    # @rbs data: String
     def submit_next(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, data, now)
       err_out = +""
       rest = parse_one(fd, data, err_out)
@@ -555,6 +564,7 @@ class Road
     ROUTE_FAILED = "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
 
     # Runs an on: :loop route here. nil means it raised past the router, as in the pool.
+    # @rbs peer: String?
     def run_on_loop(req, peer)
       began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       result = @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, peer)
@@ -618,6 +628,7 @@ class Road
       end
     end
 
+    # @rbs capacity: Integer
     def drain_done(net, bufs, seen, conns, in_flight, pending, capacity, work_q, done_lock, done, ws_writes, wake_w, loop_thread, now)
       items = done_lock.synchronize do
         next nil if done.empty?
@@ -706,6 +717,8 @@ class Road
       end
     end
 
+    # @rbs capacity: Integer
+    # @rbs fd: Integer
     def advance_conn(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, now)
       cur = bufs[fd]
       if cur && !cur.empty?
@@ -719,6 +732,8 @@ class Road
       end
     end
 
+    # @rbs capacity: Integer
+    # @rbs fd: Integer
     def flush_writer_threaded(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, now)
       outcome = flush_outbox(net, seen, fd, now)
       if outcome == :close
@@ -780,6 +795,7 @@ class Road
       end
     end
 
+    # @rbs fd: Integer
     def close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
       conns.delete(fd)
       in_flight.delete(fd)
