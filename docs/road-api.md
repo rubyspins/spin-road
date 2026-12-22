@@ -589,13 +589,12 @@ the client takes gzip.
 
 ## Cached GETs on the event loop
 
-With `road/threads` and `THREADS` above zero, the server can answer a cache hit
-without queuing work. **Hits skip routing, filters and session loading.** Only
-register a public path or verify authorization inside the lookup. Keep lookups
-short. Leave file reads, rendering and other blocking work to the route.
+The server can answer a cache hit without routing it, with or without a thread pool.
+**Hits skip routing, filters and session loading.** Only register a public path or
+verify authorization inside the lookup. Keep lookups short. Leave file reads, rendering
+and other blocking work to the route.
 
 ```ruby
-require "road/threads"
 require "road/static_cache"
 
 class App < Road
@@ -611,9 +610,37 @@ server.run
 
 The first matching prefix gets a fresh request and response with default headers.
 Return `true` for a complete in-memory 200 without cookies. Road adds the request ID
-and uses the normal socket writer. A miss or exception falls back to the pool.
-Range, If-None-Match, requests with bodies, logging, observers and custom request ID
-generators also use the pool. The regular route must work on its own.
+and uses the normal socket writer. A miss or exception takes the normal path.
+GET and HEAD are tried; requests with bodies, Range, logging, observers and custom
+request ID generators are not. A lookup that sets an `etag` also answers
+`If-None-Match` from the loop; without one, a conditional request takes the normal
+path, so the route decides. The regular route must work on its own.
+
+With `THREADS` above zero a hit is answered inline only when it arrived on its own:
+a pipelined request is dispatched normally so the pipeline's tail is not served out of
+order. Without a pool every hit is answered inline.
+
+### Kept pages on the loop
+
+`Road::PageCache#serve_cached` answers a page `cached_page` kept, so a page hit costs
+no more than an asset hit. The lookup must do the route's access check itself and pass
+the same `vary:` names, or the key will not match and every request will be a miss.
+
+```ruby
+server.cached_get("/rooms/") do |req, res|
+  id = req.path.delete_prefix("/rooms/")
+  next false unless id.match?(/\A[0-9]+\z/)
+  next false unless App.member?(req.cookie("session"), id.to_i)
+
+  App.router.page_cache.serve_cached(req, res, vary: App::PAGE_VARY)
+end
+```
+
+Use it only where access depends on nothing but the cookie and the data the version
+covers, because the lookup is all that stands between a client and a kept page. Any
+committed change empties the cache, so a revoked membership or a signed-out session
+takes effect on the very next request. A page that sets a cookie or changes the
+session (a flash) is never kept, so it is never served this way.
 
 ## Conditional GET and HEAD
 

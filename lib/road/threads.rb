@@ -12,8 +12,8 @@
 # zero overhead. With THREADS=N (N > 0), the event loop keeps every socket and hands
 # complete requests to a bounded pool of N threads; results return over a wake-up pipe
 # and are written non-blockingly in strict pipelined order per connection. When the
-# pool's queue is full, requests needing the pool answer 503. Opt-in cached_get hits
-# run before this queue and bypass filters, so the lookup must verify access.
+# pool's queue is full, requests needing the pool answer 503. Road::Server#cached_get
+# hits run before this queue, and work with or without this file.
 #
 # Each thread gets its own Road::Context (sessions, params, cookies, observers) and its
 # own Road::SQLiteSessions connection. App code using Road::SQLite or Spinoff directly
@@ -29,30 +29,6 @@ class Road
   end
 
   class Router
-    def cached_reply_for(target, head, peer, lookup)
-      return nil if @log_requests || @observer || @request_id_generator || !target.is_a?(String)
-
-      qmark = target.index("?")
-      if qmark
-        path = target.byteslice(0, qmark)
-        query = target.byteslice(qmark + 1, target.bytesize - qmark - 1)
-      else
-        path = target
-        query = ""
-      end
-      req = @cached_req.reset("GET", path, query, head, "", nil, nil, peer)
-      return nil if req.header("range") || req.header("if-none-match") || req.header("upgrade")
-
-      res = @cached_res.reset
-      defaults(res) unless @default_headers.empty?
-      return nil unless lookup.call(req, res) == true
-      return nil unless res.status == 200 && res.cookies.empty? && !res.file_path &&
-                        !res.stream_block && !res.events_block && !res.upgrade
-
-      res.headers[@request_id_header] = resolve_request_id(req) if @request_id_enabled
-      res.write_to(+"")
-    end
-
     def serve(method, path, query, head, body, out, body_path = nil, http_version = "HTTP/1.1", remote_addr = nil)
       reentered = !@observer.nil? && Road.observing?
       req = Request.new.reset(method, path, query, head, body, nil, body_path, remote_addr)
@@ -192,30 +168,6 @@ class Road
 
   class Server
     def self.threaded_supported? = true
-
-    # Before dispatch, try only explicitly registered, self-authorizing memory
-    # lookups. Return true for a complete response. Misses go to the pool.
-    def cached_get(prefix, &lookup)
-      raise ArgumentError, "cached_get needs a lookup" unless lookup
-      @cached_gets << CachedGet.new(prefix, lookup)
-      self
-    end
-
-    CachedGet = Struct.new(:prefix, :lookup)
-
-    def cached_reply(parsed, peer)
-      return nil unless parsed.method == "GET" && parsed.body_path.nil? && parsed.body.empty?
-      return nil if parsed.close_header || parsed.version != "HTTP/1.1"
-
-      @cached_gets.each do |entry|
-        next unless parsed.target.start_with?(entry.prefix)
-        return @handler.cached_reply_for(parsed.target, parsed.headers, peer, entry.lookup)
-      end
-      nil
-    rescue StandardError
-      # A broken lookup must not take down the loop or send a partial answer.
-      nil
-    end
 
     class WorkItem
       attr_reader :fd, :conn_id, :req, :peer

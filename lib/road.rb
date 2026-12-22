@@ -1764,6 +1764,63 @@ end
       node.routes[method] = route
     end
 
+    # The event loop's entry for a Road::Server#cached_get lookup: no filters, no
+    # session, no router. Returns the response bytes, or nil to take the normal path.
+    # A weak ETag the lookup set is matched against If-None-Match here, so a kept page
+    # answers 304 from the loop instead of falling through to a full dispatch.
+    def cached_reply_for(method, target, head, peer, lookup)
+      return nil if @log_requests || @observer || @request_id_generator || !target.is_a?(String)
+
+      qmark = target.index("?")
+      if qmark
+        path = target.byteslice(0, qmark)
+        query = target.byteslice(qmark + 1, target.bytesize - qmark - 1)
+      else
+        path = target
+        query = ""
+      end
+      req = @cached_req.reset(method, path, query, head, "", nil, nil, peer)
+      return nil if req.header("range") || req.header("upgrade")
+
+      res = @cached_res.reset
+      defaults(res) unless @default_headers.empty?
+      return nil unless lookup.call(req, res) == true
+      return nil unless res.status == 200 && res.cookies.empty? && !res.file_path &&
+                        !res.stream_block && !res.events_block && !res.upgrade
+
+      head_only = method == "HEAD"
+      # A conditional request is only answered here when the lookup set a validator to
+      # compare against. Without one, the normal dispatch decides, as it did before.
+      field = req.header("if-none-match")
+      tag = res.headers["etag"]
+      return nil if field && tag.nil?
+
+      if field && cached_reply_fresh?(field, tag)
+        res.status = 304
+        res.body = ""
+        res.headers.delete("content-length")
+        res.headers.delete("content-encoding")
+        head_only = true
+      end
+
+      res.headers[@request_id_header] = resolve_request_id(req) if @request_id_enabled
+      res.write_to(+"", head_only)
+    end
+
+    CACHED_TAG_LIST = /\A[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?(?:,[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?)*\z/n
+    CACHED_QUOTED_TAG = /"[\x21\x23-\x7e\x80-\xff]*"/n
+
+    # True when the client already holds the entity the lookup just produced. Kept here,
+    # rather than in road/conditional_get, so the base loop needs no extra require.
+    def cached_reply_fresh?(field, tag)
+      field = field.b
+      return true if field.match?(/\A[ \t]*\*[ \t]*\z/)
+      return false unless field.match?(CACHED_TAG_LIST)
+
+      quoted = tag.start_with?("W/") ? tag.byteslice(2, tag.bytesize - 2) : tag
+      field.scan(CACHED_QUOTED_TAG).include?(quoted)
+    end
+
     # The native entry: one request in, the HTTP response appended to out. A file,
     # stream, or SSE response appends only its head; file_to_send / stream_to_send /
     # events_to_send then tell the server what to send next.

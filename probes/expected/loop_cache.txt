@@ -1,0 +1,56 @@
+== THREADS=4
+pool first request: 200 encoding=gzip bytes=85
+pool loop hits after a miss: 0
+pool second request: 200 same=true etag=true
+pool loop hits after a hit: 1
+pool if-none-match: 304 body=0 length=nil
+pool HEAD: 200 body=0 length=85
+pool stale if-none-match: 200
+pool identity: 200 encoding=nil html=true
+pool identity hit: 200
+pool vary miss: 200
+pool vary hit: 200
+pool bob refused: 404
+pool alice room 2: 200
+pool bob refused again: 404
+pool no cookie: 404
+pool removed from the room: 404
+pool signed out: 404
+pool wider prefix: 200 wide
+pool narrower still served: 200 from the loop=true
+pool sidebar miss: 200 etag=nil
+pool sidebar hit: 200
+pool sidebar conditional: 304
+pool sidebar no cookie: 404
+pool cookie page: 200 set-cookie=true
+pool flash page: 200
+pool pipeline: 200,200,200,200
+pool total loop hits: 11
+== THREADS=0
+loop first request: 200 encoding=gzip bytes=85
+loop loop hits after a miss: 0
+loop second request: 200 same=true etag=true
+loop loop hits after a hit: 1
+loop if-none-match: 304 body=0 length=nil
+loop HEAD: 200 body=0 length=85
+loop stale if-none-match: 200
+loop identity: 200 encoding=nil html=true
+loop identity hit: 200
+loop vary miss: 200
+loop vary hit: 200
+loop bob refused: 404
+loop alice room 2: 200
+loop bob refused again: 404
+loop no cookie: 404
+loop removed from the room: 404
+loop signed out: 404
+loop wider prefix: 200 wide
+loop narrower still served: 200 from the loop=true
+loop sidebar miss: 200 etag=nil
+loop sidebar hit: 200
+loop sidebar conditional: 304
+loop sidebar no cookie: 404
+loop cookie page: 200 set-cookie=true
+loop flash page: 200
+loop pipeline: 200,200,200,200
+loop total loop hits: 14

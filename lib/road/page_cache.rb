@@ -26,6 +26,10 @@
 # of the HTML and answers 304 to a matching If-None-Match, cached or not. Each worker
 # keeps at most megabytes of pages (oldest dropped first) and pages of at most 1 MB;
 # megabytes: 0, or no page_cache call, renders every time.
+#
+# #serve_cached answers a kept page from the event loop, through
+# Road::Server#cached_get, skipping routing, filters and session loading. Its lookup
+# must repeat the route's access check and pass the same vary: names.
 require_relative "../road"
 require_relative "conditional_get"
 require_relative "gzip"
@@ -127,6 +131,37 @@ class Road
 
     def count = @lock.synchronize { @entries.length }
     def bytes = @lock.synchronize { @bytes }
+
+    # The event loop's lookup, for Road::Server#cached_get: writes a kept page straight
+    # into response and answers true, or answers false for a miss. It runs before every
+    # filter, so the caller must have verified access itself, and must pass the same
+    # vary: names the route's cached_page uses or the key will not match.
+    #
+    #   server.cached_get("/rooms/") do |request, response|
+    #     App.member?(request) && App::CACHE.serve_cached(request, response, vary: App::PAGE_VARY)
+    #   end
+    def serve_cached(request, response, vary: [])
+      return false unless enabled?
+
+      gzip = Gzip.accepted?(request.header("accept-encoding"))
+      entry = read(PageCache.loop_key(request, gzip, vary), version)
+      return false if entry.nil?
+
+      response.html(entry.body)
+      entry.headers.each { |pair| response[pair[0]] = pair[1] }
+      response["content-encoding"] = "gzip" if gzip
+      response["etag"] = "W/\"#{entry.etag}\"" unless entry.etag.empty?
+      true
+    end
+
+    # The key cached_page_key builds, from a bare request: the two must stay in step.
+    def self.loop_key(request, gzip, vary)
+      key = +"#{request.path}\n#{request.query_string}\n#{request.header("cookie")}\n" \
+             "#{request.header("accept")}\n#{request.header("host")}\n" \
+             "#{request.header("x-forwarded-proto")}\n#{gzip ? "gzip" : "identity"}"
+      vary.each { |name| key << "\n" << request.header(name).to_s }
+      key
+    end
 
     private
 
