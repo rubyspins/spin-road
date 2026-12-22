@@ -630,11 +630,17 @@ the same `vary:` names, or the key will not match and every request will be a mi
 server.cached_get("/rooms/") do |req, res|
   id = req.path.delete_prefix("/rooms/")
   next false unless id.match?(/\A[0-9]+\z/)
-  next false unless App.member?(req.cookie("session"), id.to_i)
 
-  App.router.page_cache.serve_cached(req, res, vary: App::PAGE_VARY)
+  version = App::DATA.version                      # read it once
+  next false unless App.member?(req.cookie("session"), id.to_i, version)
+
+  App.router.page_cache.serve_cached(req, res, vary: App::PAGE_VARY, version: version)
 end
 ```
+
+Pass `version:` when the lookup has already read the data version: reading it again
+means a second `PRAGMA data_version` under a lock, which with a thread pool contends
+with every worker doing the same.
 
 Use it only where access depends on nothing but the cookie and the data the version
 covers, because the lookup is all that stands between a client and a kept page. Any
