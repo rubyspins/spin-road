@@ -16,8 +16,8 @@ stream: 200 chunked=chunked ab
 file: 200 from a file
 each ran once: file,stream
 post: loop hello
-spooled body: loop 0 spooled=true
-spooled body in the pool: pool 0 spooled=true
+spooled body: loop 20000 spooled=true
+spooled body in the pool: pool 20000 spooled=true
 no temp file left: true
 patch: loop PATCH
 put: loop PUT

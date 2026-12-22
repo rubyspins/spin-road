@@ -7,7 +7,7 @@
 #     csrf_protection                                # POST/PUT/PATCH/DELETE need the token
 #
 #     post "/login" do
-#       session["user_id"] = user.id.to_s            # values are Strings
+#       session["user_id"] = user.id.to_s            # another type raises
 #       redirect "/"
 #     end
 #
@@ -18,7 +18,8 @@
 #
 # The session is a Hash of String keys and String values, kept in one cookie as
 # base64url(JSON) and an HMAC-SHA256 of it under the secret. Anyone can read it, nobody
-# without the secret can change it. A cookie with a bad signature or a value that is not
+# without the secret can change it. Setting a value to nil removes it; saving any other
+# key or value that is not a String raises, as it could not be read back. A cookie with a bad signature or a value that is not
 # a String reads as an empty session. The cookie is written only when the session
 # changed, and not on a 5xx answer. Browsers drop cookies over about 4 KB, so saving a
 # bigger session raises (and the request answers 500): keep ids there, not records.
@@ -34,6 +35,17 @@ require_relative "secure"
 class Road
   CSRF_FIELD = "_csrf" # form field, and the session key holding the token
   SAFE_METHODS = ["GET", "HEAD", "OPTIONS"].freeze
+
+  # The JSON both stores keep, holding only what loading a session gives back.
+  def self.session_json(session)
+    session.delete_if { |_key, value| value.nil? }
+    session.each do |key, value|
+      next if key.is_a?(String) && value.is_a?(String)
+      raise ArgumentError, "session keys must be Strings, not #{key.class}: #{key.inspect}" unless key.is_a?(String)
+      raise ArgumentError, "session[#{key.inspect}] must be a String, not #{value.class}: store value.to_s"
+    end
+    JSON.generate(session)
+  end
 
   class SignedCookies < SessionStore
     LIMIT = 4000 # bytes of cookie value
@@ -56,7 +68,7 @@ class Road
     end
 
     def save_session(ctx)
-      json = JSON.generate(ctx.session)
+      json = Road.session_json(ctx.session)
       return if json == ctx.session_json
       res = ctx.res
       return res.delete_cookie(@name) if ctx.session.empty?

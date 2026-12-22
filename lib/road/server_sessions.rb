@@ -190,7 +190,7 @@ class Road
 
     def save_session(ctx)
       session = ctx.session
-      json = JSON.generate(session)
+      json = Road.session_json(session)
       return if json == ctx.session_json
       id = ctx.session_id
       if id.empty?
@@ -221,7 +221,7 @@ class Road
       session.delete(CSRF_FIELD)
       old = ctx.session_id
       @backend.session_delete(digest(old)) unless old.empty?
-      start(ctx, account, JSON.generate(session))
+      start(ctx, account, Road.session_json(session))
     end
 
     # Ends the session in flight, on the server and in the browser.

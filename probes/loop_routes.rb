@@ -71,8 +71,7 @@ class LoopRoutesApp < Road
   post("/loop/echo", on: :loop) { text "#{where} #{form["a"]}" }
 
   # A body big enough to spool to disk reaches a loop route exactly as it reaches a
-  # pool one, and its temp file is cleaned up the same way. (body itself reads empty
-  # for a spooled request on both paths: see road-spooled-body-reads-empty.md.)
+  # pool one, and its temp file is cleaned up the same way.
   post("/loop/big", max_body: 1024 * 1024, on: :loop) { text "#{where} #{body.bytesize} spooled=#{!req.body_path.nil?}" }
   post("/pool/big", max_body: 1024 * 1024, on: :pool) { text "#{where} #{body.bytesize} spooled=#{!req.body_path.nil?}" }
 

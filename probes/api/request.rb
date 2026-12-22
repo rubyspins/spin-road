@@ -93,3 +93,19 @@ frozen = "frozen value".freeze
 puts "  frozen: #{Road.query_component(frozen)} (input still #{frozen.inspect})"
 show ReqApp, "query_component through a request", "GET",
      "/params/3?q=#{Road.query_component("a+b &雪")}&#{Road.query_component("key with space")}=#{Road.query_component("Київ/将棋")}"
+
+# A body the server spooled to disk arrives as a path and "": body, json and form read it.
+SPOOLED = "build/request-spooled.bin"
+Dir.mkdir("build") unless File.directory?("build")
+def spooled(label, bytes, type)
+  File.binwrite(SPOOLED, bytes)
+  req = Road::Request.new.reset("POST", "/", "", "Content-Type: #{type}\r\n", "", nil, SPOOLED, nil)
+  yield req
+  puts "spooled #{label}: body #{req.body.bytesize} of #{bytes.bytesize}, again #{req.body.bytesize}, path kept #{req.body_path == SPOOLED}"
+ensure
+  File.delete(SPOOLED)
+end
+
+spooled("json", "{\"title\":\"Ü\",\"n\":3}", "application/json") { |req| puts "  title #{req.json["title"]} n #{req.json["n"]}" }
+spooled("form", "a=caf%C3%A9&b=2", "application/x-www-form-urlencoded") { |req| puts "  a #{req.form["a"]} b #{req.form["b"]}" }
+spooled("bytes", "x" * 20_000, "application/octet-stream") { |_req| puts "  raw" }
