@@ -5,3 +5,4 @@
 /notes/
 /vendor/bundle/
 /pkg/
+build/loop_cache-*.log

@@ -4,7 +4,10 @@
 # for byte.
 require "socket"
 
-PORT = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+# A port per server: the first one's socket can still be in TIME_WAIT when the second
+# starts, which a Linux runner refuses to bind even though macOS allows it.
+def free_port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
+PORT = [0]
 SPAWNED = []
 at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
 
@@ -21,28 +24,40 @@ def wait_until(timeout)
 end
 
 def start(command, threads)
-  env = {"BIND" => "127.0.0.1", "PORT" => PORT.to_s, "WORKERS" => "1",
+  PORT[0] = free_port
+  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1",
          "THREADS" => threads.to_s, "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2"}
-  pid = Process.spawn(env, *command, out: File::NULL, err: File::NULL, pgroup: true)
+  log = "build/loop_cache-#{threads}.log"
+  pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
   SPAWNED << pid
   ok = wait_until(10) do
-    abort "server exited at start" if Process.wait(pid, Process::WNOHANG)
-    TCPSocket.new("127.0.0.1", PORT).close
+    if Process.wait(pid, Process::WNOHANG)
+      puts "server exited at start (THREADS=#{threads}): #{File.read(log).lines.last(3).join(" ").strip}"
+      abort
+    end
+    TCPSocket.new("127.0.0.1", PORT[0]).close
     true
   rescue Errno::ECONNREFUSED, Errno::ECONNRESET
     false
   end
-  abort "server did not start" unless ok
+  unless ok
+    puts "server did not start (THREADS=#{threads}): #{File.read(log).lines.last(3).join(" ").strip}"
+    abort
+  end
   pid
 end
 
 def stop(pid)
-  Process.kill("TERM", pid)
-  wait_until(5) { Process.wait2(pid, Process::WNOHANG) } || (Process.kill("KILL", pid); Process.wait(pid))
+  Process.kill("TERM", pid) rescue nil
+  reaped = wait_until(10) { Process.wait2(pid, Process::WNOHANG) }
+  return if reaped
+
+  Process.kill("KILL", pid) rescue nil
+  Process.wait(pid) rescue nil
 end
 
 def exchange(raw, timeout: 5)
-  sock = TCPSocket.new("127.0.0.1", PORT)
+  sock = TCPSocket.new("127.0.0.1", PORT[0])
   sock.write(raw)
   out = +"".b
   deadline = now + timeout
