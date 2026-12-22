@@ -22,6 +22,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- Native builds check request headers with typed values in every app. A library such as `uri` could untype them and make each header byte a slow comparison.
 - A `cached_get` lookup that raises is reported once for each prefix. Its requests take the normal route, as before, so the answers were right and only slow, with nothing to say why.
 - The Spinel pin moves from `73b9ab8a3` to `4b8a96cec`, which brings in matz/spinel master through
   `76b0924df` ([rubyspins/spinel#32](https://github.com/rubyspins/spinel/pull/32)) and a fix for

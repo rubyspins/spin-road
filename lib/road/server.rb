@@ -71,7 +71,11 @@ class Road
       end
     end
 
+    # These run for every byte of every request's headers, so their types are declared: a
+    # native build infers them from the whole program, and a library can blur them.
+
     # RFC 9110 section 5.6.2 token character (tchar).
+    #: (Integer) -> bool
     def self.tchar?(b)
       return true if (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
       b == 33 || b == 35 || b == 36 || b == 37 || b == 38 || b == 39 || b == 42 ||
@@ -79,6 +83,7 @@ class Road
     end
 
     # True when str contains a LF byte not preceded by CR.
+    #: (String) -> bool
     def self.bare_lf?(str)
       pos = 0
       while (lf = str.index("\n", pos))
@@ -90,6 +95,7 @@ class Road
 
     # Strict HTTP/1.1 header/trailer field-line syntax: 1+ tchar, ":", value without
     # bare CR/LF or disallowed control bytes (RFC 9110 section 5.5).
+    #: (String) -> bool
     def self.valid_field_line?(line)
       colon = line.index(":")
       return false if colon.nil? || colon == 0
@@ -139,6 +145,7 @@ class Road
       end
     end
 
+    #: (String, String) -> Framing
     def self.parse_framing(headers, version)
       return NO_BODY_FRAMING if RUBY_ENGINE != "spinel" && plain_head?(headers)
 
@@ -180,6 +187,7 @@ class Road
       Framing.new(chunked, length, expect_continue, nil)
     end
 
+    #: (String) -> bool
     def self.close_requested?(headers)
       headers.match?(CONNECTION_CLOSE)
     end
