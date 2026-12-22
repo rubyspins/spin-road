@@ -22,7 +22,6 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
-- `road setup` builds Spinel `4b8a96cec0`.
 - On CRuby, `Road::Server` checks a request's headers and looks up absent ones with far less work per request, and skips the route's body limit when there is no body. What it accepts and refuses is unchanged.
 - **Road supports one spin-off minor:** `"~> 0.11.0"` (`Road::SPINOFF`) replaces
   `">= 0.8.3", "< 0.12"` in `road new`, the starter and the docs. CI fails when the range,
@@ -60,7 +59,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
-- The Spinel pin moves from `417947878` to `73b9ab8a3`, which brings in matz/spinel master
+- The Spinel pin moves from `417947878` to `4b8a96cec`, which brings in matz/spinel master
   through `3e1072e` ([rubyspins/spinel#27](https://github.com/rubyspins/spinel/pull/27),
   [#28](https://github.com/rubyspins/spinel/pull/28), [#29](https://github.com/rubyspins/spinel/pull/29),
   [#30](https://github.com/rubyspins/spinel/pull/30)).
