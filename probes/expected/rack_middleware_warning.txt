@@ -35,16 +35,16 @@ invalid syntax (road-build): exit 1, compiler reached: false
   road-build: The native binary serves the Road app without config.ru, so Rack middleware does not run there: what it does on CRuby (auth, rate limits, headers) is missing natively.
   road-build: Move what both runtimes need into Road (around, before and after filters, csrf_protection, cors) and keep development-only middleware off the native path; or build anyway with --allow-rack-middleware.
 comments and strings (road-build): exit 1, compiler reached: false
-  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned 4b8a96cec00f)
+  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned f43926bd2fcc)
 inert (road-build): exit 1, compiler reached: false
   road-build: config.ru:2: adds Rack middleware Rack::Attack
   road-build: The native binary serves the Road app without config.ru, so Rack middleware does not run there: what it does on CRuby (auth, rate limits, headers) is missing natively.
   road-build: Move what both runtimes need into Road (around, before and after filters, csrf_protection, cors) and keep development-only middleware off the native path; or build anyway with --allow-rack-middleware.
   config.ru ran: false
 no config.ru (road-build): exit 1, compiler reached: false
-  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned 4b8a96cec00f)
+  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned f43926bd2fcc)
 run App only (road-build): exit 1, compiler reached: false
-  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned 4b8a96cec00f)
+  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned f43926bd2fcc)
 entry in bin/, config.ru at the root (road): exit 1, compiler reached: false
   road-build: config.ru:1: adds Rack middleware Rack::Attack
   road-build: The native binary serves the Road app without config.ru, so Rack middleware does not run there: what it does on CRuby (auth, rate limits, headers) is missing natively.
@@ -53,7 +53,7 @@ the same, acknowledged (road): exit 1, compiler reached: false
   road-build: config.ru:1: adds Rack middleware Rack::Attack
   road-build: The native binary serves the Road app without config.ru, so Rack middleware does not run there: what it does on CRuby (auth, rate limits, headers) is missing natively.
   road-build: building anyway (--allow-rack-middleware)
-  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned 4b8a96cec00f)
+  road-build: SPINEL_ROOT is set but is not a git checkout (not the pinned f43926bd2fcc)
 doctor: warning  config.ru       config.ru:1: adds Rack middleware Rack::Attack. The native binary serves the Road app without config.ru, so Rack middleware does not run there: what it does on CRuby (auth, rate limits, headers) is missing natively.
 doctor, clean: ok       config.ru       no Rack middleware detected
 parent project ignored: true
