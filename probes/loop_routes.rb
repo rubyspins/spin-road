@@ -3,7 +3,7 @@
 # A route marked on: :loop runs on the event loop instead of a pool thread. The same
 # dispatch runs either way, so filters, sessions, params, errors and 404s must behave
 # the same; only the hand-off is gone. A route that streams, sends a file or upgrades
-# still needs the pool's completion path, so the loop hands those back.
+# still runs once, on the loop, and the pool finishes its reply.
 require_relative "../lib/road"
 require_relative "../lib/road/session"
 require_relative "../lib/road/server"
@@ -48,9 +48,18 @@ class LoopRoutesApp < Road
   # halt and 404 from a loop route.
   get("/loop/halt", on: :loop) { halt 403, "no" }
 
-  # These need the completion path, so the loop must hand them back to the pool.
-  get("/loop/stream", on: :loop) { stream { |w| w.write("a"); w.write("b") } }
-  get("/loop/file", on: :loop) { res.send_path("text/plain", ENV.fetch("PROBE_FILE")) }
+  # The pool finishes these, but the route must run once: RUNS counts each run.
+  RUNS = []
+  get("/loop/stream", on: :loop) { RUNS << "stream"; stream { |w| w.write("a"); w.write("b") } }
+  post("/loop/file", on: :loop) { RUNS << "file"; res.send_path("text/plain", ENV.fetch("PROBE_FILE")) }
+
+  get("/runs") { text RUNS.sort.join(",") }
+
+  # Not a StandardError, so it escapes the router: a 500, and the process lives on.
+  get("/loop/fatal", on: :loop) { raise NotImplementedError, "fatal" }
+
+  # Holds the loop long enough to show which connections wait (see the workers case).
+  get("/loop/stall", on: :loop) { sleep 1.0; text "stalled" }
 
   # Slow on the loop: the server says so once, not on every request.
   get("/loop/slow", on: :loop) { sleep 0.02; text "slow #{where}" }

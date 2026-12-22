@@ -21,10 +21,10 @@ def wait_until(timeout)
   true
 end
 
-def start(command)
+def start(command, workers = "1")
   PORT[0] = free_port
   log = "build/loop_routes-server.log"
-  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1", "THREADS" => "4",
+  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => workers, "THREADS" => "4",
          "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2", "PROBE_FILE" => PROBE_FILE,
          "SPOOL_AT" => "4096"}
   pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
@@ -125,12 +125,16 @@ status, _, body = get("/loop/halt")
 check "halt", "#{status} #{body}"
 check "alive after an error", get("/loop")[2]
 
-# A reply the loop cannot finish goes to the pool, and still answers correctly.
+check "error past the router", get("/loop/fatal")[0]
+check "alive after it", get("/loop")[2]
+
+# The pool finishes a reply the loop cannot, and the route still runs only once.
 # Chunked, so the body arrives as size-prefixed pieces.
 status, headers, body = get("/loop/stream")
-check "stream falls back", "#{status} chunked=#{headers["transfer-encoding"]} #{body.scan(/\r\n(\w)\r\n/).flatten.join}"
-status, _, body = get("/loop/file")
-check "file falls back", "#{status} #{body.strip}"
+check "stream", "#{status} chunked=#{headers["transfer-encoding"]} #{body.scan(/\r\n(\w)\r\n/).flatten.join}"
+status, _, body = post("/loop/file", "a=1")
+check "file", "#{status} #{body.strip}"
+check "each ran once", get("/runs")[2]
 
 # A body on a loop route.
 check "post", post("/loop/echo", "a=hello")[2]
@@ -164,6 +168,19 @@ warned = File.read("build/loop_routes-server.log").lines.grep(/on: :loop route/)
 check "slow loop route warned", "#{warned.length} time(s)"
 check "warning names the route", warned.first.to_s.include?("GET /loop/slow")
 
+stop(pid)
+
+# A stalled loop route holds up its own worker only: the others accept and answer.
+pid = start(ARGV, "3")
+stalled = Thread.new { get("/loop/stall")[2] }
+sleep 0.1
+times = Array.new(12) do
+  began = now
+  get("/loop")
+  now - began
+end
+check "other workers answer during a stall", times.count { |t| t < 0.3 } == 12
+check "stalled route", stalled.value
 stop(pid)
 
 # With no pool at all, on: :loop changes nothing: every route already runs there.

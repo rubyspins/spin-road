@@ -170,13 +170,16 @@ class Road
     def self.threaded_supported? = true
 
     class WorkItem
-      attr_reader :fd, :conn_id, :req, :peer
+      attr_reader :fd, :conn_id, :req, :peer, :result
 
-      def initialize(fd, conn_id, req, peer = nil)
+      # result is the answer of an on: :loop route that already ran and needs the pool
+      # only to finish it (a stream, file, events or upgrade); nil runs the route there.
+      def initialize(fd, conn_id, req, peer = nil, result = nil)
         @fd = fd
         @conn_id = conn_id
         @req = req
         @peer = peer
+        @result = result
       end
     end
 
@@ -388,7 +391,7 @@ class Road
         last_id = nil
         failed = false
         begin
-          res = @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, job.peer)
+          res = job.result || @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, job.peer)
           out = req.close_header ? Server.with_close_header(res.out) : res.out
           file = res.file_to_send
           file_offset = res.file_offset
@@ -401,7 +404,7 @@ class Road
           last_id = res.events_last_id
         rescue Exception => e # NotImplementedError, exit, ...: this thread serves the next request too
           warn "road thread worker: #{e.class}: #{e.message}"
-          out = "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+          out = ROUTE_FAILED
           file = nil
           upgrade = nil
           upgrade_protocol = nil
@@ -500,21 +503,26 @@ class Road
         end
       end
       # on: :loop. Filters, sessions and errors run as they do in the pool, because
-      # this is the same dispatch; only the hand-off is gone. A route that streams,
-      # sends a file or upgrades still needs the completion path, so it goes to the
-      # pool instead: the loop writes its reply and nothing more.
+      # this is the same dispatch; only the hand-off is gone. The route runs once: a
+      # reply the loop cannot finish itself is queued with its result for the pool.
+      result = nil
       if inline && @loop_routes && @handler.route_on_loop?(req.method, req.target)
-        reply = loop_reply(req, peer)
-        if reply
+        result = run_on_loop(req, peer)
+        if result.nil? || !needs_pool?(result)
+          File.delete(req.body_path) if req.body_path && File.exist?(req.body_path)
+          out = result.nil? ? ROUTE_FAILED : result.out
+          out = Server.with_close_header(out) if result && req.close_header
+          close = req.close_conn || result.nil?
           bufs[fd] = ""
-          ok = write_response(net, fd, reply, nil, req.close_conn, now)
-          if !ok || (req.close_conn && !@writers.key?(fd))
+          ok = write_response(net, fd, out, nil, close, now)
+          if !ok || (close && !@writers.key?(fd))
             close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
           end
           return
         end
       end
-      if pending[0] >= capacity
+      # A route that already ran is never refused: its work is done.
+      if result.nil? && pending[0] >= capacity
         File.delete(req.body_path) if req.body_path && File.exist?(req.body_path)
         ok = write_response(net, fd, SERVICE_UNAVAILABLE, nil, true, now)
         close_threaded_conn(net, bufs, seen, conns, in_flight, fd) if !ok || !@writers.key?(fd)
@@ -530,7 +538,7 @@ class Road
       pending[0] += 1
       in_flight[fd] = cid
       bufs[fd] = rest.empty? ? "" : rest.dup
-      work_q << WorkItem.new(fd, cid, req, peer)
+      work_q << WorkItem.new(fd, cid, req, peer, result)
     end
 
     # A route on the loop holds up every other request on this process, so one that
@@ -538,22 +546,22 @@ class Road
     # slow route cannot flood the log.
     LOOP_ROUTE_BUDGET = 0.010
 
-    # Runs an on: :loop route here and returns its response bytes, or nil to queue it
-    # after all. A reply that streams, sends a file, upgrades or opens events needs the
-    # pool's completion path, so those take the normal route; the body has been read
-    # already, so running the route twice is not a risk the loop takes.
-    def loop_reply(req, peer)
-      began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      res = @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, peer)
-      warn_slow_loop_route(req, Process.clock_gettime(Process::CLOCK_MONOTONIC) - began)
-      return nil if res.file_to_send || res.stream_to_send || res.events_to_send || res.upgrade_to
+    # What a client gets when a route fails outside Road's own error handling.
+    ROUTE_FAILED = "HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
 
-      File.delete(req.body_path) if req.body_path && File.exist?(req.body_path)
-      req.close_header ? Server.with_close_header(res.out) : res.out
-    rescue StandardError => e
-      # The pool answers 500 for these; keep that one path by queuing it.
+    # Runs an on: :loop route here. nil means it raised past the router, as in the pool.
+    def run_on_loop(req, peer)
+      began = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = @handler.respond_isolated(req.method, req.target, req.headers, req.body, req.body_path, req.version, peer)
+      warn_slow_loop_route(req, Process.clock_gettime(Process::CLOCK_MONOTONIC) - began)
+      result
+    rescue Exception => e # NotImplementedError, exit, ...: the loop serves everyone else too
       warn "road loop route: #{e.class}: #{e.message}"
       nil
+    end
+
+    def needs_pool?(result)
+      !(result.file_to_send.nil? && result.stream_to_send.nil? && result.events_to_send.nil? && result.upgrade_to.nil?)
     end
 
     def warn_slow_loop_route(req, seconds)

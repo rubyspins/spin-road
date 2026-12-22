@@ -606,8 +606,8 @@ end
 
 Everything else is the same: filters, sessions, params, `halt`, errors and 404s behave
 as they do in the pool, because it is the same dispatch. Only the hand-off is gone. A
-route that streams, sends a file, opens events or upgrades still needs the pool, so the
-loop hands those back on its own and the route works either way.
+route that streams, sends a file, opens events or upgrades still runs once, on the loop;
+the pool then finishes its reply.
 
 **While an `on: :loop` route runs, that process serves nothing else.** Mark only a route
 that always finishes in microseconds. A database query, a password hash, an upload or an
@@ -620,11 +620,12 @@ value but `:loop` or `:pool` raises when the route is defined. Without `THREADS`
 route already runs on the loop, so the option changes nothing; under Rack the server
 schedules requests itself and the option is ignored.
 
-**What it is worth.** On CRuby, where the global lock makes a hand-off expensive, a
-trivial route went from about 23,000 to about 38,500 requests a second on one core.
-Natively the gap is far smaller, within what a Ruby load generator can measure. Measure
-your own route before marking it: a route that does real work gains nothing, because the
-work, not the hand-off, is its cost.
+A slow one holds up only its own worker: `WORKERS=3` runs three processes, and the other
+two keep accepting and answering. Requests on the stalled worker's open connections still
+wait, so workers limit the damage and do not make a slow loop route safe.
+
+The gain is largest on CRuby, where the global lock makes a hand-off expensive. Measure
+your own route before marking it: when the work is the cost, there is nothing to save.
 
 ## Cached GETs on the event loop
 
