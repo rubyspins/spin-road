@@ -960,7 +960,26 @@ end
       headers
     end
 
+    if RUBY_ENGINE != "spinel"
+      MENTIONS = {} # header name => a pattern for it anywhere in the head
+      MENTIONS_LIMIT = 64
+
+      # False when raw cannot hold target, so an absent header costs no line-by-line scan.
+      def mentions?(raw, target)
+        pattern = MENTIONS[target]
+        if pattern.nil?
+          pattern = Regexp.new(Regexp.escape(target), Regexp::IGNORECASE)
+          MENTIONS[target.dup.freeze] = pattern if MENTIONS.length < MENTIONS_LIMIT
+        end
+        raw.match?(pattern)
+      rescue ArgumentError, RegexpError, Encoding::CompatibilityError
+        true # not valid in its encoding: let the scan decide
+      end
+    end
+
     def find_header(raw, target)
+      return nil if RUBY_ENGINE != "spinel" && !mentions?(raw, target)
+
       found = nil
       want = target.bytesize
       pos = 0
@@ -1107,6 +1126,13 @@ end
     # A name or value with CR or LF raises ArgumentError: it would split the response.
     def []=(name, value)
       @headers[Response.header_safe(name).downcase] = Response.header_safe(value.to_s)
+    end
+
+    # An empty String with room for a reply of this size, so appending does not regrow it.
+    if RUBY_ENGINE == "spinel"
+      def self.buffer(_size) = +""
+    else
+      def self.buffer(size) = String.new(capacity: size + 1024, encoding: Encoding::UTF_8)
     end
 
     def self.header_safe(str)
@@ -1820,7 +1846,7 @@ end
       end
 
       res.headers[@request_id_header] = resolve_request_id(req) if @request_id_enabled
-      res.write_to(+"", head_only)
+      res.write_to(Response.buffer(res.body.bytesize), head_only)
     end
 
     CACHED_TAG_LIST = /\A[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?(?:,[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?)*\z/n
@@ -1899,7 +1925,7 @@ end
       path, query = target.split("?", 2)
       req = Request.new.reset(method, path, query || "", head, body, nil, body_path, remote_addr)
       res = dispatch(req, Response.new)
-      out = +""
+      out = Response.buffer(res.body.bytesize)
       res.write_to(out, method == "HEAD", http_version == "HTTP/1.0")
       no_body = method == "HEAD" || NO_BODY.include?(res.status)
       upgrade = res.status == 101 ? res.upgrade : nil
