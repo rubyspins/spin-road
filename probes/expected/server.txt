@@ -3,7 +3,7 @@ pipelined: HTTP/1.1 200 OK, HTTP/1.1 200 OK
 head over 8 KiB: HTTP/1.1 431 Request Header Fields Too Large
 unterminated head over 8 KiB: HTTP/1.1 431 Request Header Fields Too Large
 body over 64 KiB: HTTP/1.1 413 Content Too Large
-body at 64 KiB: HTTP/1.1 200 OK | 0 bytes
+body at 64 KiB: HTTP/1.1 200 OK | 65536 bytes
 idle socket: closed=true within_2.5s=true bytes=0
 half-sent head: closed=true bytes=0
 burst of 200 connections: connected=200 ok=200

@@ -1,7 +1,8 @@
 # Sessions
 
 Road has two session stores. Both give handlers the same `session` Hash of String keys
-and String values, and `csrf_protection` works with either.
+and String values, and `csrf_protection` works with either. Setting a value to nil removes
+it. Saving any other type raises and the request answers 500, so store `id.to_s`.
 
 | | Signed cookies (default) | Server-side |
 |---|---|---|

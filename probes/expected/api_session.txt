@@ -1,3 +1,5 @@
+GET /integer: session["n"] must be a String, not Integer: store value.to_s (ArgumentError)
+GET /symbol: session keys must be Strings, not Symbol: :n (ArgumentError)
 GET /big: session cookie is 6726 bytes, over 4000 (ArgumentError)
 GET /s: sessions are off: call sessions(secret: ...) in the app (ArgumentError)
 RFC 4231 case 2: 5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843
@@ -14,6 +16,10 @@ no dot reads empty: HTTP/1.1 200 OK | n=nil keys= | set-cookie: -
 other secret reads empty: HTTP/1.1 200 OK | n=nil keys= | set-cookie: -
 non-String value dropped: HTTP/1.1 200 OK | n=nil keys=k | set-cookie: -
 JSON array reads empty: HTTP/1.1 200 OK | n=nil keys= | set-cookie: -
+Integer value answers 500: HTTP/1.1 500 Internal Server Error | Internal Server Error | set-cookie: -
+Symbol key answers 500: HTTP/1.1 500 Internal Server Error | Internal Server Error | set-cookie: -
+nil removes a value: HTTP/1.1 200 OK | unset | set-cookie: road.session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax
+message: session["n"] must be a String, not Integer: store value.to_s
 logout deletes cookie: HTTP/1.1 200 OK | bye | set-cookie: road.session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax
 too big answers 500: HTTP/1.1 500 Internal Server Error | Internal Server Error | set-cookie: -
 form: HTTP/1.1 200 OK | token 43 chars | cookie attrs: Path=/; Max-Age=3600; HttpOnly; SameSite=Lax; Secure

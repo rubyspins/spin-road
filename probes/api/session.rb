@@ -19,6 +19,21 @@ class SessionApp < Road
     text "n=#{session["n"].inspect} keys=#{session.keys.sort.join(",")}"
   end
 
+  get "/integer" do
+    session["n"] = 7
+    text "stored"
+  end
+
+  get "/symbol" do
+    session[:n] = "7"
+    text "stored"
+  end
+
+  get "/unset" do
+    session["n"] = nil
+    text "unset"
+  end
+
   get "/logout" do
     session.clear
     text "bye"
@@ -103,6 +118,14 @@ step("other secret reads empty", SessionApp, "GET", "/peek", foreign)
 mine = Road::SignedCookies.new(SECRET, "road.session", nil, false)
 step("non-String value dropped", SessionApp, "GET", "/peek", "road.session=#{mine.encode("{\"n\":7,\"k\":\"v\"}")}")
 step("JSON array reads empty", SessionApp, "GET", "/peek", "road.session=#{mine.encode("[1]")}")
+step("Integer value answers 500", SessionApp, "GET", "/integer", jar)
+step("Symbol key answers 500", SessionApp, "GET", "/symbol", jar)
+step("nil removes a value", SessionApp, "GET", "/unset", jar)
+begin
+  Road.session_json({"n" => 7})
+rescue ArgumentError => e
+  puts "message: #{e.message}"
+end
 jar = step("logout deletes cookie", SessionApp, "GET", "/logout", jar)
 step("too big answers 500", SessionApp, "GET", "/big", nil)
 

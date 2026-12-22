@@ -562,7 +562,7 @@ end
     end
 
     # Requests are reused: the native server keeps one per process. body_path is a
-    # body the server spooled to a file (body is then "").
+    # body the server spooled to a file; body is then "", and read from it when asked for.
     def reset(method, path, query_string, head, body, env = nil, body_path = nil, remote_addr = nil)
       @method = method
       @path = path
@@ -654,7 +654,7 @@ end
     # The raw body. A spooled one is read whole from its file: for big bodies prefer
     # body_path, or uploads, which stream.
     def body
-      if @body.nil?
+      if @body.nil? || (@body.empty? && @body_path) # the server passes "" with a spooled body
         spooled = body_path
         @body = spooled ? File.binread(spooled) : (@env["rack.input"]&.read || "")
       end

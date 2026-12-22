@@ -35,3 +35,9 @@ query_component: a%2Bb%20%26%E9%9B%AA
   nil ->  -> round trip true
   frozen: frozen%20value (input still "frozen value")
 query_component through a request: HTTP/1.1 200 OK [content-type: text/plain | content-length: 46] id=3 key with space=Київ/将棋 q=a+b &雪
+  title Ü n 3
+spooled json: body 20 of 20, again 20, path kept true
+  a café b 2
+spooled form: body 15 of 15, again 15, path kept true
+  raw
+spooled bytes: body 20000 of 20000, again 20000, path kept true
