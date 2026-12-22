@@ -202,7 +202,10 @@ class Road
     end
 
     # Serves the page the block renders from the page cache, or renders and keeps it.
-    def cached_page(etag: false, vary: [])
+    # version: the data version, when this request has read it already for its access check,
+    # so that a kept page costs one read and not two. Read it in this request, before the
+    # check: an older one only misses, and the page is then not kept.
+    def cached_page(etag: false, vary: [], version: nil)
       cache = router.page_cache
       method = request_method
       if cache.nil? || !cache.enabled? || (method != "GET" && method != "HEAD")
@@ -212,7 +215,7 @@ class Road
 
       gzip = Gzip.accepted?(header("accept-encoding"))
       key = cached_page_key(gzip, vary)
-      before = cache.version
+      before = version.nil? ? cache.version : version
       entry = cache.read(key, before)
       unless entry.nil?
         cached_page_replay(entry, gzip)
