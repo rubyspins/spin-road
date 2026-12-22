@@ -1,0 +1,4 @@
+threads 0, one after another: 3 workers, none with over half: true
+threads 0, all at once: 3 workers, none with over half: true
+threads 4, one after another: 3 workers, none with over half: true
+threads 4, all at once: 3 workers, none with over half: true

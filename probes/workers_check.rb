@@ -49,7 +49,7 @@ Dir.mkdir("build") unless File.directory?("build")
   [["one after another", 0.003], ["all at once", 0]].each do |name, gap|
     # A busy machine can hold one worker back, so the best of five tries counts.
     counts = Array.new(5) { spread(port, gap) }.min_by(&:first)
-    warn "threads #{threads}, #{name}: #{counts.inspect}"
+    File.write("build/workers-spread.log", "threads #{threads}, #{name}: #{counts.inspect}\n", mode: "a")
     puts "threads #{threads}, #{name}: #{counts.length} workers, none with over half: #{counts.first <= 12}"
   end
   Process.kill("TERM", -pid)
