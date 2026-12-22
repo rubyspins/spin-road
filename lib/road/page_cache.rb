@@ -140,9 +140,14 @@ class Road
     #   server.cached_get("/rooms/") do |request, response|
     #     App.member?(request) && App::CACHE.serve_cached(request, response, vary: App::PAGE_VARY)
     #   end
-    def serve_cached(request, response, vary: [])
+    # version: the data version the caller has already read. Reading it means a locked
+    # SQLite pragma, and a lookup that checks access first has read it anyway, so pass
+    # it in: on the event loop, with a thread pool also reading it, repeating the call
+    # costs far more than the lookup saves.
+    def serve_cached(request, response, vary: [], version: nil)
       return false unless enabled?
 
+      version = self.version if version.nil?
       gzip = Gzip.accepted?(request.header("accept-encoding"))
       entry = read(PageCache.key_for(request, gzip, vary), version)
       return false if entry.nil?
