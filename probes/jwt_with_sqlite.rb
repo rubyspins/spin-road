@@ -30,6 +30,6 @@ else
   ["/who?token=#{token}", "/who?token=#{token}x"].each do |target|
     out = +""
     JWTWithSQLite.handler.respond("GET", target, "", "", out)
-    puts out.lines.first, out.split("\r\n\r\n").last
+    puts out.lines.first.strip, out.split("\r\n\r\n").last
   end
 end
