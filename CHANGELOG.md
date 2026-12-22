@@ -21,6 +21,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- On CRuby, `Road::Server` checks a request's headers and looks up absent ones with far less work per request, and skips the route's body limit when there is no body. What it accepts and refuses is unchanged.
 - **Road supports one spin-off minor:** `"~> 0.11.0"` (`Road::SPINOFF`) replaces
   `">= 0.8.3", "< 0.12"` in `road new`, the starter and the docs. CI fails when the range,
   `Gemfile.lock` and the docs disagree, and a weekly check fails once RubyGems has a

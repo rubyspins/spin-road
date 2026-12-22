@@ -1,0 +1,27 @@
+"Host: x": chunked=false length=0 continue=false
+"Cookie: a=b": chunked=false length=0 continue=false
+"Accept-Encoding: gzip": chunked=false length=0 continue=false
+"Content-Length: 5": chunked=false length=5 continue=false
+"content-length: 7": chunked=false length=7 continue=false
+"Transfer-Encoding: chunked": chunked=true length=0 continue=false
+"Expect: 100-continue": chunked=false length=0 continue=true
+"expect: no": expect
+"X-Y:z": chunked=false length=0 continue=false
+": empty name": bad
+"no colon": bad
+" Lead: 1": bad
+"Sp ace: 1": bad
+"Accept: \t x": chunked=false length=0 continue=false
+"Length : 3": bad
+"": chunked=false length=0 continue=false
+bad: 15786
+chunked=false length=0 continue=false: 2708
+chunked=false length=0 continue=true: 215
+chunked=false length=5 continue=false: 226
+chunked=false length=5 continue=true: 39
+chunked=false length=7 continue=false: 247
+chunked=false length=7 continue=true: 55
+chunked=true length=0 continue=false: 180
+chunked=true length=0 continue=true: 38
+expect: 506
+in order: 842009108
