@@ -107,7 +107,38 @@ class Road
 
     # Parses Transfer-Encoding, Content-Length and Expect strictly to prevent request
     # smuggling. Returns Framing with error :bad (400), :expect (417), or nil.
+    if RUBY_ENGINE != "spinel"
+      # CONTROL is every byte valid_field_line? refuses in a value, except CR and LF.
+      CONTROL = "\x00-\x08\x0b\x0c\x0e-\x1f\x7f".b.freeze
+      FRAMING_FIELDS = ["content-length", "transfer-encoding", "expect"].freeze
+      NO_BODY_FRAMING = Framing.new(false, 0, false, nil).freeze
+      FIELD_NAMES = {} # names as clients spell them, already checked byte by byte
+      FIELD_NAMES_LIMIT = 256
+
+      # Whether headers are well formed and none of them changes how a body is read, which is
+      # nearly every GET. It answers what the line-by-line pass below would, without reading
+      # each byte in Ruby. False only means: take that pass. Compiled, the pass is fast.
+      def self.plain_head?(headers)
+        return false if headers.empty? || headers.count(CONTROL) > 0
+        lines = headers.split("\r\n", -1)
+        return false if headers.count("\r\n") != (lines.length - 1) * 2 # a CR or LF on its own
+        lines.each do |line|
+          colon = line.index(":")
+          return false if colon.nil?
+          name = line.byteslice(0, colon)
+          next if FIELD_NAMES.key?(name)
+          return false if FRAMING_FIELDS.include?(name.downcase) || !valid_field_line?(line)
+          FIELD_NAMES[name] = true if FIELD_NAMES.length < FIELD_NAMES_LIMIT && name.bytesize <= 64
+        end
+        true
+      rescue ArgumentError, Encoding::CompatibilityError
+        false # bytes that are not valid in the String's encoding
+      end
+    end
+
     def self.parse_framing(headers, version)
+      return NO_BODY_FRAMING if RUBY_ENGINE != "spinel" && plain_head?(headers)
+
       seen_cl = false
       seen_te = false
       chunked = false
@@ -737,7 +768,11 @@ class Road
         return reject(out, EXPECTATION_FAILED) if framing.error == :expect
 
         # The matched route's max_body, else MAX_BODY: decided before buffering or spooling.
-        limit = @handler.is_a?(Road::Router) ? @handler.body_limit(method, target, @max_body) : @handler.body_limit(method, target)
+        # Without a body there is nothing to limit, so the route is not looked up here.
+        limit = -1
+        if framing.chunked || framing.length > 0
+          limit = @handler.is_a?(Road::Router) ? @handler.body_limit(method, target, @max_body) : @handler.body_limit(method, target)
+        end
         limit = @max_body if limit < 0
         return reject(out, BODY_TOO_LARGE) if !framing.chunked && framing.length > limit
 
