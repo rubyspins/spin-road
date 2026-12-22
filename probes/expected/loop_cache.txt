@@ -26,6 +26,7 @@ pool cookie page: 200 set-cookie=true
 pool flash page: 200
 pool closes when asked: 200 under a second=true
 pool pipeline: 200,200,200,200
+pool broken lookup: from the route | 1 time(s): road: the cached_get lookup for /broken raised ArgumentError: lookup bug. Its requests take the normal route.
 pool total loop hits: 13
 == THREADS=0
 loop first request: 200 encoding=gzip bytes=85
@@ -55,4 +56,5 @@ loop cookie page: 200 set-cookie=true
 loop flash page: 200
 loop closes when asked: 200 under a second=true
 loop pipeline: 200,200,200,200
+loop broken lookup: from the route | 1 time(s): road: the cached_get lookup for /broken raised ArgumentError: lookup bug. Its requests take the normal route.
 loop total loop hits: 16

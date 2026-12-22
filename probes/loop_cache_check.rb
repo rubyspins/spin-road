@@ -195,6 +195,11 @@ GZIP = "Accept-Encoding: gzip\r\n"
   # pool only a standalone request finishes inline, so the counts below differ by mode.
   check "#{label} pipeline", pipelined(["/rooms/2", "/rooms/2", "/rooms/2"], ALICE + GZIP)
 
+  # A lookup that raises leaves the answer to the route, and the server says so once.
+  answers = Array.new(3) { get("/broken", ALICE)[2] }.uniq
+  said = File.readlines("build/loop_cache-#{threads}.log").grep(/cached_get lookup/)
+  check "#{label} broken lookup", "#{answers.join(",")} | #{said.length} time(s): #{said.first.to_s.strip}"
+
   check "#{label} total loop hits", get("/loop-hits", ALICE)[2]
   stop(pid)
 end

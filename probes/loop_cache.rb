@@ -67,6 +67,9 @@ class LoopApp < Road
     cached_page(vary: PAGE_VARY) { html "<!doctype html><p>sidebar v#{Members.version_of}</p>" }
   end
 
+  # Its lookup raises, so the route has to answer.
+  get("/broken") { text "from the route" }
+
   # Never loop-served: it sets a cookie, so the page cache refuses to keep it.
   get "/rooms/:id(int)/visit" do |id|
     not_found! unless Members.member?(who, id)
@@ -89,6 +92,7 @@ server = Road::Server.from_env(LoopApp.handler)
 
 # A wider prefix registered first, which declines everything but /rooms/wide. The
 # narrower /rooms/ lookup below must still run for every other room page.
+server.cached_get("/broken") { |_request, _response| raise ArgumentError, "lookup bug" }
 server.cached_get("/rooms") do |request, response|
   next false unless request.path == "/rooms/wide"
 

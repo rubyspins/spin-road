@@ -264,6 +264,7 @@ class Road
       @outboxes = []
       @inbox = -1       # this worker's
       @tick_at = 0.0    # the next WebSocket or SSE tick/keep-alive, 0 when none
+      @broken_lookups = {} # cached_get prefixes whose lookup raised, already reported
       @accept_since = 0.0 # when this worker first left a waiting connection to another
       @counts = nil     # WorkerCounts, when forked workers share connections evenly
       @worker_index = 0
@@ -312,16 +313,23 @@ class Road
 
       # Every matching prefix is tried, in the order registered, so a lookup for a
       # narrower path still runs when a wider one declined the request.
+      prefix = ""
       @cached_gets.each do |entry|
         next unless parsed.target.start_with?(entry.prefix)
 
+        prefix = entry.prefix
         reply = @handler.cached_reply_for(method, parsed.target, parsed.headers, peer, entry.lookup)
         return reply if reply
       end
       nil
-    rescue StandardError
+    rescue StandardError => e
       # A broken lookup must not take down the loop or send a partial answer. The whole
-      # request takes the normal path: later prefixes are not tried after a raise.
+      # request takes the normal path: later prefixes are not tried after a raise. It answers
+      # correctly and slowly, so say so, once for each prefix.
+      unless @broken_lookups.key?(prefix)
+        @broken_lookups[prefix] = true
+        warn "road: the cached_get lookup for #{prefix} raised #{e.class}: #{e.message}. Its requests take the normal route."
+      end
       nil
     end
 
