@@ -248,6 +248,45 @@ class Road
       self
     end
 
+    # Answers a GET or HEAD whose target starts with prefix from the event loop,
+    # before dispatch, skipping filters, the router and (with THREADS) the pool.
+    # The block gets a bare Road::Request and Road::Response and must verify access
+    # itself: no session is loaded and no before/around filter runs. Return true once
+    # the response is complete, false or nil to let the request take the normal path.
+    #
+    #   server.cached_get("/assets/") { |request, response| Assets.serve(request, response) }
+    #
+    # The reply must be a plain 200 with no cookie, file, stream or upgrade. A lookup
+    # that raises is treated as a miss. See Road::PageCache#loop_entry for serving
+    # kept pages this way.
+    def cached_get(prefix, &lookup)
+      raise ArgumentError, "cached_get needs a lookup" unless lookup
+      @cached_gets << CachedGet.new(prefix, lookup)
+      self
+    end
+
+    CachedGet = Struct.new(:prefix, :lookup)
+
+    def cached_reply(parsed, peer)
+      method = parsed.method
+      return nil unless (method == "GET" || method == "HEAD") && parsed.body_path.nil? && parsed.body.empty?
+      return nil if parsed.close_header || parsed.version != "HTTP/1.1"
+
+      # Every matching prefix is tried, in the order registered, so a lookup for a
+      # narrower path still runs when a wider one declined the request.
+      @cached_gets.each do |entry|
+        next unless parsed.target.start_with?(entry.prefix)
+
+        reply = @handler.cached_reply_for(method, parsed.target, parsed.headers, peer, entry.lookup)
+        return reply if reply
+      end
+      nil
+    rescue StandardError
+      # A broken lookup must not take down the loop or send a partial answer. The whole
+      # request takes the normal path: later prefixes are not tried after a raise.
+      nil
+    end
+
     # A block to run every so many seconds.
     class Job
       attr_reader :due
@@ -748,6 +787,17 @@ class Road
         req = @parsed
         return buf if req.nil?
         @parsed = nil
+        unless @cached_gets.empty?
+          reply = cached_reply(req, peer_for(@net, fd))
+          if reply
+            out << reply
+            # As the normal path does below: a client that asked to close gets no
+            # further replies on this connection, and waits for none.
+            return nil if req.close_conn
+
+            next
+          end
+        end
         if req.close_header
           single = +""
           respond_once(fd, req, single)

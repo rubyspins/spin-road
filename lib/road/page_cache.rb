@@ -26,6 +26,10 @@
 # of the HTML and answers 304 to a matching If-None-Match, cached or not. Each worker
 # keeps at most megabytes of pages (oldest dropped first) and pages of at most 1 MB;
 # megabytes: 0, or no page_cache call, renders every time.
+#
+# #serve_cached answers a kept page from the event loop, through
+# Road::Server#cached_get, skipping routing, filters and session loading. Its lookup
+# must repeat the route's access check and pass the same vary: names.
 require_relative "../road"
 require_relative "conditional_get"
 require_relative "gzip"
@@ -127,6 +131,45 @@ class Road
 
     def count = @lock.synchronize { @entries.length }
     def bytes = @lock.synchronize { @bytes }
+
+    # The event loop's lookup, for Road::Server#cached_get: writes a kept page straight
+    # into response and answers true, or answers false for a miss. It runs before every
+    # filter, so the caller must have verified access itself, and must pass the same
+    # vary: names the route's cached_page uses or the key will not match.
+    #
+    #   server.cached_get("/rooms/") do |request, response|
+    #     App.member?(request) && App::CACHE.serve_cached(request, response, vary: App::PAGE_VARY)
+    #   end
+    # version: the data version the caller has already read. Reading it means a locked
+    # SQLite pragma, and a lookup that checks access first has read it anyway, so pass
+    # it in: on the event loop, with a thread pool also reading it, repeating the call
+    # costs far more than the lookup saves.
+    def serve_cached(request, response, vary: [], version: nil)
+      return false unless enabled?
+
+      version = self.version if version.nil?
+      gzip = Gzip.accepted?(request.header("accept-encoding"))
+      entry = read(PageCache.key_for(request, gzip, vary), version)
+      return false if entry.nil?
+
+      response.html(entry.body)
+      entry.headers.each { |pair| response[pair[0]] = pair[1] }
+      response["content-encoding"] = "gzip" if gzip
+      response["etag"] = "W/\"#{entry.etag}\"" unless entry.etag.empty?
+      true
+    end
+
+    # The cache key for a request. One parsed header hash, not a lookup per name: each
+    # Request#header scans the whole header block, and a key needs six names plus vary:,
+    # which on a loop miss is thrown away. cached_page_key builds the same bytes.
+    def self.key_for(request, gzip, vary)
+      head = request.headers
+      key = +"#{request.path}\n#{request.query_string}\n#{head["cookie"]}\n" \
+             "#{head["accept"]}\n#{head["host"]}\n" \
+             "#{head["x-forwarded-proto"]}\n#{gzip ? "gzip" : "identity"}"
+      vary.each { |name| key << "\n" << head[name].to_s }
+      key
+    end
 
     private
 
@@ -246,12 +289,7 @@ class Road
       nil
     end
 
-    def cached_page_key(gzip, vary)
-      key = +"#{path}\n#{req.query_string}\n#{header("cookie")}\n#{header("accept")}\n#{header("host")}\n" \
-             "#{header("x-forwarded-proto")}\n#{gzip ? "gzip" : "identity"}"
-      vary.each { |name| key << "\n" << header(name).to_s }
-      key
-    end
+    def cached_page_key(gzip, vary) = PageCache.key_for(req, gzip, vary)
 
     # Adds the vary: headers and Accept-Encoding to the response's Vary.
     def cached_page_vary(vary)
