@@ -546,7 +546,9 @@ end
 - Only 200 `text/html` answers that set no cookie and leave the session as it was are
   kept. Files, streams and halts are never kept.
 - The version is read before the lookup and again before a page is kept, so a change
-  committed while it rendered is not kept. A new version empties the worker's cache.
+  committed while it rendered is not kept. A new version empties the worker's cache. When
+  the route's access check has read the version already, pass it on with `version:` and a
+  kept page asks the database once.
 - `etag: true` adds a weak ETag of the HTML and answers a matching `If-None-Match` with
   304, from the cache or not.
 - Each worker keeps at most `megabytes` of pages and `entries:` entries (default `4096`),

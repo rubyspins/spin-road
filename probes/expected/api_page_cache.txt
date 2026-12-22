@@ -10,3 +10,4 @@ budget: oldest page dropped at 1 MB
 megabytes 0: renders every time, etag W/"bc0cbaf575afe0bf2c3d97dda9738fa6"
 gzip of "hello": 1f8b0800000000000003cb48cdc9c9070086a6103605000000
 Rack: 200 gzip
+given version: ok

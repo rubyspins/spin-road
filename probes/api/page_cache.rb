@@ -157,3 +157,37 @@ status, headers, body = CacheApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" =>
                                        "HTTP_ACCEPT_ENCODING" => "gzip"})
 expect_cache("Rack hit", [status, headers["content-encoding"], body.join], [200, "gzip", renders_for(ALICE + GZIP)[3]])
 puts "Rack: #{status} #{headers["content-encoding"]}"
+
+# version: a request that has read the data version passes it on, so a hit asks once.
+class GivenApp < Road
+  @asked = 0
+  @data = 1
+  @renders = 0
+
+  class << self
+    attr_accessor :asked, :data, :renders
+
+    def data_version
+      @asked += 1
+      @data
+    end
+  end
+
+  sessions secret: "s" * 32
+  page_cache(megabytes: 1) { GivenApp.data_version }
+  get("/fresh") do
+    seen = GivenApp.data_version
+    cached_page(version: seen) { GivenApp.renders += 1; html "<p>#{GivenApp.data}</p>" }
+  end
+  get("/stale") { cached_page(version: 0) { GivenApp.renders += 1; html "<p>stale</p>" } }
+end
+
+fetch(GivenApp, "GET", "/fresh", "")
+before = GivenApp.asked
+expect_cache("given version hit", fetch(GivenApp, "GET", "/fresh", "")[2], "<p>1</p>")
+expect_cache("a hit asks once", [GivenApp.asked - before, GivenApp.renders], [1, 1])
+GivenApp.data = 2
+expect_cache("a new version misses", fetch(GivenApp, "GET", "/fresh", "")[2], "<p>2</p>")
+2.times { fetch(GivenApp, "GET", "/stale", "") }
+expect_cache("an old version is never kept", GivenApp.renders, 4)
+puts "given version: ok"
