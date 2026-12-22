@@ -34,6 +34,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
+- With `WORKERS` between 2 and 16, workers share new connections evenly. The first to wake used to take most of them, so with few clients one worker could serve nearly everyone while the others sat idle.
 - `body`, `json` and a large URL-encoded `form` read a request the server spooled to disk (over `SPOOL_AT`, 1 MiB by default) instead of coming back empty (or, for `json`, answering 400).
 - A session key or value that is not a String raises when the session is saved, in both stores, instead of being dropped on the next request. Setting a value to nil still removes it.
 - `road setup`, and the compiler install on the first `road build` or `road test`, no longer

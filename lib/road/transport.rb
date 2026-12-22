@@ -48,7 +48,7 @@ class Road
       @ios.delete(@server.fileno) if @server
     end
 
-    def listen(server)
+    def listen(server, _wake_one = true)
       @server = server
       @ios[server.fileno] = server
     end
@@ -182,6 +182,28 @@ class Road
     end
 
     # A non-blocking self-pipe for waking the event loop from another thread.
+    # How many connections each worker has, for the others to read (Server#accept_quota).
+    # Made before the fork: a file without a name, which the workers inherit.
+    class WorkerCounts
+      SIZE = 4 # bytes for each count
+
+      def initialize(workers)
+        path = Road.temp_path("workers")
+        @file = File.open(path, File::RDWR | File::CREAT | File::EXCL, 0o600)
+        File.delete(path)
+        @bytes = workers * SIZE
+        @file.pwrite("\0" * @bytes, 0)
+      end
+
+      def set(index, count) = @file.pwrite([count].pack("L"), index * SIZE)
+
+      def fewest(except)
+        counts = @file.pread(@bytes, 0).unpack("L*")
+        counts.delete_at(except)
+        counts.min || 0
+      end
+    end
+
     module WakePipe
       IOS = {}
 
@@ -240,6 +262,7 @@ if RUBY_ENGINE == "spinel"
       #include <time.h>
       #include <unistd.h>
       #include <sys/types.h>
+      #include <sys/mman.h>
       #include <sys/socket.h>
       #include <netinet/in.h>
       #include <netinet/tcp.h>
@@ -318,6 +341,24 @@ if RUBY_ENGINE == "spinel"
         if (n > 0) return (long)n;
         if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) return 0;
         return -1;
+      }
+
+      /* How many connections each worker has, in memory they share after the fork. */
+      static volatile int *road_counts;
+      static int road_counts_len = 0;
+      int road_counts_open(int n) {
+        void *p = mmap(NULL, sizeof(int) * n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+        if (p == MAP_FAILED) return -1;
+        road_counts = (volatile int *)p;
+        road_counts_len = n;
+        return 0;
+      }
+      void road_count_set(int i, int count) { if (i < road_counts_len) road_counts[i] = count; }
+      int road_counts_fewest(int except) {
+        int least = -1;
+        for (int i = 0; i < road_counts_len; i++)
+          if (i != except && (least < 0 || road_counts[i] < least)) least = road_counts[i];
+        return least < 0 ? 0 : least;
       }
 
       /* Non-blocking self-pipe for waking the event loop from pool threads. */
@@ -490,6 +531,9 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_bus_pair, [], :int
     ffi_func :road_bus_outbox, [], :int
     ffi_func :road_bus_send, [:int, :binstr, :long], :int
+    ffi_func :road_counts_open, [:int], :int
+    ffi_func :road_count_set, [:int, :int], :void
+    ffi_func :road_counts_fewest, [:int], :int
     ffi_func :road_pipe_open, [], :int
     ffi_func :road_pipe_writer, [], :int
     ffi_func :road_pipe_wake, [:int], :int
@@ -507,10 +551,12 @@ if RUBY_ENGINE == "spinel"
         @deaf = {} # fds whose peer has sent everything: no longer watched for reading
       end
 
-      def listen(server)
+      # wake_one: a new connection wakes one worker, not all of them. Workers that share
+      # connections evenly all have to hear of it, so that the one with the fewest can take it.
+      def listen(server, wake_one = true)
         @listener = server.fileno
         RoadNet.road_listen(@listener)
-        RoadNet.road_poll_add(@set, @listener, 1)
+        RoadNet.road_poll_add(@set, @listener, wake_one ? 1 : 0)
       end
 
       def wait(timeout)
@@ -604,6 +650,17 @@ if RUBY_ENGINE == "spinel"
       end
 
       def self.send(fd, bytes) = RoadNet.road_bus_send(fd, bytes, bytes.bytesize) == 1
+    end
+
+    # How many connections each worker has, for the others to read (Server#accept_quota).
+    # Made before the fork.
+    class WorkerCounts
+      def initialize(workers)
+        raise "cannot share memory between workers" if RoadNet.road_counts_open(workers) < 0
+      end
+
+      def set(index, count) = RoadNet.road_count_set(index, count)
+      def fewest(except) = RoadNet.road_counts_fewest(except)
     end
 
     module WakePipe

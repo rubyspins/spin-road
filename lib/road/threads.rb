@@ -254,7 +254,7 @@ class Road
 
     def threaded_event_loop(server)
       net = RUBY_ENGINE == "spinel" ? Road::NativeTransport.new : Road::SelectTransport.new
-      net.listen(server)
+      net.listen(server, @counts.nil?)
       net.write_wait = @write_timeout
       net.watch(@inbox) if @inbox >= 0
       wake_r, wake_w = Road::WakePipe.open
@@ -296,7 +296,10 @@ class Road
           left = @tick_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
           wait = left < 0 ? 0.0 : left if left < wait
         end
+        share_count(bufs.length)
+        wait = 0.0 if @accept_since > 0
         ready = net.wait(wait)
+        @accept_since = 0.0 if @accept_since > 0 && !ready.include?(listener)
         now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         if now >= next_sweep
           stop_gracefully if orphaned?
@@ -320,7 +323,9 @@ class Road
           end
           if fd == listener
             accepted = 0
-            while accepted < ACCEPT_BATCH
+            quota = accept_quota(bufs.length, now)
+            sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
+            while accepted < quota
               client = net.accept
               break if client < 0
               next_id += 1
