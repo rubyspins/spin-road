@@ -144,7 +144,7 @@ class Road
       return false unless enabled?
 
       gzip = Gzip.accepted?(request.header("accept-encoding"))
-      entry = read(PageCache.loop_key(request, gzip, vary), version)
+      entry = read(PageCache.key_for(request, gzip, vary), version)
       return false if entry.nil?
 
       response.html(entry.body)
@@ -154,12 +154,15 @@ class Road
       true
     end
 
-    # The key cached_page_key builds, from a bare request: the two must stay in step.
-    def self.loop_key(request, gzip, vary)
-      key = +"#{request.path}\n#{request.query_string}\n#{request.header("cookie")}\n" \
-             "#{request.header("accept")}\n#{request.header("host")}\n" \
-             "#{request.header("x-forwarded-proto")}\n#{gzip ? "gzip" : "identity"}"
-      vary.each { |name| key << "\n" << request.header(name).to_s }
+    # The cache key for a request. One parsed header hash, not a lookup per name: each
+    # Request#header scans the whole header block, and a key needs six names plus vary:,
+    # which on a loop miss is thrown away. cached_page_key builds the same bytes.
+    def self.key_for(request, gzip, vary)
+      head = request.headers
+      key = +"#{request.path}\n#{request.query_string}\n#{head["cookie"]}\n" \
+             "#{head["accept"]}\n#{head["host"]}\n" \
+             "#{head["x-forwarded-proto"]}\n#{gzip ? "gzip" : "identity"}"
+      vary.each { |name| key << "\n" << head[name].to_s }
       key
     end
 
@@ -281,12 +284,7 @@ class Road
       nil
     end
 
-    def cached_page_key(gzip, vary)
-      key = +"#{path}\n#{req.query_string}\n#{header("cookie")}\n#{header("accept")}\n#{header("host")}\n" \
-             "#{header("x-forwarded-proto")}\n#{gzip ? "gzip" : "identity"}"
-      vary.each { |name| key << "\n" << header(name).to_s }
-      key
-    end
+    def cached_page_key(gzip, vary) = PageCache.key_for(req, gzip, vary)
 
     # Adds the vary: headers and Accept-Encoding to the response's Vary.
     def cached_page_vary(vary)
