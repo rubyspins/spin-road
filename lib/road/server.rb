@@ -54,6 +54,8 @@ class Road
     MAX_PIPELINE_BUF = 1024 * 1024 # cap unread pipelined bytes while a response or request is in flight
     BACKLOG = 1024     # the kernel caps it (somaxconn: 128 on macOS, 4096 on recent Linux)
     ACCEPT_BATCH = 256 # connections accepted per wake before serving ready sockets
+    ACCEPT_STEP = 0.00003 # seconds a worker leaves a new connection to the others, for each it has
+    ACCEPT_STEPS = 5   # and at most this many steps
     CONNECTION_CLOSE = /^connection:[^\r\n]*close/i
 
     # Parsed framing metadata from a request's headers.
@@ -261,6 +263,7 @@ class Road
       @outboxes = []
       @inbox = -1       # this worker's
       @tick_at = 0.0    # the next WebSocket or SSE tick/keep-alive, 0 when none
+      @accept_since = 0.0 # when this worker first left a waiting connection to the others
     end
 
     # Runs the block every seconds, first after that long, in one process of its own beside
@@ -1099,6 +1102,24 @@ class Road
       nil
     end
 
+    # How many connections to accept now. Workers share the listener, and the first to wake
+    # could take all that are waiting: one worker would then serve nearly everyone while the
+    # others sit idle. So a worker takes one at a time, or a share of what it has when it is
+    # busy, and leaves a new connection to the others for longer the more it has: 0 means not
+    # yet. An idle worker never waits, and none waits more than 0.15 ms.
+    def accept_quota(open, now)
+      return ACCEPT_BATCH if @workers <= 1
+      if open > 0
+        if @accept_since == 0.0
+          @accept_since = now
+          return 0
+        end
+        return 0 if now - @accept_since < ACCEPT_STEP * (open < ACCEPT_STEPS ? open : ACCEPT_STEPS)
+      end
+      @accept_since = 0.0
+      1 + (open / 4)
+    end
+
     # One poller watches every socket and the loop reads only the
     # ready ones, so an idle keep-alive socket costs no read attempt.
     # Wakes at least once a second to close connections idle past @idle_timeout.
@@ -1108,7 +1129,7 @@ class Road
       else
         net = Road::SelectTransport.new
       end
-      net.listen(server)
+      net.listen(server, @workers)
       net.write_wait = @write_timeout
       net.watch(@inbox) if @inbox >= 0
       @net = net
@@ -1133,7 +1154,9 @@ class Road
           left = @tick_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
           wait = left < 0 ? 0.0 : left if left < wait
         end
+        wait = 0.0 if @accept_since > 0
         ready = net.wait(wait)
+        @accept_since = 0.0 if @accept_since > 0 && !ready.include?(listener)
         now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         if now >= next_sweep
           stop_gracefully if orphaned?
@@ -1153,7 +1176,8 @@ class Road
             # Drain the accept queue: one accept per wake lets a connection burst
             # overflow the listen backlog, and clients then see connect timeouts.
             accepted = 0
-            while accepted < ACCEPT_BATCH
+            quota = accept_quota(bufs.length, now)
+            while accepted < quota
               client = net.accept
               break if client < 0
               @peers.delete(client)

@@ -1,7 +1,7 @@
 # Socket transports for Road::Server. The event loop works on integer file
 # descriptors and calls only these:
 #
-#   t.listen(server)     # the TCPServer every worker shares
+#   t.listen(server, 3)  # the TCPServer every worker shares, and how many do
 #   t.wait(seconds)      # => Array of ready fds (the listener's included), empty on timeout
 #   t.accept             # => a new client fd, or -1 when none is pending
 #   t.read(fd)           # => String of bytes read, "" when none yet, nil when the peer closed
@@ -48,7 +48,7 @@ class Road
       @ios.delete(@server.fileno) if @server
     end
 
-    def listen(server)
+    def listen(server, _workers = 1)
       @server = server
       @ios[server.fileno] = server
     end
@@ -507,10 +507,14 @@ if RUBY_ENGINE == "spinel"
         @deaf = {} # fds whose peer has sent everything: no longer watched for reading
       end
 
-      def listen(server)
+      # Up to this many workers all hear of a new connection, so that the one with the fewest
+      # can take it (Road::Server#accept_quota). With more, waking all of them costs too much.
+      WAKE_ALL = 16
+
+      def listen(server, workers = 1)
         @listener = server.fileno
         RoadNet.road_listen(@listener)
-        RoadNet.road_poll_add(@set, @listener, 1)
+        RoadNet.road_poll_add(@set, @listener, workers > WAKE_ALL ? 1 : 0)
       end
 
       def wait(timeout)
