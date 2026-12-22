@@ -24,7 +24,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - Native builds keep the server's request path typed in every app: its connections, bytes and headers have inline RBS signatures. A library such as `uri` could untype them, and each header byte became a slow comparison.
 - A `cached_get` lookup that raises is reported once for each prefix. Its requests take the normal route, as before, so the answers were right and only slow, with nothing to say why.
-- The Spinel pin moves from `73b9ab8a3` to `f43926bd2`, which brings in matz/spinel master through
+- The Spinel pin moves from `73b9ab8a3` to `22f9eb49b`, which brings in matz/spinel master through
   `76b0924df` ([rubyspins/spinel#32](https://github.com/rubyspins/spinel/pull/32)) and a fix for
   threads left asleep after a `Thread#kill` during a broadcast
   ([#31](https://github.com/rubyspins/spinel/pull/31)).
@@ -44,6 +44,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
+- A native app that loads `road/jwt` and `road/sqlite` but not `road/threads` compiles. The generated C did not build ([rubyspins/spinel#36](https://github.com/rubyspins/spinel/pull/36)).
 - With `WORKERS` between 2 and 16, workers share new connections evenly. The first to wake used to take most of them, so with few clients one worker could serve nearly everyone while the others sat idle.
 - `body`, `json` and a large URL-encoded `form` read a request the server spooled to disk (over `SPOOL_AT`, 1 MiB by default) instead of coming back empty (or, for `json`, answering 400).
 - A session key or value that is not a String raises when the session is saved, in both stores, instead of being dropped on the next request. Setting a value to nil still removes it.
