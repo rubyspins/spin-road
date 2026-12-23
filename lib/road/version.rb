@@ -5,13 +5,13 @@
 # compatible features, PATCH for fixes. Before 1.0.0, MINOR may break. Record each
 # release in CHANGELOG.md and cut it with bin/release, which tags vX.Y.Z.
 class Road
-  VERSION = "0.12.0"
+  VERSION = "0.12.1"
   # The spin-off releases road/sqlite supports: the minor this release is tested with
   # (bin/spinoff-check).
   SPINOFF = "~> 0.12.0"
   # The Spinel revision and trusted repository this release is verified on: road setup
   # fetches only from SPINEL_REPO and verifies HEAD == SPINEL before building; bin/probe
   # tests against it and bin/road-build refuses any other.
-  SPINEL = "322fa357ee83ae35535d6cb7a8da3d7da3cbb4e5"
+  SPINEL = "c8a8db82cc04722d235ad2eaa5a1ebfa31364d2f"
   SPINEL_REPO = "https://github.com/rubyspins/spinel.git"
 end

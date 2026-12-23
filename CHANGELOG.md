@@ -10,6 +10,23 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-23
+
+### Fixed
+
+- More apps build natively. Building no longer fails on a call with an unknown receiver whose
+  method only a module nothing includes defines, a comparison such as `SQL[:day] < value`, or a
+  `reduce` that builds a String. `super` in a Struct's or Data's own `to_h` works
+  ([rubyspins/spinel#45](https://github.com/rubyspins/spinel/pull/45)).
+- In native apps `Net::HTTP.start` works without a block, `TCPSocket.open` with one, and
+  `Net::HTTP.get` and `get_response` take a host, path and port.
+
+### Changed
+
+- The Spinel pin moves from `322fa357e` to `c8a8db82c`, which brings in matz/spinel master through
+  `a047f4917`. Its `zlib` compresses faster and gains `crc32_combine` and
+  `adler32_combine`.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added
@@ -486,7 +503,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/rubyspins/spin-road/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rubyspins/spin-road/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rubyspins/spin-road/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rubyspins/spin-road/compare/v0.9.1...v0.10.0
