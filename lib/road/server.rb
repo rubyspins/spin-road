@@ -204,6 +204,8 @@ class Road
     end
 
     SHUTDOWN_TIMEOUT = 5.0
+    LINGER = 30.0     # seconds a refused client may go on sending before the socket closes,
+    LINGER_IDLE = 5.0 # and seconds without a byte from it
     WRITE_STALL = 5.0 # seconds a pending write may make no progress before closing the socket
 
     def self.threaded_supported? = false
@@ -249,6 +251,9 @@ class Road
       @sse = {}
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space
       @half_closed = {} # fd => true once the client has sent its last byte
+      @refused = {}      # fd => true once a request on it was refused before its end
+      @lingering = {}    # fd => when a refused client last sent something (see linger)
+      @linger_until = {} # fd => when to stop waiting for it
       @upgrade = nil
       @upgrade_protocol = nil
       @events = nil
@@ -767,7 +772,7 @@ class Road
           if (err = spool.error)
             @spools.delete(fd)
             spool.discard
-            return reject(out, err)
+            return reject(fd, out, err)
           end
           return buf unless spool.done?
           @spools.delete(fd)
@@ -778,24 +783,24 @@ class Road
         end
         head_end = buf.index("\r\n\r\n")
         if head_end.nil?
-          return reject(out, BAD_REQUEST) if Server.bare_lf?(buf)
-          return buf.bytesize > MAX_HEAD ? reject(out, HEAD_TOO_LARGE) : buf
+          return reject(fd, out, BAD_REQUEST) if Server.bare_lf?(buf)
+          return buf.bytesize > MAX_HEAD ? reject(fd, out, HEAD_TOO_LARGE) : buf
         end
-        return reject(out, HEAD_TOO_LARGE) if head_end > MAX_HEAD
+        return reject(fd, out, HEAD_TOO_LARGE) if head_end > MAX_HEAD
 
         line_end = buf.index("\r\n")
         request_line = buf.byteslice(0, line_end)
-        return reject(out, BAD_REQUEST) if request_line.include?("\n") || request_line.include?("\r")
+        return reject(fd, out, BAD_REQUEST) if request_line.include?("\n") || request_line.include?("\r")
         method, target, version = request_line.split(" ", 3)
         if method.nil? || target.nil? || version.nil? || method.empty? || target.empty? ||
            !version.match?(/\AHTTP\/\d+\.\d+\z/)
-          return reject(out, BAD_REQUEST)
+          return reject(fd, out, BAD_REQUEST)
         end
 
         headers = buf.byteslice(line_end + 2, head_end - line_end - 2) || ""
         framing = Server.parse_framing(headers, version)
-        return reject(out, BAD_REQUEST) if framing.error == :bad
-        return reject(out, EXPECTATION_FAILED) if framing.error == :expect
+        return reject(fd, out, BAD_REQUEST) if framing.error == :bad
+        return reject(fd, out, EXPECTATION_FAILED) if framing.error == :expect
 
         # The matched route's max_body, else MAX_BODY: decided before buffering or spooling.
         # Without a body there is nothing to limit, so the route is not looked up here.
@@ -804,7 +809,7 @@ class Road
           limit = @handler.is_a?(Road::Router) ? @handler.body_limit(method, target, @max_body) : @handler.body_limit(method, target)
         end
         limit = @max_body if limit < 0
-        return reject(out, BODY_TOO_LARGE) if !framing.chunked && framing.length > limit
+        return reject(fd, out, BODY_TOO_LARGE) if !framing.chunked && framing.length > limit
 
         # Expect: 100-continue (HTTP/1.1 only, when a body is expected):
         # answer 100 Continue only after headers pass size and route checks.
@@ -1138,7 +1143,9 @@ class Road
       net.unwatch_read(fd)
     end
 
-    def reject(out, response)
+    # @rbs fd: Integer
+    def reject(fd, out, response)
+      @refused[fd] = true
       out << response
       nil
     end
@@ -1163,6 +1170,43 @@ class Road
       spare < ACCEPT_BATCH ? spare + 1 : ACCEPT_BATCH
     end
 
+    # A client refused in the middle of its body is still sending it. Closing now would answer
+    # those bytes with a reset, and the client would lose the refusal (a 413, say) before
+    # reading it. So nothing more is written, and what comes is thrown away until the client
+    # closes, falls silent or has had its time.
+    # @rbs fd: Integer
+    def linger(net, fd)
+      return net.close(fd) unless net.finish(fd)
+      now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      @lingering[fd] = now
+      @linger_until[fd] = now + LINGER
+    end
+
+    # @rbs fd: Integer
+    def discard_input(net, fd, now)
+      8.times do
+        chunk = net.read(fd)
+        return stop_lingering(net, fd) if chunk.nil?
+        return if chunk == ""
+        @lingering[fd] = now
+      end
+    end
+
+    # @rbs fd: Integer
+    def stop_lingering(net, fd)
+      @lingering.delete(fd)
+      @linger_until.delete(fd)
+      net.close(fd)
+    end
+
+    # Closes the lingering connections whose time is up, or all of them.
+    def sweep_lingering(net, now, all = false)
+      return if @lingering.empty?
+      idle = @idle_timeout < LINGER_IDLE ? @idle_timeout : LINGER_IDLE
+      done = @lingering.keys.select { |fd| all || now >= @linger_until[fd] || now - @lingering[fd] >= idle }
+      done.each { |fd| stop_lingering(net, fd) }
+    end
+
     # No open file is left for the connections waiting. They stay in the listen queue, which
     # keeps the listener ready, so a loop with nothing else to do pauses instead of spinning.
     # @rbs idle: bool
@@ -1172,6 +1216,7 @@ class Road
         warn "road: no open files left for new connections. They wait until others close. " \
              "Raise the limit (ulimit -n, or LimitNOFILE= under systemd)."
       end
+      sweep_lingering(@net, 0.0, true)
       sleep FILES_PAUSE if idle
     end
 
@@ -1252,7 +1297,10 @@ class Road
             end
             next
           end
-          next unless bufs.key?(fd)
+          unless bufs.key?(fd)
+            discard_input(net, fd, now) if @lingering.key?(fd)
+            next
+          end
           seen[fd] = now
           chunk = net.read(fd)
           next if chunk == ""
@@ -1372,6 +1420,7 @@ class Road
     # Closes whatever is left when the worker stops at the deadline: an unfinished upload
     # loses its temporary file and never reaches the app.
     def finish_stop(net, bufs, seen)
+      sweep_lingering(net, 0.0, true)
       bufs.keys.each { |fd| close_conn(net, bufs, seen, fd) }
     end
 
@@ -1386,6 +1435,7 @@ class Road
 
     # @rbs fd: Integer
     def close_conn(net, bufs, seen, fd)
+      lingers = @refused.delete(fd) && !@stopping && !@writers.key?(fd) && !@half_closed.key?(fd)
       socket = @websockets.delete(fd)
       sse = @sse.delete(fd)
       spool = @spools.delete(fd)
@@ -1397,7 +1447,7 @@ class Road
       @peers.delete(fd)
       bufs.delete(fd)
       seen.delete(fd)
-      net.close(fd)
+      lingers ? linger(net, fd) : net.close(fd)
       socket&.disconnected
       sse&.disconnected
     rescue StandardError => error
@@ -1422,6 +1472,7 @@ class Road
     # Closes every client connection idle for at least @idle_timeout seconds, or stalled
     # on a write for at least @write_timeout seconds.
     def sweep_idle(net, bufs, seen, now)
+      sweep_lingering(net, now)
       idle = []
       seen.each { |fd, last| idle << fd if connection_expired?(fd, last, now) }
       idle.each { |fd| close_conn(net, bufs, seen, fd) }

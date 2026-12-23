@@ -4,7 +4,7 @@ require_relative "../lib/road/server"
 require_relative "../lib/road/threads"
 
 class OpenFiles < Road
-  get("/") { "ok" }
+  get("/") { {ok: true} }
 end
 
 Road::Server.from_env(OpenFiles.handler).run
