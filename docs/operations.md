@@ -20,7 +20,7 @@ Without the gem it uses `IO.select`, which looks at every connection each time. 
 ### Open files
 
 Every connection takes an open file. When a worker has none left, its connections keep working, new ones wait
-until others close, and the log says so once. Raise the limit where you expect many connections: `ulimit -n`, or
+until others close (macOS drops them instead), and the log says so once. Raise the limit where you expect many connections: `ulimit -n`, or
 `LimitNOFILE=` under systemd.
 
 ## Ready
