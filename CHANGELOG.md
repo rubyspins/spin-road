@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 
 - On CRuby, `Road::Server` waits with epoll or kqueue where the `nio4r` gem is installed, so idle connections cost it nothing. Without the gem it uses `IO.select`, as before ([docs/operations.md](docs/operations.md#on-cruby)).
@@ -484,7 +486,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/rubyspins/spin-road/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rubyspins/spin-road/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rubyspins/spin-road/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/rubyspins/spin-road/compare/v0.9.0...v0.9.1
