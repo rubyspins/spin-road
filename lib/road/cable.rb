@@ -46,6 +46,9 @@ class Road
       end
     end
 
+    # The last message a thread sent, framed. Copies, as an app may change its Strings.
+    Sent = Struct.new(:identifier, :json, :text)
+
     # Base WebSocket handler speaking Action Cable's JSON protocol.
     # Subclasses override connected, alive?, subscribed, perform and unsubscribed.
     class Connection
@@ -175,8 +178,16 @@ class Road
         deliver_json(identifier, JSON.generate(message))
       end
 
+      # A message to many listeners comes here once for each. Those with the same identifier,
+      # as everyone in a room has, get the same bytes, so they share one frame.
       def deliver_json(identifier, json)
-        @socket.send_text(%({"identifier":#{JSON.generate(identifier)},"message":#{json}}))
+        last = Thread.current[:road_cable_sent]
+        unless last && last.json == json && last.identifier == identifier
+          text = WebSocket::Text.new(%({"identifier":#{JSON.generate(identifier)},"message":#{json}}))
+          last = Sent.new(identifier.dup, json.dup, text)
+          Thread.current[:road_cable_sent] = last
+        end
+        @socket.send_shared(last.text)
       end
     end
   end

@@ -2,6 +2,7 @@
 require_relative "../lib/road/server"
 require_relative "../lib/road/cable"
 
+REUSED = +""
 LEFT = []
 
 class RoomSubscription < Road::Cable::Subscription
@@ -50,7 +51,11 @@ class DemoCable < Road::Cable::Connection
       handle = socket.subscribe("room:#{room_id}") { |msg| deliver(identifier, "html:#{msg}") }
       RoomSubscription.new(channel, room_id, handle)
     when "JsonChannel"
-      handle = socket.subscribe("json") { |msg| deliver_json(identifier, msg) }
+      handle = socket.subscribe("json") do |msg|
+        deliver_json(identifier, msg)
+        # The same String with something else in it is another message.
+        %w[8 9].each { |later| deliver_json(identifier, REUSED.replace(later)) } if msg == "7"
+      end
       Road::Cable::Subscription.new(channel, handle)
     when "HeartbeatChannel"
       Road::Cable::Subscription.new(channel)
