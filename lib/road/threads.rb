@@ -327,6 +327,7 @@ class Road
             sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
+              out_of_files(ready.length == 1) if client == -2
               break if client < 0
               next_id += 1
               @peers.delete(client)

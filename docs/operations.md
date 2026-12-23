@@ -17,6 +17,12 @@ connections open: the server then waits with epoll or kqueue, whose cost doesn't
 Without the gem it uses `IO.select`, which looks at every connection each time. Puma already brings nio4r.
 `ROAD_TRANSPORT=select` keeps `IO.select` anyway.
 
+### Open files
+
+Every connection takes an open file. When a worker has none left, its connections keep working, new ones wait
+until others close, and the log says so once. Raise the limit where you expect many connections: `ulimit -n`, or
+`LimitNOFILE=` under systemd.
+
 ## Ready
 
 The listening socket is open before the `listening on HOST:PORT workers=N` line is
