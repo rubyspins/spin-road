@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `bearer_token` (`road/jwt`): the token after `Bearer ` in the Authorization header, or nil.
+
 ## [0.12.0] - 2026-12-23
 
 ### Added

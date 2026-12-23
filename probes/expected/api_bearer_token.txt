@@ -1,0 +1,26 @@
+missing: HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+"Bearer a.b-c_d": HTTP/1.1 200 OK [content-type: text/plain | content-length: 9] [a.b-c_d]
+rack "Bearer a.b-c_d": [a.b-c_d]
+"bearer abc": HTTP/1.1 200 OK [content-type: text/plain | content-length: 5] [abc]
+rack "bearer abc": [abc]
+"BEARER   abc  ": HTTP/1.1 200 OK [content-type: text/plain | content-length: 5] [abc]
+rack "BEARER   abc  ": [abc]
+"Bearer abc=": HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] [abc=]
+rack "Bearer abc=": [abc=]
+"Bearer": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Bearer": nil
+"Bearer ": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Bearer ": nil
+"Bearerabc": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Bearerabc": nil
+"Bearer a b": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Bearer a b": nil
+"Basic YTpi": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Basic YTpi": nil
+"Basic Bearer abc": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "Basic Bearer abc": nil
+"": HTTP/1.1 200 OK [content-type: text/plain | content-length: 3] nil
+rack "": nil
+signed in: HTTP/1.1 200 OK [content-type: application/json | content-length: 15] {"sub":"olena"}
+tampered: HTTP/1.1 401 Unauthorized [content-type: application/json | content-length: 21] {"error":"bad token"}
+signed out: HTTP/1.1 401 Unauthorized [content-type: application/json | content-length: 25] {"error":"missing token"}

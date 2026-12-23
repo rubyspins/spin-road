@@ -129,6 +129,7 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `json_body` | `JSON.parse` of the body; malformed JSON halts with 400 |
 | `body` | Raw body String |
 | `header(name)` | Request header (`req.header(name)`), case-insensitive, or nil |
+| `bearer_token` | With `road/jwt`: the token after `Bearer ` in the Authorization header, or nil when it is missing or has another scheme. Probe: `probes/api/bearer_token.rb` |
 | `cookie(name)`, `cookies` | Request cookie (`req.cookie(name)`) or all cookies, parsed on first use |
 | `path`, `request_method` | As received, or the method `method_override` took from a form |
 | `host` | The Host header without its port (Rack: `SERVER_NAME` as fallback) |
