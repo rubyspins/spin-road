@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
 ### Added
 
 - On CRuby, `Road::Server` waits with epoll or kqueue where the `nio4r` gem is installed, so idle connections cost it nothing. Without the gem it uses `IO.select`, as before ([docs/operations.md](docs/operations.md#on-cruby)).
@@ -35,14 +37,14 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
   ([#33](https://github.com/rubyspins/spinel/pull/33)), and loading `net/http` or `uri` no longer
   slows down the whole program ([#34](https://github.com/rubyspins/spinel/pull/34)).
 - On CRuby, `Road::Server` checks a request's headers and looks up absent ones with far less work per request, and skips the route's body limit when there is no body. What it accepts and refuses is unchanged.
-- **Road supports one spin-off minor:** `"~> 0.11.0"` (`Road::SPINOFF`) replaces
+- **Road supports one spin-off minor:** `"~> 0.12.0"` (`Road::SPINOFF`) replaces
   `">= 0.8.3", "< 0.12"` in `road new`, the starter and the docs. CI fails when the range,
   `Gemfile.lock` and the docs disagree, and a weekly check fails once RubyGems has a
   newer spin-off.
 - **Existing apps:** Road's gemspec does not depend on spin-off, so updating Road changes
   neither your Gemfile nor your lockfile, and nothing checks the version at run time.
-  spin-off 0.8, 0.9 and 0.10 are no longer supported. To move, set
-  `gem "spin-off", "~> 0.11.0"`, run `bundle update spin-off` and read
+  spin-off 0.8 to 0.11 are no longer supported. To move, set
+  `gem "spin-off", "~> 0.12.0"`, run `bundle update spin-off` and read
   [spin-off's changelog](https://github.com/rubyspins/spinoff/blob/main/CHANGELOG.md).
 
 ### Fixed
@@ -484,7 +486,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/rubyspins/spin-road/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rubyspins/spin-road/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rubyspins/spin-road/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/rubyspins/spin-road/compare/v0.9.0...v0.9.1

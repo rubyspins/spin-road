@@ -8,7 +8,7 @@ Road needs Ruby 3.3 or newer. Both gems are on RubyGems:
 source "https://rubygems.org"
 
 gem "spin-road"
-gem "spin-off", "~> 0.11.0"             # only for Road::SQLite or Spinoff datasets
+gem "spin-off", "~> 0.12.0"             # only for Road::SQLite or Spinoff datasets
 gem "rack", "~> 3.2"                  # to run on CRuby, with a server such as puma
 gem "puma"
 ```
