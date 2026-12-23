@@ -154,6 +154,10 @@ class Road
   # Headers every response starts with. Raises ArgumentError for CR or LF.
   def self.default_headers: (Hash[untyped, untyped] headers) -> nil
 
+  # The content-security-policy default header. Values are a Symbol, a String or an Array of
+  # them. Raises ArgumentError for a ";" or a line break.
+  def self.content_security_policy: (**untyped directives) -> nil
+
   # Serves the files under root at prefix/*file.
   def self.static: (String prefix, String root, ?cache_control: String?) -> void
 

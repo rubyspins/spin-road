@@ -14,6 +14,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `bearer_token` (`road/jwt`): the token after `Bearer ` in the Authorization header, or nil.
 - `json_body { ... }`: the block runs when the body is malformed JSON, so an app can `halt 400, {error: "..."}` in its own format. Without a block it halts with 400 as before.
+- `content_security_policy default_src: :self, img_src: [:self, "data:"]`: sets the `content-security-policy` header on every response, with Symbols as quoted keywords.
 
 ## [0.12.0] - 2026-12-23
 
