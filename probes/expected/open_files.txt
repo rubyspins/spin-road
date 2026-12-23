@@ -1,0 +1,12 @@
+0: before 200
+  at the limit: 200, spinning false
+  after they left: 200
+  said 1 time
+2: before 200
+  at the limit: 200, spinning false
+  after they left: 200
+  said 1 time
+0 select: before 200
+  at the limit: 200, spinning false
+  after they left: 200
+  said 1 time

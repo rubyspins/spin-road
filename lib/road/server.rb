@@ -56,6 +56,7 @@ class Road
     ACCEPT_BATCH = 256 # connections accepted per wake before serving ready sockets
     ACCEPT_PATIENCE = 0.003 # seconds a worker leaves a new connection to one that has fewer
     ACCEPT_PAUSE = 0.0001   # and how long it sleeps between looks when it has nothing else to do
+    FILES_PAUSE = 0.01     # the same, when no open file is left for a new connection
     EVEN_WORKERS = 16  # up to this many workers share connections evenly (accept_quota)
     CONNECTION_CLOSE = /^connection:[^\r\n]*close/i
 
@@ -273,6 +274,7 @@ class Road
       @outboxes = []
       @inbox = -1       # this worker's
       @tick_at = 0.0    # the next WebSocket or SSE tick/keep-alive, 0 when none
+      @out_of_files = false # said once
       @broken_lookups = {} # cached_get prefixes whose lookup raised, already reported
       @accept_since = 0.0 # when this worker first left a waiting connection to another
       @counts = nil     # WorkerCounts, when forked workers share connections evenly
@@ -1161,6 +1163,18 @@ class Road
       spare < ACCEPT_BATCH ? spare + 1 : ACCEPT_BATCH
     end
 
+    # No open file is left for the connections waiting. They stay in the listen queue, which
+    # keeps the listener ready, so a loop with nothing else to do pauses instead of spinning.
+    # @rbs idle: bool
+    def out_of_files(idle)
+      unless @out_of_files
+        @out_of_files = true
+        warn "road: no open files left for new connections. They wait until others close. " \
+             "Raise the limit (ulimit -n, or LimitNOFILE= under systemd)."
+      end
+      sleep FILES_PAUSE if idle
+    end
+
     # Tells the other workers how many connections this one has, when that changed.
     def share_count(open)
       return if open == @counted
@@ -1229,6 +1243,7 @@ class Road
             sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
+              out_of_files(ready.length == 1) if client == -2
               break if client < 0
               @peers.delete(client)
               bufs[client] = ""

@@ -3,7 +3,8 @@
 #
 #   t.listen(server)     # the TCPServer every worker shares
 #   t.wait(seconds)      # => Array of ready fds (the listener's included), empty on timeout
-#   t.accept             # => a new client fd, or -1 when none is pending
+#   t.accept             # => a new client fd, -1 when none is pending, or -2 when the process
+#                        #    or the system has no open file left for it
 #   t.read(fd)           # => String of bytes read, "" when none yet, nil when the peer closed
 #   t.write(fd, str)     # => true when every byte went out (blocking up to write_wait)
 #   t.try_write(fd, str) # => bytes written (>= 0; 0 means EAGAIN), or -1 on error
@@ -99,6 +100,10 @@ class Road
       return -1 if sock == :wait_readable
       @ios[sock.fileno] = sock
       sock.fileno
+    rescue Errno::EMFILE, Errno::ENFILE, Errno::ENOBUFS, Errno::ENOMEM
+      -2
+    rescue SystemCallError
+      -1 # the connection failed before it was accepted
     end
 
     def peer(fd)
@@ -427,6 +432,10 @@ if RUBY_ENGINE == "spinel"
         return n == len ? 1 : 0;
       }
 
+      static int road_accept_failed(void) {
+        return errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM ? -2 : -1;
+      }
+
       static void road_client_opts(int fd) {
         int one = 1;
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
@@ -477,7 +486,8 @@ if RUBY_ENGINE == "spinel"
       int road_accept(int lfd) {
         int fd;
         do { fd = accept4(lfd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC); } while (fd < 0 && errno == EINTR);
-        if (fd >= 0) road_client_opts(fd);
+        if (fd < 0) return road_accept_failed();
+        road_client_opts(fd);
         return fd;
       }
       #else
@@ -516,11 +526,10 @@ if RUBY_ENGINE == "spinel"
       int road_accept(int lfd) {
         int fd;
         do { fd = accept(lfd, NULL, NULL); } while (fd < 0 && errno == EINTR);
-        if (fd >= 0) {
-          road_nonblock(fd);
-          fcntl(fd, F_SETFD, FD_CLOEXEC);
-          road_client_opts(fd);
-        }
+        if (fd < 0) return road_accept_failed();
+        road_nonblock(fd);
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+        road_client_opts(fd);
         return fd;
       }
       #endif

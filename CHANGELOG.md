@@ -45,6 +45,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
+- `Road::Server` on CRuby exited when a connection arrived and the process had no open file left for it, so enough open connections could take an app down. It now stays up, as native builds do: connections it has keep working, new ones wait until others close, and the log says once to raise the limit. A native build on Linux no longer spins while it waits.
 - A native app that loads `road/jwt` and `road/sqlite` but not `road/threads` compiles. The generated C did not build ([rubyspins/spinel#36](https://github.com/rubyspins/spinel/pull/36)).
 - With `WORKERS` between 2 and 16, workers share new connections evenly. The first to wake used to take most of them, so with few clients one worker could serve nearly everyone while the others sat idle.
 - `body`, `json` and a large URL-encoded `form` read a request the server spooled to disk (over `SPOOL_AT`, 1 MiB by default) instead of coming back empty (or, for `json`, answering 400).
