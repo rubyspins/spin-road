@@ -12,6 +12,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- On CRuby, `Road::Server` waits with epoll or kqueue where the `nio4r` gem is installed, so idle connections cost it nothing. Without the gem it uses `IO.select`, as before ([docs/operations.md](docs/operations.md#on-cruby)).
 - `cached_page(version:)`: pass the data version when the request has already read it for its access check, so a kept page reads it once.
 - `road/page_cache`: `Road.page_part(key, html)` splices compressed fragment runs and literal layout segments on page-cache misses, using 32 KiB dictionary-chained pieces when a run shifts and part digests for the weak ETag, while caching whole-page gzip for unfragmented pages up to 128 KiB. `page_cache` also accepts `entries:` (default `4096`), scales its part-cache budget to `megabytes:`, interns kept header lists, and shares identical assembled gzip bodies across entries.
 - `on: :loop` on a route runs it on the event loop instead of a pool thread, with the same filters, sessions, params and errors; `on: :pool` is the default and today's behaviour, and any other value raises when the route is defined. The pool finishes a reply that streams, sends a file, opens events or upgrades; the route itself runs once. It helps most on CRuby, where a pool hand-off is expensive; measure before marking a route that does real work.
