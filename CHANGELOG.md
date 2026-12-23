@@ -13,6 +13,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Added
 
 - `bearer_token` (`road/jwt`): the token after `Bearer ` in the Authorization header, or nil.
+- `json_body { ... }`: the block runs when the body is malformed JSON, so an app can `halt 400, {error: "..."}` in its own format. Without a block it halts with 400 as before.
 
 ## [0.12.0] - 2026-12-23
 

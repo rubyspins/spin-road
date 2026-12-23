@@ -28,6 +28,11 @@ class ChunkedApp < Road
     {name: data["name"], count: data["count"]}
   end
 
+  post "/json-block" do
+    data = json_body { halt 400, {error: "invalid JSON", bytes: body.bytesize} }
+    {name: data["name"], chars: data["name"].length, encoding: data["name"].encoding.to_s}
+  end
+
   post "/headers" do
     {real: header("x-real"), trailer: header("x-trailer"), bytes: body.bytesize}
   end

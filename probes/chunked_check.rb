@@ -178,6 +178,7 @@ Dir.mktmpdir do |tmp|
 
     # Valid table (each verified whole AND 1 byte at a time)
     b_small, mp_small = multipart("hi", "small.txt", "chunked-file-bytes")
+    utf8 = '{"name":"Олена 雪"}'
     valid = [
       ["empty chunked",
        "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0\r\n\r\n"],
@@ -189,6 +190,14 @@ Dir.mktmpdir do |tmp|
       ["json_body chunked",
        "POST /json HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" \
        "#{chunk_encode('{"name":"ada","count":7}', slice: 10)}"],
+      ["json_body UTF-8",
+       "POST /json-block HTTP/1.1\r\nHost: x\r\nContent-Length: #{utf8.bytesize}\r\nConnection: close\r\n\r\n#{utf8}"],
+      ["json_body UTF-8 chunked",
+       "POST /json-block HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n" \
+       "#{chunk_encode(utf8, slice: 10)}"],
+      ["json_body UTF-8 malformed",
+       "POST /json-block HTTP/1.1\r\nHost: x\r\nContent-Length: #{utf8.bytesize - 1}\r\nConnection: close\r\n\r\n" \
+       "#{utf8.byteslice(0, utf8.bytesize - 1)}"],
       ["multipart upload chunked",
        "POST /upload HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=#{b_small}\r\n" \
        "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n#{chunk_encode(mp_small, slice: 37)}"],

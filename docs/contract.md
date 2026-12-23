@@ -58,7 +58,7 @@ supported.
 
 | API | Probe |
 |---|---|
-| `params` (path wins, then form, then query), `query`, `form`, `body`, `json_body` (400 on bad JSON), `header`, `path`, `request_method`, `host` | [api/request](../probes/api/request.rb) |
+| `params` (path wins, then form, then query), `query`, `form`, `body`, `json_body` (400 on bad JSON, or its block), `header`, `path`, `request_method`, `host` | [api/request](../probes/api/request.rb), [api/json_body](../probes/api/json_body.rb) |
 | `ip`: rightmost public `X-Forwarded-For`, then `X-Real-IP`, then `REMOTE_ADDR`. Natively it needs a proxy | [api/client](../probes/api/client.rb) |
 | `text`, `html`, `json`, `status`, `content_type`, `set_header` | [api/request](../probes/api/request.rb), [road](../probes/road/probe.rb) |
 | `upload`, `uploads`, `Road::Upload`, spooling above 1 MiB, `MAX_BODY` natively, a route's `max_body:` (413 on both runtimes, before the route; the route's limit replaces MAX_BODY for it) | [api/multipart](../probes/api/multipart.rb), [server](../probes/server/check.rb) |

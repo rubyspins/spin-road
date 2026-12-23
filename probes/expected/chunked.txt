@@ -2,6 +2,9 @@ empty chunked: HTTP/1.1 200 OK {"bytes":0,"body":""}
 single chunk: HTTP/1.1 200 OK {"bytes":5,"body":"hello"}
 multi chunk + ext + hex: HTTP/1.1 200 OK {"bytes":23,"body":"Wikipedia in\r\n\r\nchunks."}
 json_body chunked: HTTP/1.1 200 OK {"name":"ada","count":7}
+json_body UTF-8: HTTP/1.1 200 OK {"name":"Олена 雪","chars":7,"encoding":"UTF-8"}
+json_body UTF-8 chunked: HTTP/1.1 200 OK {"name":"Олена 雪","chars":7,"encoding":"UTF-8"}
+json_body UTF-8 malformed: HTTP/1.1 400 Bad Request {"error":"invalid JSON","bytes":24}
 multipart upload chunked: HTTP/1.1 200 OK {"filename":"small.txt","size":18,"note":"hi","spooled":false,"sum":1795}
 trailers dropped: HTTP/1.1 200 OK {"real":"ok","trailer":null,"bytes":5}
 route limit exact (3000): HTTP/1.1 200 OK {"bytes":3000}

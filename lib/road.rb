@@ -2989,7 +2989,17 @@ end
       return memos[key] if memos.key?(key)
       memos[key] = yield
     end
-    def json_body = CURRENT.req.json
+
+    # The body parsed as JSON. Malformed JSON halts with 400, or runs the block, which can
+    # answer in the app's own format; without a halt, the block's value is returned:
+    #   data = json_body { halt 400, {error: "invalid JSON"} }
+    def json_body
+      JSON.parse(CURRENT.req.body)
+    rescue JSON::ParserError
+      raise Halt.new(400, "Malformed JSON body") unless block_given?
+      yield
+    end
+
     def cookie(name) = CURRENT.req.cookie(name)
     def cookies = CURRENT.req.cookies
     def query = CURRENT.req.query

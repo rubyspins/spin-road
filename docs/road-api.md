@@ -126,7 +126,7 @@ Unknown paths answer 404. A known path with another method answers 405 with `All
 | `query`, `form` | Query string, and the urlencoded body or a multipart body's text fields, parsed on first use |
 | `upload(name)`, `uploads` | Files of a `multipart/form-data` body as `Road::Upload` (`filename`, `content_type`, `size`, `path`, `data`, `save_as(dest)`), or nil. Big files never sit in memory: a body over `SPOOL_AT` (1 MiB) is spooled to an owner-only temp file as it arrives, the multipart scanner reads it a chunk at a time, and each file part goes to its own temp file (`path`). `save_as(dest)` moves it there (mode 0644); unsaved temp files are removed after the response. `data` reads the whole file, so use `path` or `save_as` for big ones. The native server refuses bodies over `MAX_BODY` (64 KiB unless the env var raises it). Bracketed keys stay flat (`params["players[0][id]"]`). Probes: `probes/api/multipart.rb`, `probes/server/check.rb`; peak RSS: `bin/membench` |
 | `req.body_path` | The file holding a spooled body, or nil |
-| `json_body` | `JSON.parse` of the body; malformed JSON halts with 400 |
+| `json_body`, `json_body { ... }` | `JSON.parse` of the body; malformed JSON halts with 400, or runs the block: `json_body { halt 400, {error: "invalid JSON"} }`. A block that does not halt gives `json_body` its value. Probe: `probes/api/json_body.rb` |
 | `body` | Raw body String |
 | `header(name)` | Request header (`req.header(name)`), case-insensitive, or nil |
 | `bearer_token` | With `road/jwt`: the token after `Bearer ` in the Authorization header, or nil when it is missing or has another scheme. Probe: `probes/api/bearer_token.rb` |

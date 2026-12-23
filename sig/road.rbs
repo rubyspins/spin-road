@@ -179,7 +179,10 @@ class Road
   def self.request_id: () -> String?
   def self.memo: [T] (untyped key) { () -> T } -> T
   def self.params: () -> Hash[untyped, untyped]
-  def self.json_body: () -> untyped
+
+  # The block runs for malformed JSON, instead of the 400 halt.
+  def self.json_body: () ?{ () -> untyped } -> untyped
+
   def self.cookie: (String name) -> String?
   def self.cookies: () -> Hash[untyped, untyped]
   def self.query: () -> Hash[untyped, untyped]
