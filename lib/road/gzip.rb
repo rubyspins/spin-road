@@ -12,88 +12,73 @@ require_relative "../road"
 if RUBY_ENGINE == "spinel"
   module RoadZlib
     ffi_lib "z"
+    # Fields of zlib's own z_stream. Its layout and their types come from zlib.h.
+    ffi_struct :z_stream, [[:avail_in, :uint32], [:avail_out, :uint32]], "zlib.h"
+    ffi_func :deflateBound, [:ptr, :long], :long
+    ffi_func :deflateSetDictionary, [:ptr, :binstr, :uint32], :int
+    ffi_func :deflateEnd, [:ptr], :int
+    ffi_func :crc32_z, [:long, :binstr, :size_t], :long
+    ffi_func :crc32_combine, [:long, :long, :long], :long
+    ffi_func :free, [:ptr], :void
+
+    # deflateInit2 is a macro, and deflate reads its text and output through the struct.
     ffi_source <<~C
-      #include <stdlib.h>
-      #include <string.h>
       #include <zlib.h>
-      /* One growing buffer per thread; Spinel copies a :binstr result into a String. */
-      static __thread unsigned char *road_gz_buf = NULL;
-      static __thread size_t road_gz_cap = 0;
-      const char *road_gzip(const char *src, long len, int level) {
-        static const unsigned char head[10] = {0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3};
-        z_stream z;
-        memset(&z, 0, sizeof z);
-        sp_ffi_bin_len = 0;
-        if (len < 0 || deflateInit2(&z, level, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK) return "";
-        size_t need = 18 + deflateBound(&z, (uLong)len);
-        if (need > road_gz_cap) {
-          unsigned char *grown = realloc(road_gz_buf, need);
-          if (!grown) { deflateEnd(&z); return ""; }
-          road_gz_buf = grown;
-          road_gz_cap = need;
-        }
-        memcpy(road_gz_buf, head, 10);
-        z.next_in = (Bytef *)src;
-        z.avail_in = (uInt)len;
-        z.next_out = road_gz_buf + 10;
-        z.avail_out = (uInt)(road_gz_cap - 18);
-        int rc = deflate(&z, Z_FINISH);
-        size_t out = 10 + z.total_out;
-        deflateEnd(&z);
-        if (rc != Z_STREAM_END) return "";
-        uLong crc = crc32(crc32(0L, Z_NULL, 0), (const Bytef *)src, (uInt)len);
-        uLong size = (uLong)len;
-        for (int i = 0; i < 4; i++) road_gz_buf[out++] = (unsigned char)(crc >> (8 * i));
-        for (int i = 0; i < 4; i++) road_gz_buf[out++] = (unsigned char)(size >> (8 * i));
-        sp_ffi_bin_len = (int)out;
-        return (const char *)road_gz_buf;
+      int road_z_init(void *z, int level, int window) {
+        return deflateInit2((z_stream *)z, level, Z_DEFLATED, window, 8, Z_DEFAULT_STRATEGY);
       }
-      const char *road_deflate_block(const char *src, long len, const char *dict, long dict_len, int level) {
-        z_stream z;
-        memset(&z, 0, sizeof z);
-        sp_ffi_bin_len = 0;
-        if (len <= 0 || deflateInit2(&z, level, Z_DEFLATED, -15, 8, Z_DEFAULT_STRATEGY) != Z_OK) return "";
-        if (dict_len > 0) {
-          if (dict_len > 32768) {
-            dict += dict_len - 32768;
-            dict_len = 32768;
-          }
-          if (deflateSetDictionary(&z, (const Bytef *)dict, (uInt)dict_len) != Z_OK) {
-            deflateEnd(&z);
-            return "";
-          }
-        }
-        size_t need = deflateBound(&z, (uLong)len) + 64;
-        if (need > road_gz_cap) {
-          unsigned char *grown = realloc(road_gz_buf, need);
-          if (!grown) { deflateEnd(&z); return ""; }
-          road_gz_buf = grown;
-          road_gz_cap = need;
-        }
-        z.next_in = (Bytef *)src;
-        z.avail_in = (uInt)len;
-        z.next_out = road_gz_buf;
-        z.avail_out = (uInt)road_gz_cap;
-        int rc = deflate(&z, Z_SYNC_FLUSH);
-        size_t out = z.total_out;
-        deflateEnd(&z);
-        if (rc != Z_OK || z.avail_in != 0) return "";
-        sp_ffi_bin_len = (int)out;
-        return (const char *)road_gz_buf;
-      }
-      long road_crc32(const char *src, long len) {
-        if (len <= 0) return 0;
-        return (long)crc32(crc32(0L, Z_NULL, 0), (const Bytef *)src, (uInt)len);
-      }
-      long road_crc32_combine(long crc1, long crc2, long len2) {
-        if (len2 <= 0) return crc1;
-        return (long)crc32_combine((uLong)crc1, (uLong)crc2, (z_off_t)len2);
+      /* zlib holds both addresses only during this call. */
+      int road_z_deflate(void *z, const char *src, void *out, int flush) {
+        z_stream *s = z;
+        s->next_in = (Bytef *)src;
+        s->next_out = out;
+        int rc = deflate(s, flush);
+        s->next_in = s->next_out = NULL;
+        return rc;
       }
     C
-    ffi_func :road_gzip, [:binstr, :long, :int], :binstr
-    ffi_func :road_deflate_block, [:binstr, :long, :binstr, :long, :int], :binstr
-    ffi_func :road_crc32, [:binstr, :long], :long
-    ffi_func :road_crc32_combine, [:long, :long, :long], :long
+    ffi_func :road_z_init, [:ptr, :int, :int], :int
+    ffi_func :road_z_deflate, [:ptr, :binstr, :ptr, :int], :int
+
+    OK = 0
+    STREAM_END = 1
+    SYNC_FLUSH = 2
+    FINISH = 4
+    RAW = -15  # window bits: deflate alone
+    GZIP = 31  # window bits: zlib adds the gzip header and trailer
+    MAX = 0xffffffff
+    UNIX = 3
+
+    # A whole gzip member, or "" when zlib fails.
+    def self.gzip(text, level) = deflate(text, nil, level, GZIP, FINISH, STREAM_END)
+
+    # A raw block that ends on a byte, primed with dict, or "" when zlib fails.
+    def self.block(text, dict, level) = deflate(text, dict, level, RAW, SYNC_FLUSH, OK)
+
+    def self.deflate(text, dict, level, window, flush, done)
+      return "" if text.bytesize > MAX
+      stream = RoadZlib.z_stream_new
+      open = false
+      begin
+        return "" unless RoadZlib.road_z_init(stream, level, window) == OK
+        open = true
+        return "" if dict && !dict.empty? && RoadZlib.deflateSetDictionary(stream, dict, dict.bytesize) != OK
+        room = RoadZlib.deflateBound(stream, text.bytesize) + 16 # the flush marker
+        return "" if room > MAX
+        out = IO::Buffer.new(room)
+        RoadZlib.z_stream_set_avail_in(stream, text.bytesize)
+        RoadZlib.z_stream_set_avail_out(stream, room)
+        # Spinel copies text for each native call, so it goes to zlib once.
+        rc = RoadZlib.road_z_deflate(stream, text, out, flush)
+        return "" unless rc == done && RoadZlib.z_stream_get_avail_in(stream) == 0
+        out.set_value(:U8, 9, UNIX) if window == GZIP # the same system byte everywhere, as in HEADER
+        out.get_string(0, room - RoadZlib.z_stream_get_avail_out(stream))
+      ensure
+        out.free if out
+        RoadZlib.deflateEnd(stream) if open
+        RoadZlib.free(stream)
+      end
+    end
   end
 else
   require "zlib"
@@ -109,7 +94,7 @@ class Road
     # The gzip bytes of text, or "" when zlib fails.
     def self.compress(text)
       if RUBY_ENGINE == "spinel"
-        RoadZlib.road_gzip(text, text.bytesize, LEVEL)
+        RoadZlib.gzip(text, LEVEL)
       else
         deflater = Zlib::Deflate.new(LEVEL, -Zlib::MAX_WBITS, 8, Zlib::DEFAULT_STRATEGY)
         raw = deflater.deflate(text, Zlib::FINISH)
@@ -124,11 +109,8 @@ class Road
     def self.deflate_block(text, dict = nil)
       return "".b if text.empty?
       if RUBY_ENGINE == "spinel"
-        if dict.nil? || dict.empty?
-          RoadZlib.road_deflate_block(text, text.bytesize, "", 0, LEVEL)
-        else
-          RoadZlib.road_deflate_block(text, text.bytesize, dict, dict.bytesize, LEVEL)
-        end
+        dict = dict.byteslice(dict.bytesize - WINDOW, WINDOW) if dict && dict.bytesize > WINDOW
+        RoadZlib.block(text, dict, LEVEL)
       else
         deflater = Zlib::Deflate.new(LEVEL, -Zlib::MAX_WBITS, 8, Zlib::DEFAULT_STRATEGY)
         if dict && !dict.empty?
@@ -145,7 +127,7 @@ class Road
     def self.crc32(text)
       return 0 if text.empty?
       if RUBY_ENGINE == "spinel"
-        RoadZlib.road_crc32(text, text.bytesize)
+        RoadZlib.crc32_z(0, text, text.bytesize)
       else
         Zlib.crc32(text)
       end
@@ -155,7 +137,7 @@ class Road
     def self.crc32_combine(crc1, crc2, len2)
       return crc1 if len2 <= 0
       if RUBY_ENGINE == "spinel"
-        RoadZlib.road_crc32_combine(crc1, crc2, len2)
+        RoadZlib.crc32_combine(crc1, crc2, len2)
       else
         Zlib.crc32_combine(crc1, crc2, len2)
       end
