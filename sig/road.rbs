@@ -154,6 +154,10 @@ class Road
   # Headers every response starts with. Raises ArgumentError for CR or LF.
   def self.default_headers: (Hash[untyped, untyped] headers) -> nil
 
+  # The content-security-policy default header. Values are a Symbol, a String or an Array of
+  # them. Raises ArgumentError for a ";" or a line break.
+  def self.content_security_policy: (**untyped directives) -> nil
+
   # Serves the files under root at prefix/*file.
   def self.static: (String prefix, String root, ?cache_control: String?) -> void
 
@@ -179,7 +183,10 @@ class Road
   def self.request_id: () -> String?
   def self.memo: [T] (untyped key) { () -> T } -> T
   def self.params: () -> Hash[untyped, untyped]
-  def self.json_body: () -> untyped
+
+  # The block runs for malformed JSON, instead of the 400 halt.
+  def self.json_body: () ?{ () -> untyped } -> untyped
+
   def self.cookie: (String name) -> String?
   def self.cookies: () -> Hash[untyped, untyped]
   def self.query: () -> Hash[untyped, untyped]
@@ -188,6 +195,10 @@ class Road
   def self.uploads: () -> Hash[untyped, untyped]
   def self.body: () -> String
   def self.header: (String name) -> String?
+
+  # With road/jwt: the Authorization header's Bearer token.
+  def self.bearer_token: () -> String?
+
   def self.path: () -> String
   def self.host: () -> String
   def self.ip: () -> String?

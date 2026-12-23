@@ -27,7 +27,7 @@ runtimes, checked by the probe.
 |---|---|---|
 | CRuby | 3.3, 3.4, 4.0 (`required_ruby_version >= 3.3`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
 | Spinel | exactly `Road::SPINEL` (one revision per Road release) | `bin/probe` refuses any other; `road doctor` |
-| spin-off (optional) | `~> 0.12.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.12.0); `bin/installed-pair` |
+| spin-off (optional) | `~> 0.12.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.12.1); `bin/installed-pair` |
 | rack | 3.x on CRuby | the Gemfile pins 3.2.9 for the probes |
 | sqlite3 gem | 2.x, CRuby side of spin-off | the Gemfile pins 2.10.2 |
 | libsqlite3 | 3.37 or later, native | macOS system 3.43.2; Debian 12/13 |
@@ -51,6 +51,7 @@ supported.
 | `Road::Halt < Exception` (`rescue => e` does not catch it) | [api/hooks](../probes/api/hooks.rb) |
 | A route that returns a Hash or Array is sent as JSON | [api/returns](../probes/api/returns.rb) |
 | `default_headers` | [api/default_headers](../probes/api/default_headers.rb) |
+| `content_security_policy` | [api/content_security_policy](../probes/api/content_security_policy.rb) |
 | `method_override`: opt-in `POST` form (`application/x-www-form-urlencoded` or `multipart/form-data`) `_method` rewrite to `PUT`, `PATCH` or `DELETE` before filters, logs and `request_method`; widens pre-read `body_limit` across candidate methods and enforces the final route's limit (413) | [api/method_override](../probes/api/method_override.rb), [rack/method_override](../probes/rack/method_override.rb) |
 | `log_requests` line format | [api/request_log](../probes/api/request_log.rb) |
 
@@ -58,7 +59,7 @@ supported.
 
 | API | Probe |
 |---|---|
-| `params` (path wins, then form, then query), `query`, `form`, `body`, `json_body` (400 on bad JSON), `header`, `path`, `request_method`, `host` | [api/request](../probes/api/request.rb) |
+| `params` (path wins, then form, then query), `query`, `form`, `body`, `json_body` (400 on bad JSON, or its block), `header`, `path`, `request_method`, `host` | [api/request](../probes/api/request.rb), [api/json_body](../probes/api/json_body.rb) |
 | `ip`: rightmost public `X-Forwarded-For`, then `X-Real-IP`, then `REMOTE_ADDR`. Natively it needs a proxy | [api/client](../probes/api/client.rb) |
 | `text`, `html`, `json`, `status`, `content_type`, `set_header` | [api/request](../probes/api/request.rb), [road](../probes/road/probe.rb) |
 | `upload`, `uploads`, `Road::Upload`, spooling above 1 MiB, `MAX_BODY` natively, a route's `max_body:` (413 on both runtimes, before the route; the route's limit replaces MAX_BODY for it) | [api/multipart](../probes/api/multipart.rb), [server](../probes/server/check.rb) |
@@ -134,7 +135,7 @@ not undone: use a transaction.
 |---|---|---|---|
 | `road/cors` (`cors origins:, ...`) | stable | both | [api/cors](../probes/api/cors.rb) |
 | `road/password` (`Road::Password.digest`, `verify`, `needs_rehash?`, `use`, `argon2_available?`: PBKDF2-HMAC-SHA256 default at 600,000 iterations; opt-in Argon2id `$argon2id$v=19$m=19456,t=2,p=1$salt$hash` via OpenSSL 3.2+ `EVP_KDF` / optional CRuby `argon2` gem, strict bounds checked before allocation, per-process `max_concurrent` semaphore) | experimental | both (Argon2id requires OpenSSL 3.2+ natively, or OpenSSL 3.2+ with `fiddle` / `gem "argon2"` on CRuby; builds and PBKDF2 work everywhere) | [api/password](../probes/api/password.rb), [api/argon2](../probes/api/argon2.rb), [rack/argon2](../probes/rack/argon2.rb), [isolation](../probes/isolation.rb) |
-| `road/jwt` (HS256 only; `encode`, `decode` with `exp`/`nbf`, refuses `alg` other than HS256) | stable | both | [api/jwt](../probes/api/jwt.rb) |
+| `road/jwt` (HS256 only; `encode`, `decode` with `exp`/`nbf`, refuses `alg` other than HS256; `bearer_token`) | stable | both | [api/jwt](../probes/api/jwt.rb), [api/bearer_token](../probes/api/bearer_token.rb) |
 | `road/typed_params` | stable | both | [api/typed_params](../probes/api/typed_params.rb) |
 | `road/nested_params` (`Road::NestedParams.parse`, `Invalid`) | stable | both | [nested_params](../probes/nested_params.rb) |
 | `road/template` and `bin/road-views` (precompiled ERB) | stable | both | [views](../probes/views/probe.rb); the generated views are checked against their templates |

@@ -8,11 +8,19 @@
 # decode raises Road::JWT::Error unless the token is HS256, signed with secret and inside its
 # exp and nbf, when it has them. Every other claim is the app's to check. A token naming
 # another algorithm ("none" included) is refused before its signature is looked at.
+#
+# In a route or filter, bearer_token is the token the request carries, or nil.
 require "json"
 require "openssl"
 require_relative "secure"
 
 class Road
+  BEARER = /\Abearer +(\S+)\s*\z/i
+
+  # The token in "Authorization: Bearer <token>", or nil when the header is missing or has
+  # another scheme. The scheme's case does not matter (RFC 9110).
+  def self.bearer_token = header("authorization").to_s[BEARER, 1]
+
   module JWT
     class Error < StandardError
     end

@@ -1,0 +1,14 @@
+GET /boom: boom (ArgumentError)
+default-src 'self'; script-src 'self' 'sha256-3s7gQWfXoZ5Wl0LiVsVwPRvUX1nU7R8mFfGqkq0bC0E=' 'sha256-b1Uo+/pZ0m1v0sJ8yQ4hV0m5iI2rJH6c3sW1xQ7dT8k='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+as written: true
+404: true
+500: true
+route: frame-ancestors *
+rack: true
+replaced: img-src https://img.example.com/a_b; upgrade-insecure-requests; script-src 'strict-dynamic' 'nonce-a_b'
+x-frame-options kept: true
+refused: ";" or a line break in a CSP directive: "img-src 'self' https://a.example; script-src *"
+refused: ";" or a line break in a CSP directive: "img-src 'self' a\r\nset-cookie: x=1"
+refused: ";" or a line break in a CSP directive: "img-src 'self' a\nb"
+refused: ";" or a line break in a CSP directive: "img-src 'self' a\rb"
+unchanged: img-src https://img.example.com/a_b; upgrade-insecure-requests; script-src 'strict-dynamic' 'nonce-a_b'

@@ -1,0 +1,23 @@
+/plain: HTTP/1.1 200 OK [content-type: application/json | content-length: 79] {"name":"Олена 雪","chars":7,"encoding":"UTF-8","valid":true,"same":true}
+rack /plain: 200 application/json {"name":"Олена 雪","chars":7,"encoding":"UTF-8","valid":true,"same":true}
+/halt: HTTP/1.1 200 OK [content-type: application/json | content-length: 25] {"name":"Олена 雪"}
+rack /halt: 200 application/json {"name":"Олена 雪"}
+/fallback: HTTP/1.1 200 OK [content-type: application/json | content-length: 25] {"name":"Олена 雪"}
+rack /fallback: 200 application/json {"name":"Олена 雪"}
+/list: HTTP/1.1 200 OK [content-type: application/json | content-length: 8] ["é",1]
+rack /list: 200 application/json ["é",1]
+/plain: HTTP/1.1 400 Bad Request [content-type: text/plain | content-length: 19] Malformed JSON body
+rack /plain: 400 text/plain Malformed JSON body
+/halt: HTTP/1.1 400 Bad Request [content-type: application/json | content-length: 24] {"error":"invalid JSON"}
+rack /halt: 400 application/json {"error":"invalid JSON"}
+/fallback: HTTP/1.1 200 OK [content-type: application/json | content-length: 17] {"name":"nobody"}
+rack /fallback: 200 application/json {"name":"nobody"}
+/list: HTTP/1.1 200 OK [content-type: application/json | content-length: 2] []
+rack /list: 200 application/json []
+/plain: HTTP/1.1 400 Bad Request [content-type: text/plain | content-length: 19] Malformed JSON body
+rack /plain: 400 text/plain Malformed JSON body
+/halt: HTTP/1.1 400 Bad Request [content-type: application/json | content-length: 24] {"error":"invalid JSON"}
+rack /halt: 400 application/json {"error":"invalid JSON"}
+/fallback: HTTP/1.1 200 OK [content-type: application/json | content-length: 17] {"name":"nobody"}
+rack /fallback: 200 application/json {"name":"nobody"}
+binary body: HTTP/1.1 200 OK [content-type: application/json | content-length: 79] {"name":"Олена 雪","chars":7,"encoding":"UTF-8","valid":true,"same":true}

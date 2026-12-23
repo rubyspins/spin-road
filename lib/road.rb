@@ -2867,6 +2867,24 @@ end
       nil
     end
 
+    # The content-security-policy header, one of the default_headers:
+    #   content_security_policy default_src: :self, img_src: [:self, "data:", "https:"]
+    # A Symbol is a keyword (:unsafe_inline is 'unsafe-inline', :none is 'none') and a String
+    # stays as written: a scheme, a host, a nonce or several sources with spaces between. An
+    # empty Array gives a directive without sources. Calling it again replaces the policy.
+    def content_security_policy(**directives)
+      policy = directives.map do |name, sources|
+        parts = [name.to_s.tr("_", "-")]
+        (sources.is_a?(Array) ? sources : [sources]).each do |source|
+          parts << (source.is_a?(Symbol) ? "'#{source.to_s.tr("_", "-")}'" : source.to_s)
+        end
+        directive = parts.join(" ")
+        raise ArgumentError, "\";\" or a line break in a CSP directive: #{directive.inspect}" if directive.match?(/[;\r\n]/)
+        directive
+      end
+      default_headers "content-security-policy" => policy.join("; ")
+    end
+
     # Serves the files under root at prefix: static "/assets", "public" answers
     # GET /assets/app.css from public/app.css (HEAD too). Only regular files; a path
     # with a "..", "." or empty segment, a backslash or a NUL is a 404, and so are
@@ -2989,7 +3007,17 @@ end
       return memos[key] if memos.key?(key)
       memos[key] = yield
     end
-    def json_body = CURRENT.req.json
+
+    # The body parsed as JSON. Malformed JSON halts with 400, or runs the block, which can
+    # answer in the app's own format; without a halt, the block's value is returned:
+    #   data = json_body { halt 400, {error: "invalid JSON"} }
+    def json_body
+      JSON.parse(CURRENT.req.body)
+    rescue JSON::ParserError
+      raise Halt.new(400, "Malformed JSON body") unless block_given?
+      yield
+    end
+
     def cookie(name) = CURRENT.req.cookie(name)
     def cookies = CURRENT.req.cookies
     def query = CURRENT.req.query
