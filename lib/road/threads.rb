@@ -253,7 +253,7 @@ class Road
     end
 
     def threaded_event_loop(server)
-      net = RUBY_ENGINE == "spinel" ? Road::NativeTransport.new : Road::SelectTransport.new
+      net = RUBY_ENGINE == "spinel" ? Road::NativeTransport.new : Road.socket_transport
       net.listen(server, @counts.nil?)
       net.write_wait = @write_timeout
       net.watch(@inbox) if @inbox >= 0

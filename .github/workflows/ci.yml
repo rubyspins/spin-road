@@ -45,6 +45,9 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - run: gem install --no-document rbs && rbs -I sig validate
+      # With nio4r the server uses NIOTransport. 3.3 goes without it, for SelectTransport.
+      - if: matrix.ruby != '3.3'
+        run: gem install --no-document nio4r
       - run: mkdir -p build && bin/probe --ruby-only > build/ruby-only.json
       - if: always()
         uses: actions/upload-artifact@v7
