@@ -10,6 +10,20 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- More apps build natively. Building no longer fails on a class macro whose `define_method` is reached
+  only by a guess, on a module's own `to_s` or `allocate`, on `first(id: 1)` where the receiver's type is
+  unknown, or on a look-behind such as `(?<!р|\*)` whose alternatives have the same number of characters
+  but not of bytes.
+- A large app's native build fits its C compiles in the machine's memory, a container's limit included.
+  Building an app with 100 MB of generated C in 8 GB ran out of memory before.
+
+### Changed
+
+- The Spinel pin moves from `c8a8db82c` to `2cfd6f233`, which brings in matz/spinel master through
+  `f5378845b`.
+
 ## [0.12.2] - 2026-12-23
 
 ### Added
