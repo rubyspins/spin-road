@@ -35,7 +35,15 @@ end
   sleep 1.5
   puts "  at the limit: #{ask(first)}, spinning #{cpu_seconds(pid) - used > 0.7}"
   others.each(&:close)
-  puts "  after they left: #{ask(TCPSocket.new("127.0.0.1", port))}"
+  # macOS drops a connection that accept has no file for, so one made before the server has
+  # seen the others leave can be lost there. Linux keeps it waiting.
+  answer = nil
+  20.times do
+    answer = ask(TCPSocket.new("127.0.0.1", port))
+    break if answer == "200"
+    sleep 0.1
+  end
+  puts "  after they left: #{answer}"
   puts "  said #{File.read(log.path).scan("no open files left").length} time"
 ensure
   Process.kill("TERM", pid) rescue nil
