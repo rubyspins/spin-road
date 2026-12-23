@@ -3,7 +3,8 @@
 #
 #   t.listen(server)     # the TCPServer every worker shares
 #   t.wait(seconds)      # => Array of ready fds (the listener's included), empty on timeout
-#   t.accept             # => a new client fd, or -1 when none is pending
+#   t.accept             # => a new client fd, -1 when none is pending, or -2 when the process
+#                        #    or the system has no open file left for it
 #   t.read(fd)           # => String of bytes read, "" when none yet, nil when the peer closed
 #   t.write(fd, str)     # => true when every byte went out (blocking up to write_wait)
 #   t.try_write(fd, str) # => bytes written (>= 0; 0 means EAGAIN), or -1 on error
@@ -11,6 +12,7 @@
 #   t.unwatch_write(fd)  # stop reporting fd in t.writable
 #   t.unwatch_read(fd)   # stop reporting fd from wait: its peer has sent everything
 #   t.writable           # => Array of writable fds from the last wait
+#   t.finish(fd)         # end our side: the peer reads what was written, then the end. false when it is gone
 #   t.close(fd)
 #   t.peer(fd)           # => the client's IP address, or nil
 #   t.watch(fd)          # also report fd from wait: a broadcast inbox (Road::Bus) or wake pipe
@@ -99,6 +101,10 @@ class Road
       return -1 if sock == :wait_readable
       @ios[sock.fileno] = sock
       sock.fileno
+    rescue Errno::EMFILE, Errno::ENFILE, Errno::ENOBUFS, Errno::ENOMEM
+      -2
+    rescue SystemCallError
+      -1 # the connection failed before it was accepted
     end
 
     def peer(fd)
@@ -139,6 +145,13 @@ class Road
         return true if n == str.bytesize
         str = str.byteslice(n, str.bytesize - n)
       end
+    rescue SystemCallError, IOError
+      false
+    end
+
+    def finish(fd)
+      @ios[fd].close_write
+      true
     rescue SystemCallError, IOError
       false
     end
@@ -404,6 +417,7 @@ if RUBY_ENGINE == "spinel"
       }
 
       int road_close(int fd) { return close(fd); }
+      int road_finish(int fd) { return shutdown(fd, SHUT_WR) == 0 ? 1 : 0; }
 
       /* Road::Bus: an AF_UNIX datagram pair; road_bus_pair returns the inbox end and
          road_bus_outbox the other. Sends never block: a full inbox drops the message. */
@@ -425,6 +439,10 @@ if RUBY_ENGINE == "spinel"
         ssize_t n;
         do { n = send(fd, buf, (size_t)len, 0); } while (n < 0 && errno == EINTR);
         return n == len ? 1 : 0;
+      }
+
+      static int road_accept_failed(void) {
+        return errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM ? -2 : -1;
       }
 
       static void road_client_opts(int fd) {
@@ -477,7 +495,8 @@ if RUBY_ENGINE == "spinel"
       int road_accept(int lfd) {
         int fd;
         do { fd = accept4(lfd, NULL, NULL, SOCK_NONBLOCK | SOCK_CLOEXEC); } while (fd < 0 && errno == EINTR);
-        if (fd >= 0) road_client_opts(fd);
+        if (fd < 0) return road_accept_failed();
+        road_client_opts(fd);
         return fd;
       }
       #else
@@ -516,11 +535,10 @@ if RUBY_ENGINE == "spinel"
       int road_accept(int lfd) {
         int fd;
         do { fd = accept(lfd, NULL, NULL); } while (fd < 0 && errno == EINTR);
-        if (fd >= 0) {
-          road_nonblock(fd);
-          fcntl(fd, F_SETFD, FD_CLOEXEC);
-          road_client_opts(fd);
-        }
+        if (fd < 0) return road_accept_failed();
+        road_nonblock(fd);
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+        road_client_opts(fd);
         return fd;
       }
       #endif
@@ -536,6 +554,7 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_write, [:int, :binstr, :long], :int
     ffi_func :road_try_write, [:int, :binstr, :long], :long
     ffi_func :road_close, [:int], :int
+    ffi_func :road_finish, [:int], :int
     ffi_func :road_poll_open, [], :int
     ffi_func :road_poll_add, [:int, :int, :int], :int
     ffi_func :road_poll_wait, [:int, :int], :int, blocking: true
@@ -648,6 +667,8 @@ if RUBY_ENGINE == "spinel"
       end
 
       # close(2) also drops the descriptor from the epoll/kqueue set.
+      def finish(fd) = RoadNet.road_finish(fd) == 1
+
       def close(fd)
         @writing.delete(fd)
         @deaf.delete(fd)

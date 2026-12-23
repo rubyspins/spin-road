@@ -11,10 +11,12 @@ echo: {"echo":"hi"}
 broadcast: "html:hello"
 json sub: confirm_subscription
 deliver_json: {"n":42}
+shared frames: [[7, 8, 9], [7, 8, 9], [7, 8, 9]]
+own identifiers: true
 bad identifiers rejected
 kicked: reject_subscription true
 still open: confirm_subscription
-unsubscribed: {"items":["RoomChannel","JsonChannel","HeartbeatChannel"]}
+unsubscribed: {"items":["JsonChannel","JsonChannel","RoomChannel","JsonChannel","HeartbeatChannel"]}
 over 32: reject_subscription
 damaged commands closed with 1003/1009
 remote disconnect: disconnect reason=remote reconnect=true code=1000

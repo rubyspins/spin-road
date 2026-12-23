@@ -139,6 +139,22 @@ begin
     http(port, "POST /broadcast?ch=json&msg=%7B%22n%22%3A42%7D")
     puts "deliver_json: #{JSON.generate(next_json(s).last["message"])}"
 
+    # Listeners with one identifier share a frame, one with another identifier doesn't, and an
+    # app that changes a String it sent before sends what is in it now.
+    twin, = handshake(port, "/cable?token=t1", origin: "http://good.example")
+    other, = handshake(port, "/cable?token=t1", origin: "http://good.example")
+    other_id = JSON.generate({ "channel" => "JsonChannel", "tab" => 2 })
+    { twin => json_id, other => other_id }.each do |sock, id|
+      next_json(sock)
+      send_text(sock, JSON.generate({ "command" => "subscribe", "identifier" => id }))
+      raise "expected confirm" unless next_json(sock).last["type"] == "confirm_subscription"
+    end
+    http(port, "POST /broadcast?ch=json&msg=7")
+    got = [s, twin, other].map { |sock| Array.new(3) { next_json(sock).last } }
+    puts "shared frames: #{got.map { |frames| frames.map { |frame| frame["message"] } }.inspect}"
+    puts "own identifiers: #{got.map { |frames| frames.map { |frame| frame["identifier"] }.uniq } == [[json_id], [json_id], [other_id]]}"
+    [twin, other].each(&:close)
+
     # Bad identifiers are rejected without closing the socket.
     ["[]", "7", "{}", '{"channel":"NoChannel"}', '{"channel":"RoomChannel","room_id":0}'].each do |bad|
       send_text(s, JSON.generate({ "command" => "subscribe", "identifier" => bad }))

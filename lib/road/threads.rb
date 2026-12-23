@@ -327,6 +327,7 @@ class Road
             sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
+              out_of_files(ready.length == 1) if client == -2
               break if client < 0
               next_id += 1
               @peers.delete(client)
@@ -337,7 +338,10 @@ class Road
             end
             next
           end
-          next unless bufs.key?(fd)
+          unless bufs.key?(fd)
+            discard_input(net, fd, now) if @lingering.key?(fd)
+            next
+          end
           seen[fd] = now
           chunk = net.read(fd)
           next if chunk == ""
@@ -763,6 +767,7 @@ class Road
     def finish_stop_threaded(net, bufs, seen, conns, in_flight, pending, work_q, pool, done_lock, ws_writes, wake_r, wake_w)
       @wake_w = -1
       work_q.close
+      sweep_lingering(net, 0.0, true)
       bufs.keys.each { |fd| close_threaded_conn(net, bufs, seen, conns, in_flight, fd) }
       leftover = done_lock.synchronize do
         batch = ws_writes.dup
@@ -775,6 +780,7 @@ class Road
     end
 
     def sweep_idle_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
+      sweep_lingering(net, now)
       idle = []
       stalled = []
       seen.each do |fd, last|

@@ -40,6 +40,32 @@ class Road
       nil
     end
 
+    # A whole unfragmented frame, as a server sends it.
+    # @rbs opcode: Integer
+    # @rbs message: String
+    def self.frame(opcode, message)
+      length = message.bytesize
+      prefix = 128 | opcode
+      header = if length < 126
+                 [prefix, length].pack("CC")
+               elsif length < 65_536
+                 [prefix, 126, length].pack("CCn")
+               else
+                 [prefix, 127, 0, length].pack("CCNN")
+               end
+      header << message.b
+    end
+
+    # A text message made into its frame once, for any number of connections (send_text).
+    # Text sent to a room is the same bytes for everyone in it.
+    class Text
+      attr_reader :frame
+
+      def initialize(message)
+        @frame = WebSocket.frame(1, message).freeze
+      end
+    end
+
     class Connection
       attr_reader :protocol
 
@@ -122,6 +148,8 @@ class Road
       end
       def send_binary(message) = send_frame(2, message)
       def send_text(message) = send_frame(1, message)
+      # Sends a Road::WebSocket::Text, whose frame every connection shares.
+      def send_shared(text) = write_frame(text.frame)
       def deliver_broadcast(message, _event = nil, _id = nil) = send_text(message)
       # A delayed sweep still sends the ping. Receiving any data starts a new idle period.
       def expired?(now, last_read)
@@ -233,19 +261,12 @@ class Road
         0
       end
 
-      def send_frame(opcode, message)
+      def send_frame(opcode, message) = @closed ? false : write_frame(WebSocket.frame(opcode, message))
+
+      def write_frame(frame)
         return false if @closed
 
-        length = message.bytesize
-        prefix = 128 | opcode
-        header = if length < 126
-                   [prefix, length].pack("CC")
-                 elsif length < 65_536
-                   [prefix, 126, length].pack("CCn")
-                 else
-                   [prefix, 127, 0, length].pack("CCNN")
-                 end
-        written = @transport.write(@fd, header + message.b)
+        written = @transport.write(@fd, frame)
         @closed = true unless written
         written
       end
