@@ -46,6 +46,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
+- A client whose request is refused before it has sent all of it, such as an upload over `max_body`, now gets to read the refusal. `Road::Server` closed the socket at once, and the client saw a broken pipe or a reset instead of the 413. It now stops writing and throws away what still comes, until the client closes, sends nothing for 5 seconds (or `IDLE_TIMEOUT`, if shorter) or 30 seconds have passed.
 - `Road::Server` on CRuby exited when a connection arrived and the process had no open file left for it, so enough open connections could take an app down. It now stays up, as native builds do: connections it has keep working, new ones wait until others close, and the log says once to raise the limit. A native build on Linux no longer spins while it waits.
 - A native app that loads `road/jwt` and `road/sqlite` but not `road/threads` compiles. The generated C did not build ([rubyspins/spinel#36](https://github.com/rubyspins/spinel/pull/36)).
 - With `WORKERS` between 2 and 16, workers share new connections evenly. The first to wake used to take most of them, so with few clients one worker could serve nearly everyone while the others sat idle.

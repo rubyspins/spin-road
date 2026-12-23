@@ -12,6 +12,7 @@
 #   t.unwatch_write(fd)  # stop reporting fd in t.writable
 #   t.unwatch_read(fd)   # stop reporting fd from wait: its peer has sent everything
 #   t.writable           # => Array of writable fds from the last wait
+#   t.finish(fd)         # end our side: the peer reads what was written, then the end. false when it is gone
 #   t.close(fd)
 #   t.peer(fd)           # => the client's IP address, or nil
 #   t.watch(fd)          # also report fd from wait: a broadcast inbox (Road::Bus) or wake pipe
@@ -144,6 +145,13 @@ class Road
         return true if n == str.bytesize
         str = str.byteslice(n, str.bytesize - n)
       end
+    rescue SystemCallError, IOError
+      false
+    end
+
+    def finish(fd)
+      @ios[fd].close_write
+      true
     rescue SystemCallError, IOError
       false
     end
@@ -409,6 +417,7 @@ if RUBY_ENGINE == "spinel"
       }
 
       int road_close(int fd) { return close(fd); }
+      int road_finish(int fd) { return shutdown(fd, SHUT_WR) == 0 ? 1 : 0; }
 
       /* Road::Bus: an AF_UNIX datagram pair; road_bus_pair returns the inbox end and
          road_bus_outbox the other. Sends never block: a full inbox drops the message. */
@@ -545,6 +554,7 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_write, [:int, :binstr, :long], :int
     ffi_func :road_try_write, [:int, :binstr, :long], :long
     ffi_func :road_close, [:int], :int
+    ffi_func :road_finish, [:int], :int
     ffi_func :road_poll_open, [], :int
     ffi_func :road_poll_add, [:int, :int, :int], :int
     ffi_func :road_poll_wait, [:int, :int], :int, blocking: true
@@ -657,6 +667,8 @@ if RUBY_ENGINE == "spinel"
       end
 
       # close(2) also drops the descriptor from the epoll/kqueue set.
+      def finish(fd) = RoadNet.road_finish(fd) == 1
+
       def close(fd)
         @writing.delete(fd)
         @deaf.delete(fd)
