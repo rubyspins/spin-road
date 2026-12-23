@@ -10,6 +10,13 @@ server on loopback, on CRuby and on the native build. The two outputs must match
 or with any `every` job, a parent process listens, forks the workers and one jobs
 process, and supervises them. The parent serves nothing.
 
+### On CRuby
+
+`Road::Server.from_env(App.handler).run` serves on CRuby too. Add `gem "nio4r"` for an app that keeps many
+connections open: the server then waits with epoll or kqueue, whose cost doesn't grow with idle connections.
+Without the gem it uses `IO.select`, which looks at every connection each time. Puma already brings nio4r.
+`ROAD_TRANSPORT=select` keeps `IO.select` anyway.
+
 ## Ready
 
 The listening socket is open before the `listening on HOST:PORT workers=N` line is

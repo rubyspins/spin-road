@@ -9,7 +9,7 @@ runtimes, and how releases are cut. [AGENTS.md](AGENTS.md) has the short version
 | --- | --- |
 | `lib/road.rb` | Road core: segment-tree router, typed `Request`/`Response`, form/HTML/JSON helpers, `Road.serve` for the native path and `Road.call(env)` for Rack on CRuby |
 | `lib/road/server.rb` | `Road::Server`: plain-Ruby HTTP/1.1 event loop that Spinel compiles with no refusals into its single-threaded runtime, scaled by forked workers. Enforces header and body limits and an idle timeout, and exits cleanly on SIGTERM |
-| `lib/road/transport.rb` | Socket transport for the server: epoll/kqueue and raw descriptors through FFI on native builds, `IO.select` and `TCPSocket` on CRuby |
+| `lib/road/transport.rb` | Socket transport for the server: epoll/kqueue and raw descriptors through FFI on native builds; on CRuby `TCPSocket` with nio4r (`lib/road/nio_transport.rb`) or, without that gem, `IO.select` |
 | `lib/road/cors.rb`, `lib/road/session.rb`, `lib/road/template.rb` | Opt-in parts: CORS, signed cookie sessions with CSRF, precompiled ERB views |
 | `lib/road/version.rb`, `CHANGELOG.md` | `Road::VERSION` (semver), `Road::SPINEL` (the verified compiler) and the release notes |
 | `bin/road-build`, `bin/release`, `bin/membench` | One app to one native executable; cutting and tagging releases; peak RSS of big transfers |
@@ -65,7 +65,7 @@ bumps MINOR (0.2.0 -> 0.3.0) and anything else PATCH; from 1.0.0 breaking change
 
 - Ruby 4.0.10 and Bundler 4.1.0, which run the whole toolchain (no Python needed)
 - a C toolchain and SQLite development headers
-- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`4b8a96cec00f14b31fdfa3505154acc3dcdf41de`](https://github.com/rubyspins/spinel/tree/4b8a96cec0) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
+- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`22f9eb49b3ba7f021254eb6c6b8a104a341b551b`](https://github.com/rubyspins/spinel/tree/22f9eb49bf) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
 
 ## Verify
 

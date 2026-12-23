@@ -235,6 +235,7 @@ PARITY = [
   ["events", "probes/events.rb",
    ->(src) { [RbConfig.ruby, "probes/events_check.rb", RbConfig.ruby, src] },
    ->(bin) { [RbConfig.ruby, "probes/events_check.rb", bin] }],
+  ["jwt_with_sqlite", "probes/jwt_with_sqlite.rb", ->(src) { [*bundled_ruby, src] }, ->(bin) { [bin] }],
   ["road_sqlite", "probes/road_sqlite.rb",
    ->(src) { [*bundled_ruby, src, "build/road_sqlite-ruby.db"] }, ->(bin) { [bin, "build/road_sqlite-native.db"] }],
   ["cli", "probes/cli/app.rb",

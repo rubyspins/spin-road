@@ -1175,7 +1175,7 @@ class Road
       if RUBY_ENGINE == "spinel"
         net = Road::NativeTransport.new
       else
-        net = Road::SelectTransport.new
+        net = Road.socket_transport
       end
       net.listen(server, @counts.nil?)
       net.write_wait = @write_timeout

@@ -22,7 +22,8 @@
 # at 12,000 keep-alive connections was over 200 MB.
 # A wake costs O(ready sockets), where IO.select costs O(open sockets).
 #
-# CRuby uses SelectTransport: TCPSocket objects and IO.select, fine for development.
+# CRuby uses TCPSocket objects: with NIOTransport where the app has the nio4r gem, which Puma
+# brings, else with SelectTransport, whose wait costs every open connection.
 class Road
   class SelectTransport
     def initialize
@@ -150,6 +151,9 @@ class Road
     end
   end
 
+  # The transport of a worker on CRuby, made after the fork: a selector is one process's own.
+  def self.socket_transport = SelectTransport.new
+
   # The broadcast bus between forked processes (Road.broadcast): one AF_UNIX datagram
   # pair per worker. The worker reads its inbox end; any process sends to the other end.
   # A datagram arrives whole or not at all, and a send never blocks: when an inbox is
@@ -241,6 +245,18 @@ class Road
           io.close rescue nil if io
         end
       end
+    end
+
+    # ROAD_TRANSPORT=select keeps IO.select where nio4r is installed.
+    def self.socket_transport
+      return SelectTransport.new if ENV["ROAD_TRANSPORT"] == "select"
+
+      begin
+        require_relative "nio_transport"
+      rescue LoadError
+        return SelectTransport.new
+      end
+      NIOTransport.new
     end
 
     class SelectTransport
