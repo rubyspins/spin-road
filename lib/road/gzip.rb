@@ -14,13 +14,19 @@ if RUBY_ENGINE == "spinel"
     ffi_lib "z"
     # Fields of zlib's own z_stream. Its layout and their types come from zlib.h.
     ffi_struct :z_stream, [[:avail_in, :uint32], [:avail_out, :uint32]], "zlib.h"
+    ffi_func :deflateBound, [:ptr, :long], :long
+    ffi_func :deflateSetDictionary, [:ptr, :binstr, :uint32], :int
+    ffi_func :deflateEnd, [:ptr], :int
+    ffi_func :crc32_z, [:long, :binstr, :size_t], :long
+    ffi_func :crc32_combine, [:long, :long, :long], :long
+    ffi_func :free, [:ptr], :void
+
+    # deflateInit2 is a macro, and deflate reads its text and output through the struct.
     ffi_source <<~C
       #include <zlib.h>
       int road_z_init(void *z, int level, int window) {
         return deflateInit2((z_stream *)z, level, Z_DEFLATED, window, 8, Z_DEFAULT_STRATEGY);
       }
-      long road_z_bound(void *z, long len) { return deflateBound(z, len); }
-      int road_z_dict(void *z, const char *dict, long len) { return deflateSetDictionary(z, (const Bytef *)dict, len); }
       /* zlib holds both addresses only during this call. */
       int road_z_deflate(void *z, const char *src, void *out, int flush) {
         z_stream *s = z;
@@ -30,18 +36,9 @@ if RUBY_ENGINE == "spinel"
         s->next_in = s->next_out = NULL;
         return rc;
       }
-      int road_z_end(void *z) { return deflateEnd(z); }
-      long road_crc32(const char *src, long len) { return crc32(0, (const Bytef *)src, len); }
-      long road_crc32_combine(long crc1, long crc2, long len2) { return crc32_combine(crc1, crc2, len2); }
     C
-    ffi_func :free, [:ptr], :void
     ffi_func :road_z_init, [:ptr, :int, :int], :int
-    ffi_func :road_z_bound, [:ptr, :long], :long
-    ffi_func :road_z_dict, [:ptr, :binstr, :long], :int
     ffi_func :road_z_deflate, [:ptr, :binstr, :ptr, :int], :int
-    ffi_func :road_z_end, [:ptr], :int
-    ffi_func :road_crc32, [:binstr, :long], :long
-    ffi_func :road_crc32_combine, [:long, :long, :long], :long
 
     OK = 0
     STREAM_END = 1
@@ -65,8 +62,8 @@ if RUBY_ENGINE == "spinel"
       begin
         return "" unless RoadZlib.road_z_init(stream, level, window) == OK
         open = true
-        return "" if dict && !dict.empty? && RoadZlib.road_z_dict(stream, dict, dict.bytesize) != OK
-        room = RoadZlib.road_z_bound(stream, text.bytesize) + 16 # the flush marker
+        return "" if dict && !dict.empty? && RoadZlib.deflateSetDictionary(stream, dict, dict.bytesize) != OK
+        room = RoadZlib.deflateBound(stream, text.bytesize) + 16 # the flush marker
         return "" if room > MAX
         out = IO::Buffer.new(room)
         RoadZlib.z_stream_set_avail_in(stream, text.bytesize)
@@ -78,7 +75,7 @@ if RUBY_ENGINE == "spinel"
         out.get_string(0, room - RoadZlib.z_stream_get_avail_out(stream))
       ensure
         out.free if out
-        RoadZlib.road_z_end(stream) if open
+        RoadZlib.deflateEnd(stream) if open
         RoadZlib.free(stream)
       end
     end
@@ -130,7 +127,7 @@ class Road
     def self.crc32(text)
       return 0 if text.empty?
       if RUBY_ENGINE == "spinel"
-        RoadZlib.road_crc32(text, text.bytesize)
+        RoadZlib.crc32_z(0, text, text.bytesize)
       else
         Zlib.crc32(text)
       end
@@ -140,7 +137,7 @@ class Road
     def self.crc32_combine(crc1, crc2, len2)
       return crc1 if len2 <= 0
       if RUBY_ENGINE == "spinel"
-        RoadZlib.road_crc32_combine(crc1, crc2, len2)
+        RoadZlib.crc32_combine(crc1, crc2, len2)
       else
         Zlib.crc32_combine(crc1, crc2, len2)
       end
