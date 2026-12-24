@@ -10,6 +10,22 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-24
+
+### Fixed
+
+- More apps build natively. Building no longer fails on a class macro whose `define_method` is reached
+  only by a guess, on a module's own `to_s` or `allocate`, on `first(id: 1)` where the receiver's type is
+  unknown, or on a look-behind such as `(?<!р|\*)` whose alternatives have the same number of characters
+  but not of bytes.
+- A large app's native build fits its C compiles in the machine's memory, a container's limit included.
+  Building an app with 100 MB of generated C in 8 GB ran out of memory before.
+
+### Changed
+
+- The Spinel pin moves from `c8a8db82c` to `2cfd6f233`, which brings in matz/spinel master through
+  `f5378845b`.
+
 ## [0.12.2] - 2026-12-23
 
 ### Added
@@ -511,7 +527,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/rubyspins/spin-road/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/rubyspins/spin-road/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/rubyspins/spin-road/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rubyspins/spin-road/compare/v0.11.0...v0.12.0
