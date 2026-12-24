@@ -147,10 +147,9 @@ trusted.
 
 ## Custom stores
 
-Before 0.5.3, a `Road::SessionStore` subclass implemented `load(ctx)` and `save(ctx)`.
-The hooks are now `load_session(ctx)` and `save_session(ctx)`. With the old names,
-Spinel bound the store's `load` call to `OpenSSL::X509::Certificate.load` in any native
-app that also used spin-off's SQLite, and refused to compile it.
+Subclass `Road::SessionStore` and implement `load_session(ctx)` and `save_session(ctx)`.
+Don't name them `load` and `save`: Spinel can mix up `load` with
+`OpenSSL::X509::Certificate.load` and refuse to compile the app.
 
 ## Passwords
 

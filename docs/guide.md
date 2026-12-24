@@ -110,4 +110,4 @@ docker stop desk && docker rm desk                 # restart: stop, then run the
 docker run -d --name desk --init -v desk-data:/data -e DESK_DB=/data/desk.sqlite3 -p 8080:8080 desk:1   # rollback
 ```
 
-This recipe is not exercised by `bin/guide-check` (see the PR).
+`bin/guide-check` does not run this recipe.

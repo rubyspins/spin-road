@@ -17,8 +17,8 @@ to read like Sinatra, cover what Roda apps use, and stay plain enough for an age
   `cached_static`), precompiled ERB views, WebSockets (with opt-in Action Cable via
   `road/cable`), and a gzipped in-memory page cache that empties when the data changes.
   A threaded server can [answer cached GETs on its event loop](docs/road-api.md#cached-gets-on-the-event-loop).
-- **Small and constant-memory:** a native app idles at about 3.5 MB RSS, and a 1 GB upload
-  and download peaks at 42 MB (`bin/membench`).
+- **Small:** a native app needs about 7 MB of memory, and a 1 GB upload and download peaks at
+  48 MB (`bin/membench`, 0.12.3).
 
 ## Install
 
