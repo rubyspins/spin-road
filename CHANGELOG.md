@@ -10,8 +10,12 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-25
+
 ### Changed
 
+- `road/sqlite` supports spin-off 0.13: move to `gem "spin-off", "~> 0.13.0"`.
+- `Road::SPINEL` is rubyspins/spinel `7783a8c658`, with upstream Spinel merged up to `0842b3a1a7`.
 - Docs: current memory figures (7 MB for a small native app, 48 MB peak for a 1 GB upload and download),
   and no more examples or test output from old releases.
 
@@ -532,7 +536,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.4...HEAD
+[0.12.4]: https://github.com/rubyspins/spin-road/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/rubyspins/spin-road/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/rubyspins/spin-road/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/rubyspins/spin-road/compare/v0.12.0...v0.12.1

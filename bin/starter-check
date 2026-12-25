@@ -3,7 +3,7 @@
 #
 #   SPINEL_ROOT=/path/to/spinel bin/starter-check
 #
-# Installs the road (this checkout's HEAD) and spin-off (v0.12.1) packages into a scratch
+# Installs the road (this checkout's HEAD) and spin-off (v0.13.1) packages into a scratch
 # gem home, as bin/installed-pair does, and copies the app into a directory whose path
 # has spaces, with a Gemfile that takes the installed packages instead of the release
 # tags. Then:
@@ -21,7 +21,7 @@ export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SOURCE="$ROAD_ROOT/examples/starter"
 SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${SPINOFF_REF:-v0.12.1}
+SPINOFF_REF=${SPINOFF_REF:-v0.13.1}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/starter-check.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)

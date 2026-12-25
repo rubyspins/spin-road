@@ -27,7 +27,7 @@ runtimes, checked by the probe.
 |---|---|---|
 | CRuby | 3.3, 3.4, 4.0 (`required_ruby_version >= 3.3`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
 | Spinel | exactly `Road::SPINEL` (one revision per Road release) | `bin/probe` refuses any other; `road doctor` |
-| spin-off (optional) | `~> 0.12.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.12.1); `bin/installed-pair` |
+| spin-off (optional) | `~> 0.13.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.13.1); `bin/installed-pair` |
 | rack | 3.x on CRuby | the Gemfile pins 3.2.9 for the probes |
 | sqlite3 gem | 2.x, CRuby side of spin-off | the Gemfile pins 2.10.2 |
 | libsqlite3 | 3.37 or later, native | macOS system 3.43.2; Debian 12/13 |
@@ -233,7 +233,7 @@ For apps upgrading from 0.5.x:
 
 - **Custom `SessionStore` subclasses:** rename `load(ctx)` to `load_session(ctx)` and
   `save(ctx)` to `save_session(ctx)`. The built-in stores are already renamed.
-- **spin-off:** move to `~> 0.12.0` if you use `road/sqlite`.
+- **spin-off:** move to `~> 0.13.0` if you use `road/sqlite`.
 - **Spinel:** rebuild your compiler at the new `Road::SPINEL`. `road doctor` checks it.
 - **Apps made from the starter:** in the original inventory example, the starter's `bin/check` exited 0 when a
   test failed. Take the new `bin/check` from `road new`.
