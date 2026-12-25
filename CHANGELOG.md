@@ -12,6 +12,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- `road/sqlite` supports spin-off 0.13: move to `gem "spin-off", "~> 0.13.0"`.
+- `Road::SPINEL` is rubyspins/spinel `7783a8c658`, with upstream Spinel merged up to `0842b3a1a7`.
 - Docs: current memory figures (7 MB for a small native app, 48 MB peak for a 1 GB upload and download),
   and no more examples or test output from old releases.
 

@@ -16,7 +16,7 @@
 #
 # SPINOFF_SOURCE is a spinoff git repository (path or URL; default
 # https://github.com/rubyspins/spinoff.git) and SPINOFF_REF the tag, branch or commit to
-# build (default v0.12.1). The bundles ask for exactly the built packages;
+# build (default v0.13.1). The bundles ask for exactly the built packages;
 # SPINOFF_REQUIREMENT (say '"~> 0.10.0"') replaces the pair app's spin-off
 # requirement to try older releases. Road is this checkout's HEAD, packaged by bin/package. Prints a report and exits non-zero on the first
 # mismatch; the scratch directory is printed and kept.
@@ -24,7 +24,7 @@ set -euo pipefail
 export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SPINOFF_SOURCE=${1:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${2:-v0.12.1}
+SPINOFF_REF=${2:-v0.13.1}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/installed-pair.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)
