@@ -160,6 +160,7 @@ not undone: use a transaction.
 | `road/optional_routes` (optional `(...)` groups and `.:format` suffixes expanded into plain segment-tree routes at boot) | experimental | both | [api/optional_routes](../probes/api/optional_routes.rb) |
 | `road/i18n` (`translations Locales, default:`, `t(key, count:, ...)`, CLDR plurals for `en`/`ja`/`uk`, `road i18n [--check]`) | experimental | both (CLI CRuby only) | [api/i18n](../probes/api/i18n.rb), [tools/i18n_command](../probes/tools/i18n_command.rb) |
 | `road/assets` (`assets`, `Road::Assets`: confined static + SPA asset serving with immutable fingerprinted caching, ETag/304 revalidation, and API 404 separation) | experimental | both | [api/assets](../probes/api/assets.rb), [rack/assets](../probes/rack/assets.rb) |
+| `road/rate_limit` (`rate_limit name, to:, within:, by: nil`, `rate_limits max_keys:, clock:`: in-memory per-process fixed-window limiter keyed by `client_ip` or `by:`, 429 + `Retry-After` or custom block, flood-resistant bounded memory, thread-safe under `road/threads` and Puma) | experimental | both | [api/rate_limit](../probes/api/rate_limit.rb), [rate_limit_http](../probes/rate_limit_http.rb), [rack/rate_limit](../probes/rack/rate_limit.rb) |
 
 ### Instrumentation hooks: experimental, both runtimes
 

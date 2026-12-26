@@ -199,6 +199,11 @@ class Road
   # With road/jwt: the Authorization header's Bearer token.
   def self.bearer_token: () -> String?
 
+  # With road/rate_limit: per-process fixed-window rate limiting.
+  def self.rate_limits: (?max_keys: Integer, ?clock: untyped) -> untyped
+  def self.rate_limiter: () -> untyped
+  def self.rate_limit: (String | Symbol name, to: Integer, within: Integer | Float, ?by: untyped) ?{ (Integer retry_after) -> untyped } -> bool
+
   def self.path: () -> String
   def self.host: () -> String
   def self.ip: () -> String?

@@ -26,18 +26,18 @@ class Road
         @app = app
       end
 
-      def get(target, headers: {})
-        request("GET", target, headers: headers)
+      def get(target, headers: {}, remote_addr: "127.0.0.1")
+        request("GET", target, headers: headers, remote_addr: remote_addr)
       end
 
-      def request(method, target, headers: {}, body: "")
+      def request(method, target, headers: {}, body: "", remote_addr: "127.0.0.1")
         path, query = target.split("?", 2)
         head = +""
         headers.each do |name, value|
           head << Road::Response.header_safe(name) << ": " << Road::Response.header_safe(value.to_s) << "\r\n"
         end
 
-        raw = @app.serve(method, path, query || "", head, body, +"").b
+        raw = @app.serve(method, path, query || "", head, body, +"", nil, "HTTP/1.1", remote_addr.nil? ? "" : remote_addr).b
         if @app.handler.file_to_send
           raise UnsupportedResponse, "streamed file responses are unavailable in the test client"
         end

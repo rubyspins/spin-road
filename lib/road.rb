@@ -62,6 +62,10 @@ class Road
     0
   end
 
+  # Overridden by lib/road/server.rb so single-threaded requests resolve the socket peer
+  # lazily on first req.remote_addr / client_ip call with zero cost for other requests.
+  def self.active_peer = nil
+
   # Monotonic counter for temporary file paths. Overridden with locking by road/threads.
   def self.next_temp_id
     TEMP_SEQ[0] += 1
@@ -595,7 +599,16 @@ end
     end
 
     def remote_addr
-      @remote_addr || (@env ? @env["REMOTE_ADDR"] : nil)
+      unless @remote_addr.nil?
+        return @remote_addr.empty? ? nil : @remote_addr
+      end
+      if @env
+        addr = @env["REMOTE_ADDR"]
+        return addr && !addr.empty? ? Road.plain_ip(addr) : nil
+      end
+      addr = Road.active_peer
+      @remote_addr = addr || ""
+      addr
     end
 
     # Called by the router with the matched route's parameter names and values.
@@ -3031,10 +3044,15 @@ end
     def host = CURRENT.req.host
     def ip = CURRENT.req.ip
 
-    # Direct socket peer unless it is a trusted private/loopback proxy, in which case X-Forwarded-For (ip) wins.
+    # Direct socket peer unless it is a trusted private/loopback proxy, in which case
+    # X-Forwarded-For / X-Real-IP (ip) wins, falling back to the peer. Returns "" when
+    # the peer is unknown, never trusting unverified forwarding headers.
     def client_ip
       peer = CURRENT.req.remote_addr.to_s
-      peer.empty? || Road.proxy_address?(peer) ? CURRENT.req.ip.to_s : peer
+      return "" if peer.empty?
+      return peer unless Road.proxy_address?(peer)
+      forwarded = CURRENT.req.ip.to_s
+      forwarded.empty? ? peer : forwarded
     end
 
     # Request origin ("https://host" or "http://host"), honoring X-Forwarded-Proto.
