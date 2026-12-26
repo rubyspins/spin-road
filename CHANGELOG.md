@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-26
+
 ### Added
 
 - `road/rate_limit`: opt-in per-process in-memory fixed-window rate limiter (`rate_limit "login", to: 10, within: 180`, optional `by:` key, optional block receiving `retry_after`, default `429` with `Retry-After`). Counts by `client_ip` (never `ip`), is thread-safe under `road/threads` and Puma, and bounds memory (`max_keys: 10_000`) without letting new-key floods evict or reset blocked entries. Each worker process counts independently (with `WORKERS=4`, up to 4x the limit across workers).
@@ -563,7 +565,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/rubyspins/spin-road/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rubyspins/spin-road/compare/v0.12.4...v0.13.0
 [0.12.4]: https://github.com/rubyspins/spin-road/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/rubyspins/spin-road/compare/v0.12.2...v0.12.3
