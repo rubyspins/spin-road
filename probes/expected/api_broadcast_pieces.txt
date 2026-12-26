@@ -1,0 +1,7 @@
+small: 1 piece, 0room
+hi
+large: 5 pieces, none over a datagram: true
+heard [9000, "UTF-8", true, nil, nil]
+mixed: [[5000, "UTF-8", true, "event", "id"], [5000, "UTF-8", true, nil, nil]]
+after 100 broken messages: 1 more heard, true bounded
+over the limit: broadcast over 65536 bytes

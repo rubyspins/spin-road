@@ -36,6 +36,7 @@ end
 def text(sock)
   opcode, length = sock.read(2).unpack("CC")
   length = sock.read(2).unpack1("n") if length == 126
+  length = sock.read(8).unpack1("Q>") if length == 127
   payload = sock.read(length)
   opcode == 129 ? payload : text(sock)
 end
@@ -70,6 +71,14 @@ begin
     File.write(trigger, "")
     heard = sockets.count { |sock| text(sock) == "from the jobs process" }
     puts "from the jobs process: #{heard == sockets.size ? "every" : "only #{heard} of"} socket heard it"
+    large = ("jobs:" + "雪x" * 5000).b
+    heard = sockets.count { |sock| text(sock) == large }
+    puts "20 KB from the jobs process: #{heard == sockets.size ? "every" : "only #{heard} of"} socket heard it whole"
+    [2400, 60_000].each do |size|
+      http(port, "POST /say_large?size=#{size}")
+      heard = sockets.count { |sock| 2.times.all? { |i| text(sock) == "#{i}:#{"雪x" * (size / 4)}".b } }
+      puts "two of #{size} bytes: #{heard == sockets.size ? "every" : "only #{heard} of"} socket heard both, whole and in order"
+    end
     puts http(port, "GET /too_big")
 
     hook = connect(port)
