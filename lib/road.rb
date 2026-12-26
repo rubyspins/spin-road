@@ -491,6 +491,12 @@ end
     addr.start_with?("::ffff:") && addr.include?(".") ? addr[7, addr.length - 7] : addr
   end
 
+  # "203.0.113.9:5123" and "[2001:db8::1]:443", as some proxies write them, without the port.
+  def self.without_port(addr)
+    return addr[1, (addr.index("]") || addr.length) - 1] if addr.start_with?("[")
+    addr.count(":") == 1 ? addr[0, addr.index(":").to_i] : addr
+  end
+
   # Loopback, private (RFC 1918, fc00::/7) and link-local addresses: where proxies live.
   def self.proxy_address?(addr)
     a = addr.downcase
@@ -772,7 +778,7 @@ end
     def ip
       forwarded = header("x-forwarded-for")
       if forwarded
-        hops = forwarded.split(",").map(&:strip).reject(&:empty?)
+        hops = forwarded.split(",").map { |hop| Road.without_port(hop.strip) }.reject(&:empty?)
         hops.reverse_each { |hop| return hop unless Road.proxy_address?(hop) }
         return hops.first unless hops.empty?
       end

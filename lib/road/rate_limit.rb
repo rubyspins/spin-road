@@ -30,6 +30,23 @@ require_relative "../road"
 class Road
   class RateLimiter
     DEFAULT_MAX_KEYS = 10_000
+    MAX_KEY_BYTES = 200 # a longer key is counted by its hash, so the size of the table stays bounded
+
+    # What one visitor holds: an IPv4 address, or an IPv6 /64, since one connection
+    # usually comes with all the addresses in it.
+    def self.network(address)
+      ip = Road.plain_ip(address.downcase)
+      return ip unless ip.include?(":")
+      left, right = ip.split("::", 2)
+      groups = left.to_s.split(":")
+      unless right.nil?
+        tail = right.split(":")
+        missing = 8 - groups.length - tail.length
+        missing.times { groups << "0" } if missing > 0
+        groups.concat(tail)
+      end
+      "#{groups.first(4).map { |group| group.to_i(16).to_s(16) }.join(":")}::/64"
+    end
 
     class Entry
       attr_accessor :count, :reset_at, :limit
@@ -77,6 +94,7 @@ class Road
 
       now = current_time
       window = within.to_f
+      key = "#{key.bytesize}:#{key.hash}" if key.bytesize > MAX_KEY_BYTES
       composite = "#{name}\0#{key}"
 
       @lock.synchronize do
@@ -91,14 +109,7 @@ class Road
           return 0
         end
 
-        if entry.nil? && @entries.length >= @max_keys
-          make_room(now)
-          if @entries.length >= @max_keys
-            # Every slot holds an active at-limit/blocked entry: fail closed instead of
-            # evicting a blocked visitor.
-            return earliest_retry_after(now)
-          end
-        end
+        make_room(now) if entry.nil? && @entries.length >= @max_keys
 
         if entry
           entry.count = 1
@@ -123,44 +134,21 @@ class Road
       rem < 1 ? 1 : rem
     end
 
-    # Sweeps expired entries first; if still at capacity, evicts a batch of the lowest-count
-    # non-blocked entries (`count < limit`) so flooding with new keys cannot evict or reset
-    # an already-blocked visitor.
+    # Drops what has expired. If that is not enough, drops 1% of the entries: those with the
+    # fewest hits first, and entries at their limit last, the soonest to end first. So a flood
+    # of new keys does not reset a blocked visitor, and a flood of blocked keys (cheap with
+    # `to: 1` and a key the visitor chooses) does not lock out everyone else.
     def make_room(now)
       @entries.delete_if { |_k, entry| entry.reset_at <= now }
       return if @entries.length < @max_keys
 
-      target = @max_keys / 10
-      target = 1 if target < 1
-      removed = 0
-      while removed < target && @entries.length >= @max_keys
-        min_count = nil
-        @entries.each_value do |entry|
-          c = entry.count
-          next if c >= entry.limit
-          min_count = c if min_count.nil? || c < min_count
-        end
-        break if min_count.nil?
-
-        victims = []
-        @entries.each do |k, entry|
-          next unless entry.count == min_count && entry.count < entry.limit
-          victims << k
-          break if removed + victims.length >= target
-        end
-        break if victims.empty?
-        victims.each { |k| @entries.delete(k) }
-        removed += victims.length
+      drop = @max_keys / 100
+      drop = 1 if drop < 1
+      ranked = @entries.keys.sort_by do |k|
+        entry = @entries[k]
+        [entry.count >= entry.limit ? Float::INFINITY : entry.count.to_f, entry.reset_at]
       end
-    end
-
-    def earliest_retry_after(now)
-      soonest = nil
-      @entries.each_value do |entry|
-        t = entry.reset_at
-        soonest = t if soonest.nil? || t < soonest
-      end
-      soonest ? seconds_until(soonest, now) : 1
+      ranked.first(drop).each { |k| @entries.delete(k) }
     end
   end
 
@@ -175,11 +163,11 @@ class Road
     end
 
     # Enforces a fixed-window rate limit for `name` (to: requests within: seconds,
-    # keyed by client_ip unless by: is given). When over the limit, sets Retry-After
+    # keyed by client_ip, an IPv6 one by its /64, unless by: is given). When over the limit, sets Retry-After
     # and halts with 429, or yields retry_after (seconds) to the block without halting
     # (returning false if the block does not halt). Returns true when allowed.
     def rate_limit(name, to:, within:, by: nil)
-      key = by.nil? ? client_ip : by.to_s
+      key = by.nil? ? RateLimiter.network(client_ip) : by.to_s
       retry_after = rate_limiter.check(name.to_s, key, to: to, within: within)
       return true if retry_after == 0
       if block_given?
