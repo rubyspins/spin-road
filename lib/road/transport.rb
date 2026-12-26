@@ -172,7 +172,7 @@ class Road
   # A datagram arrives whole or not at all, and a send never blocks: when an inbox is
   # full the message is dropped and send returns false. The native Bus is below.
   module Bus
-    MAX = 2000 # bytes per message, under macOS's default datagram limit (2048)
+    MAX = 2000 # bytes per datagram, under macOS's default datagram limit (2048)
   end
 
   if RUBY_ENGINE != "spinel"

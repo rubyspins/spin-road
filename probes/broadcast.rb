@@ -61,9 +61,14 @@ class BroadcastApp < Road
   get('/hook') { websocket(HookSocket.new) }
   get('/ticks') { websocket(TickSocket.new) }
   post('/say') { { reached_here: Road.broadcast('room', query['text'].to_s) } }
+  post('/say_large') do
+    size = query['size'].to_i
+    2.times { |i| Road.broadcast('room', "#{i}:#{'雪x' * (size / 4)}") }
+    { sent: true }
+  end
   post('/say_hook') { { reached_here: Road.broadcast('hook', query['text'].to_s) } }
   get('/too_big') do
-    Road.broadcast('room', 'x' * 3000)
+    Road.broadcast('room', 'x' * 70_000)
     { sent: true }
   rescue ArgumentError => e
     { refused: e.message }
@@ -78,6 +83,7 @@ server.every(0.05) do
   if File.exist?(TRIGGER)
     File.delete(TRIGGER)
     Road.broadcast('room', 'from the jobs process')
+    Road.broadcast('room', 'jobs:' + ('雪x' * 5000))
   end
 end
 server.run

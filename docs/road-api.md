@@ -425,9 +425,9 @@ To push without a request, use one of these:
 - `socket.subscribe(channel)` and `Road.broadcast(channel, message)`. A broadcast from
   any route, any worker process or the jobs process (`every`) reaches every subscribed
   socket in every worker as a text frame. Between processes it travels as one AF_UNIX
-  datagram per worker. The channel and message together take at most
-  `Road::Bus::MAX` (2000) bytes, and anything larger raises `ArgumentError`. When the
-  payload is bigger, send an id and let each socket read the rest. A worker whose inbox
+  datagram per worker, or several when it is over 2000 bytes. The channel and message
+  together take at most `Road::Broadcast::MAX` (64 KiB), and anything larger raises
+  `ArgumentError`. When the payload is bigger, send an id and let each socket read the rest. A worker whose inbox
   is full (256 KiB of unread messages) misses that message, and the sender is not
   blocked. Unsubscribing happens when the socket closes.
 - `socket.subscribe(channel) { |message| ... }` runs the block for each broadcast instead of

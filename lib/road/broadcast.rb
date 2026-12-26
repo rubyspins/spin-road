@@ -27,8 +27,13 @@ class Road
       end
     end
 
+    MAX = 65_536  # bytes of one message with its channel; a worker's inbox holds four of these
+    UNFINISHED = 64 # split messages a worker keeps while their other pieces are on the way
+
     def initialize
       @lock = Road::Lock.new
+      @sent = 0       # split messages this process has sent, to tell their pieces apart
+      @unfinished = {} # "sender pid:number" => pieces so far, oldest first
       @channels = {}
       @outboxes = []
       @own = -1
@@ -104,17 +109,49 @@ class Road
                else
                  "1".b + channel.b + "\n".b + (event_str || "").b + "\n".b + (id_str || "").b + "\n".b + message.b
                end
-      raise ArgumentError, "broadcast over #{Road::Bus::MAX} bytes" if packet.bytesize > Road::Bus::MAX
+      raise ArgumentError, "broadcast over #{MAX} bytes" if packet.bytesize > MAX
+      pieces = split(packet)
       @outboxes.each_with_index do |fd, index|
         next if index == @own
-        @dropped += 1 unless Road::Bus.send(fd, packet)
+        @dropped += 1 unless pieces.all? { |piece| Road::Bus.send(fd, piece) }
       end
       deliver(channel, message.dup.force_encoding(Encoding::UTF_8), event_str, id_str)
     end
 
-    # A packet that arrived on this worker's inbox.
+    # A packet as it travels between processes: whole, or in pieces that each fit a datagram,
+    # "2<pid>:<number>:<pieces>\n<bytes>". A process's datagrams arrive in the order it sent them.
+    def split(packet)
+      return [packet] if packet.bytesize <= Road::Bus::MAX || @outboxes.empty?
+      room = Road::Bus::MAX - 40 # what the longest head takes
+      count = (packet.bytesize + room - 1) / room
+      number = @lock.synchronize { @sent += 1 }
+      head = "2#{Process.pid}:#{number}:#{count}\n".b
+      Array.new(count) { |i| head + packet.byteslice(i * room, room).b }
+    end
+
+    # Keeps a piece. The whole packet once the last one is here, else nil. When a full inbox lost
+    # a piece the rest are never completed, and leave when newer messages need the room.
+    def join_piece(packet)
+      cut = packet.index("\n".b)
+      return nil if cut.nil?
+      head = packet.byteslice(1, cut - 1)
+      pieces = (@unfinished[head] ||= [])
+      pieces << packet.byteslice(cut + 1, packet.bytesize - cut - 1)
+      if pieces.length < head.split(":").last.to_i
+        @unfinished.delete(@unfinished.keys.first) if @unfinished.length > UNFINISHED
+        return nil
+      end
+      @unfinished.delete(head)
+      pieces.join
+    end
+
+    # A packet that arrived on this worker's inbox. Only the worker's event loop calls this.
     def receive(packet)
       return 0 if packet.bytesize < 2
+      if packet.getbyte(0) == 50 # "2": a piece
+        packet = join_piece(packet)
+        return 0 if packet.nil?
+      end
       kind = packet.getbyte(0)
       rest = packet.byteslice(1, packet.bytesize - 1)
       if kind == 48 # "0": channel\nmessage
@@ -148,7 +185,7 @@ class Road
   # Sends message to every WebSocket and SSE connection subscribed to channel
   # (connection.subscribe), in every worker process of this Road::Server and from its
   # jobs process. Optional event: and id: set SSE event and id fields (WebSockets
-  # receive message as a text frame). Up to Road::Bus::MAX bytes; returns the
+  # receive message as a text frame). Up to Road::Broadcast::MAX bytes; returns the
   # subscribers reached in this process. Without a Road::Server (Rack, tests) it
   # reaches this process only.
   def self.broadcast(channel, message, event: nil, id: nil)

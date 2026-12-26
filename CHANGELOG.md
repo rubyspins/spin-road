@@ -10,6 +10,11 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `Road.broadcast` takes messages up to 64 KiB (`Road::Broadcast::MAX`), such as a piece of a page. Over 2000 bytes it
+  raised, also with one worker. `Road::Bus::MAX` is now the size of one datagram.
+
 ### Fixed
 
 - Apps built with `spin build` can require every Road feature. `road/flash`, `road/forms`, `road/i18n`, `road/paths`
