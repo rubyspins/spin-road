@@ -505,7 +505,7 @@ class Road
         return
       end
       @parsed = nil
-      peer = peer_for(net, fd)
+      peer = lookup_peer(net, fd) || ""
       # Only a standalone request can finish inline. Let the normal completion
       # path advance a pipeline, without recursively dispatching its tail.
       inline = rest.empty? && err_out.empty? && !@stopping && !@half_closed.key?(fd)

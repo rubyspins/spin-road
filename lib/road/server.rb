@@ -42,7 +42,13 @@ require_relative "websocket"
 require_relative "events"
 
 class Road
+  def self.active_peer
+    srv = Server::ACTIVE[0]
+    srv ? srv.active_peer : nil
+  end
+
   class Server
+    ACTIVE = [nil]
     CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n"
     BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
     HEAD_TOO_LARGE = "HTTP/1.1 431 Request Header Fields Too Large\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
@@ -247,6 +253,7 @@ class Road
       @jobs = []
       @cached_gets = []
       @peers = {} # fd => client IP (or "" when unknown), cached for the connection's life
+      @active_fd = -1
       @websockets = {}
       @sse = {}
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space
@@ -1009,8 +1016,7 @@ class Road
 
     # @rbs fd: Integer
     # @rbs return: String?
-    def peer_for(net, fd)
-      return nil unless @want_peer
+    def lookup_peer(net, fd)
       held = @peers[fd]
       if held.nil?
         held = (net ? net.peer(fd) : nil) || ""
@@ -1019,13 +1025,35 @@ class Road
       held.empty? ? nil : held
     end
 
-    # Only an app that trusts proxies by address gets the client's address; other handlers
-    # keep the seven-argument respond.
+    # @rbs return: String?
+    def active_peer
+      fd = @active_fd
+      return nil if fd < 0
+      lookup_peer(@net, fd)
+    end
+
+    # @rbs fd: Integer
+    # @rbs return: String?
+    def peer_for(net, fd)
+      return nil unless @want_peer
+      lookup_peer(net, fd)
+    end
+
+    # Only an app that trusts proxies by address gets the client's address eagerly;
+    # other handlers resolve it lazily through Road.active_peer only if client_ip or
+    # req.remote_addr is called, with zero cost for other requests.
     def respond_once(fd, req, out)
       if @want_peer
         @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version, peer_for(@net, fd))
       else
-        @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version)
+        @active_fd = fd
+        ACTIVE[0] = self
+        begin
+          @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version)
+        ensure
+          @active_fd = -1
+          ACTIVE[0] = nil
+        end
       end
     end
 
