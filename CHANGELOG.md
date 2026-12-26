@@ -12,6 +12,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- `road/sqlite` supports spin-off 0.14: move to `gem "spin-off", "~> 0.14.0"`.
 - `Road.broadcast` takes messages up to 64 KiB (`Road::Broadcast::MAX`), such as a piece of a page. Over 2000 bytes it
   raised, also with one worker. `Road::Bus::MAX` is now the size of one datagram.
 
