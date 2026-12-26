@@ -18,6 +18,7 @@ page_cache: ok
 page_parts: ok
 password: ok
 paths: ok
+schema_status: ok
 secure: ok
 server: ok
 server_sessions: ok
