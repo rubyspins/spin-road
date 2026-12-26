@@ -10,6 +10,11 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- Apps built with `spin build` can require every Road feature. `road/flash`, `road/forms`, `road/i18n`, `road/paths`
+  and others worked with `road build` only.
+
 ## [0.12.4] - 2026-12-25
 
 ### Changed
