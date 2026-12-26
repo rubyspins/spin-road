@@ -59,6 +59,18 @@ def descriptors(pid)
   `lsof -p #{pid} 2>/dev/null`.lines.size - 1
 end
 
+# The descriptors of pids together, once the count holds for 0.2 s: right after a response
+# the server may still be closing its connection. A leaked one stays in the count.
+def settled_descriptors(pids)
+  count = since = nil
+  wait_until(5) do
+    seen = pids.sum { |p| descriptors(p) }
+    count, since = seen, now if seen != count
+    now - since >= 0.2
+  end
+  count
+end
+
 # All processes below pid, read from the process table.
 def descendants(pid)
   table = process_table
@@ -353,7 +365,7 @@ def cycles(command)
     pid = start(command, 2)
     ok_count(20)
     kids = descendants(pid)
-    fds = ([pid] + kids).sum { |p| descriptors(p) }
+    fds = settled_descriptors([pid] + kids)
     stop(pid, "cycle")
     [kids.size, fds]
   end
