@@ -98,14 +98,15 @@ class Road
       refuse(err, program, "cannot check #{target}: #{e.message}")
     end
 
-    # Finds generated paths files under dir (and its project root, if different) that still
-    # reference the pre-rename helper constant, so `road build` can refuse with a clear message.
+    # Finds generated paths files under the project root (nearest parent with a Gemfile,
+    # or dir itself) that still reference the pre-rename helper constant, so `road build`
+    # can refuse with a clear message.
     def self.legacy_files(dir)
-      roots = [File.expand_path(dir)]
-      current = roots.first
+      root = File.expand_path(dir)
+      current = root
       loop do
         if File.file?(File.join(current, "Gemfile"))
-          roots << current unless roots.include?(current)
+          root = current
           break
         end
         parent = File.dirname(current)
@@ -113,7 +114,7 @@ class Road
         current = parent
       end
       found = []
-      roots.each { |root| scan_legacy(root, found) }
+      scan_legacy(root, found)
       found.uniq.sort
     end
 
