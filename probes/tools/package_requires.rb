@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+# As a Spinel package, Road answers `require "road/NAME"` from road/NAME.rb. Every feature an
+# app can require needs its file there; the developer tools, which run on CRuby only, do not.
+TOOLS = %w[
+  build db_command dev_server file_batch frontend i18n_command migration_plan model_command nio_transport paths_command
+  rack_middleware resource_command resource_field resource_templates setup_command spin_up_command
+  template toolchain views_command
+].freeze
+
+root = File.expand_path("../..", __dir__)
+features = Dir[File.join(root, "lib/road/*.rb")].map { |f| File.basename(f, ".rb") }.sort - TOOLS
+features.each do |name|
+  file = File.join(root, "road", "#{name}.rb")
+  puts "#{name}: #{File.file?(file) && File.read(file).include?("../lib/road/#{name}\"") ? "ok" : "road/#{name}.rb is missing or requires something else"}"
+end
+puts "road/ without a feature: #{(Dir[File.join(root, "road/*.rb")].map { |f| File.basename(f, ".rb") } - features).sort.inspect}"
