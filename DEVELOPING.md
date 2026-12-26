@@ -65,7 +65,7 @@ bumps MINOR (0.2.0 -> 0.3.0) and anything else PATCH; from 1.0.0 breaking change
 
 - Ruby 4.0.10 and Bundler 4.1.0, which run the whole toolchain (no Python needed)
 - a C toolchain and SQLite development headers
-- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`7783a8c658624987a17529aa9d43abe7e44e7f15`](https://github.com/rubyspins/spinel/tree/7783a8c658) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
+- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`f2b03e82c3dee7b9f02543b5b9d7d8f4e7e1b47c`](https://github.com/rubyspins/spinel/tree/f2b03e82c3) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
 
 ## Verify
 

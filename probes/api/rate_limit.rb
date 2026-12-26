@@ -2,7 +2,8 @@
 # under/over limit, Retry-After, window reset, two keys (by:), asking without halting
 # and custom block redirect, forged X-Forwarded-For with non-proxy peer and unknown peer,
 # proxy peer honoring X-Forwarded-For, bounded memory under flood (blocked key never reset),
-# and fail-closed when every slot is blocked. Uses a movable clock, never sleep.
+# a new visitor when every slot is blocked, long keys, IPv6 networks and ports.
+# Uses a movable clock, never sleep.
 require_relative "../../lib/road"
 require_relative "../../lib/road/rate_limit"
 require_relative "../../lib/road/testing"
@@ -118,20 +119,29 @@ end
 post_flood = client.request("POST", "/login", remote_addr: "198.51.100.99")
 puts "blocked before=#{pre_flood.status} after_flood=#{post_flood.status} size=#{RateLimitApp.rate_limiter.size}<=#{RateLimitApp.rate_limiter.max_keys}"
 
-puts "=== all slots blocked: fails closed without evicting ==="
+puts "=== all slots blocked: a new visitor still gets in ==="
 RateLimitApp.rate_limiter.clear
-CLOCK[0] = 3000.0
 20.times do |i|
+  CLOCK[0] = 3000.0 + i
   client.request("POST", "/custom-halt", remote_addr: "198.51.102.#{i + 1}")
 end
-overflow = client.request("POST", "/login", remote_addr: "198.51.102.200")
-still_blocked = client.request("POST", "/custom-halt", remote_addr: "198.51.102.1")
-puts "overflow=#{overflow.status} retry=#{overflow.header("retry-after")} first_still_blocked=#{still_blocked.status} size=#{RateLimitApp.rate_limiter.size}"
+newcomer = client.request("POST", "/login", remote_addr: "198.51.102.200")
+last = client.request("POST", "/custom-halt", remote_addr: "198.51.102.20")
+puts "newcomer=#{newcomer.status} last_still_blocked=#{last.status == 303} size=#{RateLimitApp.rate_limiter.size}"
 
-# Advance past the 45s window: expired slots sweep and requests succeed again
-CLOCK[0] = 3046.0
-recovered = client.request("POST", "/login", remote_addr: "198.51.102.200")
-puts "after expiry=#{recovered.status} size=#{RateLimitApp.rate_limiter.size}"
+puts "=== long keys, IPv6 and ports ==="
+limiter = Road::RateLimiter.new(clock: -> { 0.0 })
+long = "k" * 100_000
+puts "long key: #{[limiter.check("x", long, to: 1, within: 60), limiter.check("x", long, to: 1, within: 60), limiter.check("x", long + "2", to: 1, within: 60)].inspect}"
+%w[203.0.113.9 ::ffff:203.0.113.9 2001:db8:1:2:3:4:5:6 2001:DB8:0001:2::9 2001:db8::1 1::2:3:4:5:6:7 ::1].each do |address|
+  puts "#{address} => #{Road::RateLimiter.network(address)}"
+end
+RateLimitApp.rate_limiter.clear
+v6 = %w[2001:db8:5:6::1 2001:db8:5:6::2 2001:db8:5:6:7:8:9:a 2001:db8:5:7::1].map { |address| client.request("POST", "/login", remote_addr: address).status }
+puts "one IPv6 network 1..3, another: #{v6.join(",")}"
+["203.0.113.9:5123", "[2001:db8::1]:443", "6.6.6.6, 203.0.113.9:80, 10.0.0.2:81"].each do |header|
+  puts "#{header} => #{client.get("/who", headers: {"x-forwarded-for" => header}, remote_addr: "127.0.0.1").body}"
+end
 
 puts "=== argument validation ==="
 [
