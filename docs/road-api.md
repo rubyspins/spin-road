@@ -243,7 +243,7 @@ on Spinel, and the table says what Road does instead.
 | Optional segments, `.format` | yes | yes | **should** (`road/optional_routes`, done) | `require "road/optional_routes"` expands optional `(...)` groups (`get "/posts(.:format)"`, `get "/posts/:id(int)(.:format)"`, nested optionals) into plain segment-tree routes at boot so runtime matching stays just as fast. Probe: `probes/api/optional_routes.rb` |
 | Regexp routes | yes | yes | never | Patterns are segment literals so the router stays a precomputed tree; use `*rest` and parse |
 | `pass` to the next route | yes | — | later | |
-| Named routes / path helpers | — | `path` plugin | **should** (`road/paths`, done) | Add `as: :name` to routes; `road paths ENTRY.rb [OUT.rb]` (with `--check`) generates plain `def self.<name>_path(...)` methods (no runtime `define_method`), encoding segments and queries with `Road.query_component`. Probes: `probes/api/paths.rb`, `probes/tools/paths_command.rb` |
+| Named routes / path helpers | — | `path` plugin | **should** (`road/paths`, done) | Add `as: :name` to routes; `road paths ENTRY.rb [OUT.rb]` (with `--check`) generates plain `def self.<name>_path(...)` methods (no runtime `define_method`), encoding segments and queries with `Road::PathHelpers` (`Road.query_component`). Plain `Paths.<name>_path` works directly inside `Road` subclasses. Probes: `probes/api/paths.rb`, `probes/tools/paths_command.rb` |
 
 ### Request and response
 
