@@ -3,7 +3,7 @@
 #
 #   SPINEL_ROOT=/path/to/spinel bin/cli-check
 #
-# Builds and installs the road (this checkout's HEAD) and spin-off (v0.13.1) packages into
+# Builds and installs the road (this checkout's HEAD) and spin-off (v0.14.0) packages into
 # a scratch gem home, as bin/installed-pair does, and runs road from a bundle in
 # "my tools", making apps in "my apps" (paths with spaces). Checks:
 #
@@ -44,7 +44,7 @@ set -euo pipefail
 export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${SPINOFF_REF:-v0.13.1}
+SPINOFF_REF=${SPINOFF_REF:-v0.14.0}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cli-check.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)

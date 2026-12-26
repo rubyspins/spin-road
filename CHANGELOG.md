@@ -10,8 +10,11 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-26
+
 ### Changed
 
+- `road/sqlite` supports spin-off 0.14: move to `gem "spin-off", "~> 0.14.0"`.
 - `Road.broadcast` takes messages up to 64 KiB (`Road::Broadcast::MAX`), such as a piece of a page. Over 2000 bytes it
   raised, also with one worker. `Road::Bus::MAX` is now the size of one datagram.
 
@@ -546,7 +549,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.12.4...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/rubyspins/spin-road/compare/v0.12.4...v0.13.0
 [0.12.4]: https://github.com/rubyspins/spin-road/compare/v0.12.3...v0.12.4
 [0.12.3]: https://github.com/rubyspins/spin-road/compare/v0.12.2...v0.12.3
 [0.12.2]: https://github.com/rubyspins/spin-road/compare/v0.12.1...v0.12.2
