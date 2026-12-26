@@ -1,0 +1,6 @@
+single direct: 200 ip=127.0.0.1 remote="127.0.0.1"
+single xff: 200 ip=203.0.113.9 remote="127.0.0.1"
+single hits: 200,200,429 retry_after_positive=true
+two workers: 200,200,429 | 200,200,429
+threaded who: 200 ip=127.0.0.1 remote="127.0.0.1"
+threaded 20 reqs (limit 5): ok=5 limited=15

@@ -1,0 +1,30 @@
+=== basic limit, Retry-After, reset ===
+1: 200 ok ip=198.51.100.1
+2: 200 ok ip=198.51.100.1
+3: 429 retry-after=175 Too Many Requests
+after reset: 200 ok ip=198.51.100.1
+=== forged X-Forwarded-For from non-proxy peer ===
+direct public: 200 ip=198.51.100.5 remote="198.51.100.5"
+forged 1..3: 200,200,429 retry=180
+=== proxy peer (127.0.0.1) and direct loopback ===
+behind proxy: 200 ip=203.0.113.20 remote="127.0.0.1"
+direct loopback: 200 ip=127.0.0.1 remote="127.0.0.1"
+=== unknown peer shares one bucket and ignores X-Forwarded-For ===
+unknown 1..3: 200 (ok ip=), 200, 429
+=== two keys with by: in before filter ===
+acct-a 1..3: 200,200,429 acct-b 1: 200
+=== asking without halting and custom block redirect ===
+custom 1: 200 allowed
+custom 2: 303 loc=/login?retry=90 redirected retry=90
+custom-halt 1: 200 passed
+custom-halt 2: 303 flash=Try again in 45s loc=/login
+=== flood resistance: new keys cannot reset a blocked key ===
+blocked before=429 after_flood=429 size=19<=20
+=== all slots blocked: fails closed without evicting ===
+overflow=429 retry=45 first_still_blocked=303 size=20
+after expiry=200 size=1
+=== argument validation ===
+empty name: ArgumentError
+zero to: ArgumentError
+zero within: ArgumentError
+zero max_keys: ArgumentError
