@@ -89,6 +89,13 @@ unless findings.empty?
   warn "road-build: building anyway (--allow-rack-middleware)"
 end
 
+require_relative "../lib/road/paths_command"
+legacy_paths = Road::PathsCommand.legacy_files(entry.dirname.to_s)
+unless legacy_paths.empty?
+  legacy_paths.each { |p| warn "road-build: #{Road::PathsCommand.legacy_message(p)}" }
+  exit 1
+end
+
 fe_spec = nil
 if build_assets && Road::Frontend.present?(entry.dirname.to_s)
   fe_spec, fe_err = Road::Frontend.load(entry.dirname.to_s)

@@ -4,3 +4,7 @@ current check: code=0 out=true
 stale check: code=1 err=true
 bad module: code=2 err=true
 bad flag: code=2 err=true
+legacy check: code=1 renamed=true cmd=true
+legacy scan: found=1
+legacy cruby: failed=true msg=true
+legacy regen: code=0 scan=0

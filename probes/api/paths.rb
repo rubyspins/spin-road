@@ -43,84 +43,116 @@ class PathsApp < Road
 end
 
 # Generated output shape (matches what `road paths` emits; compiles natively with Spinel).
-module GeneratedPaths
+module Paths
   # /archive(/:year(int)(/:month(int)))(.:format)
   def self.archive_path(year = nil, month = nil, format = nil, query = nil)
-    __path = "/archive#{year.nil? ? "" : "/#{Road::Paths.segment(year)}#{month.nil? ? "" : "/#{Road::Paths.segment(month)}"}"}#{format.nil? ? "" : ".#{Road::Paths.segment(format)}"}"
-    query ? Road::Paths.with_query(__path, query) : __path
+    __path = "/archive#{year.nil? ? "" : "/#{Road::PathHelpers.segment(year)}#{month.nil? ? "" : "/#{Road::PathHelpers.segment(month)}"}"}#{format.nil? ? "" : ".#{Road::PathHelpers.segment(format)}"}"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /workshops/:id(int)/edit
   def self.edit_workshop_path(id, query = nil)
-    path = "/workshops/#{Road::Paths.segment(id)}/edit"
-    query ? Road::Paths.with_query(path, query) : path
+    __path = "/workshops/#{Road::PathHelpers.segment(id)}/edit"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /files/*path
   def self.file_path(path, query = nil)
-    __path = "/files/#{Road::Paths.splat(path)}"
-    query ? Road::Paths.with_query(__path, query) : __path
+    __path = "/files/#{Road::PathHelpers.splat(path)}"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /posts/:id(int)(.:format)
   def self.post_path(id, format = nil, query = nil)
-    __path = "/posts/#{Road::Paths.segment(id)}#{format.nil? ? "" : ".#{Road::Paths.segment(format)}"}"
-    query ? Road::Paths.with_query(__path, query) : __path
+    __path = "/posts/#{Road::PathHelpers.segment(id)}#{format.nil? ? "" : ".#{Road::PathHelpers.segment(format)}"}"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /tags/:slug
   def self.tag_path(slug, query = nil)
-    path = "/tags/#{Road::Paths.segment(slug)}"
-    query ? Road::Paths.with_query(path, query) : path
+    __path = "/tags/#{Road::PathHelpers.segment(slug)}"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /workshops/:id(int)
   def self.workshop_path(id, query = nil)
-    path = "/workshops/#{Road::Paths.segment(id)}"
-    query ? Road::Paths.with_query(path, query) : path
+    __path = "/workshops/#{Road::PathHelpers.segment(id)}"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
   # /workshops
   def self.workshops_path(query = nil)
-    path = "/workshops"
-    query ? Road::Paths.with_query(path, query) : path
+    __path = "/workshops"
+    query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 end
 
+module PathViews
+  def self.workshop_link(id)
+    "<a href=\"#{Road.h(Paths.workshop_path(id))}\">#{id}</a>"
+  end
+end
+
+class MountedPathsRoutes < Road
+  get "/jump/:id(int)" do |id|
+    text "mounted=#{Paths.workshop_path(id)} rooted=#{::Paths.edit_workshop_path(id)}"
+  end
+end
+
+class UnqualifiedPathsApp < Road
+  before "/checked" do
+    set_header "x-before-path", Paths.workshops_path
+  end
+
+  get "/checked/:id(int)" do |id|
+    text "route=#{Paths.workshop_path(id)} rooted=#{::Paths.workshop_path(id)} view=#{PathViews.workshop_link(id)}"
+  end
+
+  mount "/sub", MountedPathsRoutes
+end
+
 puts "=== generated ==="
-puts Road::Paths.generate(PathsApp.router, "GeneratedPaths")
+puts Road::PathHelpers.generate(PathsApp.router, "Paths")
 puts "=== calls ==="
-puts "workshops: #{GeneratedPaths.workshops_path}"
-puts "workshops query: #{GeneratedPaths.workshops_path("q" => "a+b &雪", "page" => 2, "empty" => nil)}"
-puts "workshop: #{GeneratedPaths.workshop_path(42)}"
-puts "edit: #{GeneratedPaths.edit_workshop_path(42)}"
-puts "tag hostile: #{GeneratedPaths.tag_path("../admin?x=1#frag")}"
-puts "file splat: #{GeneratedPaths.file_path("docs/a b/c+d.txt")}"
+puts "workshops: #{Paths.workshops_path}"
+puts "workshops query: #{Paths.workshops_path("q" => "a+b &雪", "page" => 2, "empty" => nil)}"
+puts "workshop: #{Paths.workshop_path(42)}"
+puts "edit: #{Paths.edit_workshop_path(42)}"
+puts "tag hostile: #{Paths.tag_path("../admin?x=1#frag")}"
+puts "file splat: #{Paths.file_path("docs/a b/c+d.txt")}"
 
 # Round-trip generated URLs through the router
 client = Road::Testing::Client.new(PathsApp)
 [
-  GeneratedPaths.workshops_path("q" => "a+b &雪", "page" => 2),
-  GeneratedPaths.workshop_path(42),
-  GeneratedPaths.edit_workshop_path(42),
-  GeneratedPaths.tag_path("a+b &雪"),
-  GeneratedPaths.file_path("docs/a b/c+d.txt"),
-  GeneratedPaths.post_path(42),
-  GeneratedPaths.post_path(42, "json"),
-  GeneratedPaths.archive_path,
-  GeneratedPaths.archive_path(2026),
-  GeneratedPaths.archive_path(2026, 12, "json")
+  Paths.workshops_path("q" => "a+b &雪", "page" => 2),
+  Paths.workshop_path(42),
+  Paths.edit_workshop_path(42),
+  Paths.tag_path("a+b &雪"),
+  Paths.file_path("docs/a b/c+d.txt"),
+  Paths.post_path(42),
+  Paths.post_path(42, "json"),
+  Paths.archive_path,
+  Paths.archive_path(2026),
+  Paths.archive_path(2026, 12, "json")
 ].each do |url|
   res = client.get(url)
   puts "round-trip #{url}: #{res.status} #{res.body}"
 end
 
+# Plain `Paths` and `::Paths` inside a Road subclass: route block, before filter, mounted class, and view
+puts "=== unqualified Paths ==="
+uclient = Road::Testing::Client.new(UnqualifiedPathsApp)
+ures = uclient.get("/checked/42")
+puts "checked: #{ures.status} header=#{ures.header("x-before-path")} #{ures.body}"
+mres = uclient.get("/sub/jump/42")
+puts "mounted: #{mres.status} #{mres.body}"
+
 # Refusals on empty/nil segments and conflicting names
 [
-  ["empty segment", -> { Road::Paths.segment("") }],
-  ["nil segment", -> { Road::Paths.segment(nil) }],
-  ["empty splat part", -> { Road::Paths.splat("a//b") }],
-  ["bad module", -> { Road::Paths.generate(PathsApp.router, "bad") }]
+  ["empty segment", -> { Road::PathHelpers.segment("") }],
+  ["nil segment", -> { Road::PathHelpers.segment(nil) }],
+  ["empty splat part", -> { Road::PathHelpers.splat("a//b") }],
+  ["bad module", -> { Road::PathHelpers.generate(PathsApp.router, "bad") }]
 ].each do |label, fn|
   begin
     fn.call
@@ -136,7 +168,7 @@ class ClashApp < Road
 end
 
 begin
-  Road::Paths.generate(ClashApp.router)
+  Road::PathHelpers.generate(ClashApp.router)
 rescue ArgumentError => e
   puts "clash: #{e.message}"
 end
