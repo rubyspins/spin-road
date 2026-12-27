@@ -163,9 +163,10 @@ class Road
     def self.render_html_routes(routes_class, model_class, plural, _fields)
       title_plural = camel(plural)
       <<~RUBY
-        # #{routes_class}: editable HTML CRUD routes mounted at /#{plural} with CSRF protection.
+        # #{routes_class}: editable HTML CRUD routes mounted at /#{plural}, refusing forms from other sites.
         # Add app authorization (for example a `before` filter) before exposing write routes publicly.
         class #{routes_class} < Road
+          same_origin_writes
           csrf_protection
 
           get "" do
@@ -493,6 +494,9 @@ class Road
 
         bad_csrf = client.request("POST", "/#{plural}", headers: authed, body: encode_form(#{create_pairs.inspect}.merge("_csrf" => "wrong")))
         check "create with wrong CSRF rejected", bad_csrf.status, 403
+
+        elsewhere = client.request("POST", "/#{plural}", headers: authed.merge("Sec-Fetch-Site" => "cross-site"), body: encode_form(#{create_pairs.inspect}.merge("_csrf" => csrf)))
+        check "create from another site rejected", elsewhere.status, 422
 
         created = client.request("POST", "/#{plural}", headers: authed, body: encode_form(#{create_pairs.inspect}.merge("_csrf" => csrf)))
         check "create redirects", created.status, 303
