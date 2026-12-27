@@ -78,7 +78,7 @@ supported.
 |---|---|---|
 | `set_cookie`, `delete_cookie` | The value is percent-encoded. Defaults: `path: "/"`, `HttpOnly`, `SameSite=Lax`. Deletion is `Max-Age=0`. A nil `domain` keeps the cookie host-only, and the domain syntax is checked before writing. | [api/cookie_domain](../probes/api/cookie_domain.rb) |
 | `cookie`, `cookies` | Parsed on first use | [api/request](../probes/api/request.rb) |
-| `sessions secret:` (`road/session`) | One cookie holding base64url(JSON) of a `Hash[String, String]`, signed with HMAC-SHA256. The secret is 32 bytes or more. It is written only when the session changed. Setting nil removes a value; saving any other non-String key or value raises. | [api/session](../probes/api/session.rb) |
+| `sessions secret:` (`road/session`) | One cookie holding base64url(JSON) of a `Hash[String, String]`, signed with HMAC-SHA256. The secret is 32 bytes or more. It is written on change, or when opted-in `renew:` is due. Renewal requires `0 < renew < max_age` in seconds and signs a server-enforced expiry. Setting nil removes a value. Saving any other non-String key or value raises. | [api/session](../probes/api/session.rb), [api/session_renewal](../probes/api/session_renewal.rb) |
 | `csrf_protection`, `csrf_token` | A per-session token, checked on unsafe methods | [api/session](../probes/api/session.rb) |
 | `server_sessions` and its helpers (`road/server_sessions`, `road/sqlite_sessions`) | An opaque cookie identifier. Login rotates the identifier. A save never brings back a revoked session. A backend failure answers 500. A signed-out session that holds only its CSRF token is not stored: the token is kept in a `<cookie>.csrf` cookie, which login and logout delete. Every `sweep_every`-th new session (100) deletes up to that many expired sessions. `Road::SQLiteSessions.new(path)`, or `.new { path }`, which resolves the path when each process first opens its connection (`install` included) and keeps it until `close`. See [sessions.md](sessions.md). | [api/server_sessions](../probes/api/server_sessions.rb), [rack/server_sessions](../probes/rack/server_sessions.rb) |
 | The `SessionStore` hooks `load_session(ctx)`, `save_session(ctx)` | **Experimental.** The names changed after 0.5.2. | [api/session](../probes/api/session.rb) |
@@ -103,7 +103,7 @@ one; [rack/request_order](../probes/rack/request_order.rb) adds the Rack layer o
 | 9 | Session save | once per request, when a step used the session, unless the answer is 5xx | a store error answers 500 |
 
 The session loads on first use, in any of steps 4 to 8, never before: a request that does not
-touch it loads nothing. A save writes a cookie only when the session changed.
+touch it loads nothing. A signed cookie is written on change or when opted-in renewal is due.
 
 **Authentication and CSRF.** The filters run in the order they are declared, so the order
 is the app's choice. Declaring the sign-in check first:

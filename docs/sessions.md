@@ -10,9 +10,47 @@ it. Saving any other type raises and the request answers 500, so store `id.to_s`
 | Setup | `sessions secret: …` | `server_sessions backend, …` |
 | Where the data is | in the cookie, signed (readable by the user) | in the backend; the cookie holds a random identifier |
 | Size | about 4 KB | 64 KiB of JSON |
-| Log out one session | clear it (an old copy of the cookie still works until `max_age`) | `logout_session`: gone on the server |
+| Log out one session | clear the browser cookie (copies keep their original validity) | `logout_session`: gone on the server |
 | Log out every device | rotate the secret (logs out everyone) | `revoke_sessions(account)` |
 | Database | none | one indexed read per request that uses the session |
+
+## Signed cookie lifetime
+
+By default Road sends a cookie when the session changes. `max_age:` sets how many
+seconds the browser keeps it after each write. Without `max_age:`, it is a browser
+session cookie. The old cookie format has no server-side expiry.
+
+To keep active sessions signed in, set `renew:` to a positive number of seconds less
+than `max_age:`.
+
+```ruby
+require "road/session"
+
+class App < Road
+  sessions secret: ENV.fetch("SESSION_SECRET"), secure: true,
+           max_age: 30 * 86_400, renew: 86_400
+end
+```
+
+In this example Road reissues a nonempty session when a request uses a cookie
+issued at least one day earlier. Session changes still write immediately, clearing the
+session deletes the cookie, and 5xx responses skip saving. Road marks responses that
+issue a timed cookie `Cache-Control: private, no-store`.
+
+Each new cookie carries a signed expiry 30 days after it was written. At that
+deadline Road reads that copy as an empty session. Regular use can extend the
+session indefinitely. Logging out clears the browser's copy. Other copies can
+still be used and renewed until their own expiry. Use server-side sessions when
+logout must revoke a session or when you need a fixed lifetime.
+
+Existing signed cookies have no timestamp. Road accepts them and upgrades each
+nonempty session the next time a request uses it and saves successfully. A copy
+of an old-format cookie remains valid while its signing secret is trusted. During
+a rolling upgrade, update all instances before enabling renewal, since older
+Road versions cannot read the timed format.
+
+Tests can pass `clock: Road::ManualClock.new(epoch_seconds)` and call
+`clock.advance(seconds)` between requests.
 
 ## Server-side sessions
 
