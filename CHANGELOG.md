@@ -16,6 +16,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- `road generate resource --html`: the generated routes declare `same_origin_writes` beside `csrf_protection`, and their test sends a form from another site.
 - Docs: `same_origin_writes`, which refuses forms sent from other sites, is described beside `csrf_protection` in [docs/sessions.md](docs/sessions.md#forms-from-other-sites).
 
 ## [0.14.1] - 2026-12-27
