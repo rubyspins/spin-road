@@ -9,6 +9,12 @@ null_origin: 422
 https_proxy: 200
 https_proxy_unnamed: 422
 cross_site_read: 200
+subdomains_false same_origin: 200
+subdomains_false other_subdomain: 422
+subdomains_false cross_site: 422
+subdomains_false own_origin_header: 200
+subdomains_false subdomain_origin_header: 422
+subdomains_false neither_header: 200
 local_path: true,true,false,false,false
 signed_ok: 42
 signed_wrong_purpose: ""

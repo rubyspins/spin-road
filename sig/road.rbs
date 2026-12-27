@@ -164,7 +164,7 @@ class Road
   # trust_proxy is false, true, :private or an Array of proxy addresses.
   def self.request_ids: (?header: String, ?trust_proxy: untyped) ?{ () -> String } -> void
   def self.method_override: (?bool enabled) -> nil
-  def self.same_origin_writes: () -> nil
+  def self.same_origin_writes: (?subdomains: bool) -> nil
   def self.log_requests: () ?{ () -> untyped } -> nil
 
   # The instrumentation observer (spin-profiler's Sink, for one), or nil.

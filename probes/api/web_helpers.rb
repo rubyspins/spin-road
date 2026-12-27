@@ -46,6 +46,24 @@ https = {"host" => "chat.example", "origin" => "https://chat.example"}
   puts "#{name}: #{client.request(verb, verb == "GET" ? "/info" : "/items/9", headers: headers).status}"
 end
 
+class OneOriginApp < Road
+  same_origin_writes subdomains: false
+
+  post("/items") { text "saved" }
+end
+
+one_origin = Road::Testing::Client.new(OneOriginApp)
+[
+  ["same_origin", {"sec-fetch-site" => "same-origin"}],
+  ["other_subdomain", {"sec-fetch-site" => "same-site"}],
+  ["cross_site", {"sec-fetch-site" => "cross-site"}],
+  ["own_origin_header", {"origin" => "http://chat.example"}],
+  ["subdomain_origin_header", {"origin" => "http://blog.chat.example"}],
+  ["neither_header", {}]
+].each do |name, headers|
+  puts "subdomains_false #{name}: #{one_origin.request("POST", "/items", headers: headers.merge("host" => "chat.example")).status}"
+end
+
 puts "local_path: #{%W[/ /rooms/1 //evil /\\evil /a\nb].map { |p| Road.local_path?(p) }.join(",")}"
 
 signer = Road::Signed.new("test-secret-key", salt: "app.signed.v1")
