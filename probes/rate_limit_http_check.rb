@@ -1,7 +1,8 @@
 # Parity check for probes/rate_limit_http.rb on CRuby and native Spinel:
 # 1. Single-threaded server (without request_ids) resolves peer lazily for client_ip.
 # 2. WORKERS=2: each worker keeps its own in-memory count (2 workers allow 2 each).
-# 3. THREADS=4: concurrent requests on one worker enforce the exact limit safely.
+# 3. THREADS=4: concurrent requests on one worker enforce the exact limit safely,
+#    and threads that make the first requests at once share one limiter.
 require "socket"
 
 SPAWNED = []
@@ -120,6 +121,7 @@ begin
     Thread.new { http_request(port, "POST", "/concurrent")[0] }
   end.map(&:value)
   puts "threaded 20 reqs (limit 5): ok=#{results.count(200)} limited=#{results.count(429)}"
+  puts "first use by 4 threads, 500 times: #{http_request(port, "GET", "/first_use")[2]}"
 ensure
   stop_server(pid)
 end

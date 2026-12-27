@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- `road/rate_limit`: with `THREADS`, requests that arrived together right after a start could each create a limiter, so a few more than the limit got through once. They now share one.
+
 ## [0.14.0] - 2026-12-26
 
 ### Added

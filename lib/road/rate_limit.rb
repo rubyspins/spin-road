@@ -152,9 +152,14 @@ class Road
     end
   end
 
+  RATE_LIMITER_LOCK = Lock.new
+  private_constant :RATE_LIMITER_LOCK
+
   class << self
+    # Locked: threads that make the first requests at once must share one limiter, or the
+    # hits counted by the others are lost.
     def rate_limiter
-      @rate_limiter ||= RateLimiter.new
+      RATE_LIMITER_LOCK.synchronize { @rate_limiter ||= RateLimiter.new }
     end
 
     # Configures the per-app in-memory rate limiter (max_keys: and optional clock: for tests).
