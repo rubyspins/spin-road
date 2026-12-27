@@ -2905,13 +2905,14 @@ end
     end
 
     # Serves the files under root at prefix: static "/assets", "public" answers
-    # GET /assets/app.css from public/app.css (HEAD too). Only regular files; a path
+    # GET /assets/app.css from public/app.css (HEAD too). Use "/" or "" for the
+    # root URL. Only regular files; a path
     # with a "..", "." or empty segment, a backslash or a NUL is a 404, and so are
     # dotfiles. Content-Type comes from the extension (MIME_TYPES, else
     # application/octet-stream). Behind a proxy or CDN, let that serve them instead.
     def static(prefix, root, cache_control: "public, max-age=3600")
       dir = root.delete_suffix("/")
-      get(Road.join(prefix, "*file")) { |file| send_file(dir, file, cache_control) }
+      get(Road.join(prefix == "/" ? "" : prefix, "*file")) { |file| send_file(dir, file, cache_control) }
     end
 
     # The response for one file under dir, or not_found!.

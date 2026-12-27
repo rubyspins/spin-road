@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- `static "/", dir` and `cached_static "/", dir` now serve files at the root URL. App routes still take precedence, and the empty prefix still works.
+
 ## [0.14.2] - 2026-12-27
 
 ### Added

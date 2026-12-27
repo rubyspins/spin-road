@@ -108,10 +108,10 @@ class Road
   end
 
   class << self
-    # Serves the files under root at prefix from memory; see the top of this file.
+    # Serves files from memory at prefix. Use "/" or "" for the root URL.
     def cached_static(prefix, root, cache_control: StaticCache::IMMUTABLE, megabytes: 32, entries: 1024)
       cache = StaticCache.new(root, megabytes, entries, cache_control)
-      get(Road.join(prefix, "*file")) { |file| cached_static_file(cache, file, cache_control) }
+      get(Road.join(prefix == "/" ? "" : prefix, "*file")) { |file| cached_static_file(cache, file, cache_control) }
       cache
     end
 

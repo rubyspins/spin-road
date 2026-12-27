@@ -11,8 +11,25 @@ class StaticApp < Road
   end
 end
 
+class RootStaticApp < Road
+  static "/", "probes/static/public"
+
+  on "/" do
+    get "notes.txt" do
+      text "app route wins over a file at the same path"
+    end
+  end
+end
+
+class EmptyPrefixStaticApp < Road
+  static "", "probes/static/public"
+end
+
 def fetch(method, target)
-  raw = StaticApp.serve(method, target, "", "", "", +"")
+  show_response(method, target, StaticApp.serve(method, target, "", "", "", +""))
+end
+
+def show_response(method, target, raw)
   sep = raw.index("\r\n\r\n")
   head = raw[0, sep].split("\r\n")
   keep = head[1..].select { |l| l.start_with?("content-type:", "content-length:", "cache-control:") }
@@ -37,4 +54,8 @@ fetch "GET", "/assets/./app.css"
 fetch "GET", "/assets//app.css"
 fetch "GET", "/assets/..%2fapp.css"
 fetch "POST", "/assets/app.css"
+show_response "GET", "/app.css", RootStaticApp.serve("GET", "/app.css", "", "", "", +"")
+show_response "HEAD", "/app.css", RootStaticApp.serve("HEAD", "/app.css", "", "", "", +"")
+show_response "GET", "/notes.txt", RootStaticApp.serve("GET", "/notes.txt", "", "", "", +"")
+show_response "GET", "/img/dot.png", EmptyPrefixStaticApp.serve("GET", "/img/dot.png", "", "", "", +"")
 puts "safe: #{Road.safe_path?("a/b.css")} #{Road.safe_path?("../x")} #{Road.safe_path?("a\\b")} #{Road.safe_path?("")} #{Road.safe_path?("a/.git/x")}"

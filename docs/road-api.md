@@ -520,6 +520,10 @@ field name through `field` and omits the raw value from its message.
 
 ## Page cache, static cache and gzip
 
+Use `static "/", "public"` to serve files directly at the root URL. The empty
+prefix works the same way. Explicit app routes take precedence over the file
+route. Both prefixes also work with `cached_static`.
+
 Require `road/page_cache` to keep rendered HTML pages in each worker's memory.
 Give `page_cache` a block that returns an Integer that changes whenever any cached
 page may change; for SQLite, `Road::SQLiteVersion` reads `PRAGMA data_version` on a

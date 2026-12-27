@@ -26,6 +26,7 @@ class CachedApp < Road
   ASSETS = cached_static "/assets", ROOT
   SMALL = cached_static "/small", ROOT, entries: 1, cache_control: "public, max-age=60"
   OFF = cached_static "/off", ROOT, megabytes: 0
+  cached_static "/", ROOT
 end
 
 KEPT = ["cache-control", "content-type", "content-length", "content-encoding", "vary", "content-range"].freeze
@@ -64,6 +65,7 @@ fetch "small first", "GET", "/small/app-0f3a9c2e.css"
 fetch "small second", "GET", "/small/img/dot-77aa00ff.png"
 puts "small kept: #{CachedApp::SMALL.count} files, #{CachedApp::SMALL.bytes} bytes"
 fetch "off", "GET", "/off/app-0f3a9c2e.css", GZIP
+fetch "root", "GET", "/app-0f3a9c2e.css"
 puts "off kept: #{CachedApp::OFF.count} files"
 
 begin

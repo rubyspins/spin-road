@@ -14,4 +14,8 @@ GET /assets/./app.css: HTTP/1.1 404 Not Found [content-length: 0] ""
 GET /assets//app.css: HTTP/1.1 404 Not Found [content-length: 0] ""
 GET /assets/..%2fapp.css: HTTP/1.1 404 Not Found [content-length: 0] ""
 POST /assets/app.css: HTTP/1.1 405 Method Not Allowed [content-length: 0] ""
+GET /app.css: HTTP/1.1 200 OK [cache-control: public, max-age=3600 | content-type: text/css; charset=utf-8 | content-length: 17] ""
+HEAD /app.css: HTTP/1.1 200 OK [cache-control: public, max-age=3600 | content-type: text/css; charset=utf-8 | content-length: 17] ""
+GET /notes.txt: HTTP/1.1 200 OK [content-type: text/plain | content-length: 43] "app route wins over a file at the same path"
+GET /img/dot.png: HTTP/1.1 200 OK [cache-control: public, max-age=3600 | content-type: image/png | content-length: 69] ""
 safe: true false false false false
