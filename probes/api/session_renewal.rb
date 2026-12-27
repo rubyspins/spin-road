@@ -6,7 +6,8 @@ RENEW_CLOCK = Road::ManualClock.new(1_800_000_000)
 LEGACY_STORE = Road::SignedCookies.new(RENEW_SECRET, "road.session", 100, true)
 
 class RenewalApp < Road
-  STORE = sessions secret: RENEW_SECRET, max_age: 100, renew: 20, secure: true, clock: RENEW_CLOCK
+  STORE = sessions secret: RENEW_SECRET, max_age: 100, renew: 20, secure: true,
+                   legacy_cutoff: 1_800_000_020, clock: RENEW_CLOCK
 
   get("/write") do
     session["n"] = (session.fetch("n", "0").to_i + 1).to_s
@@ -51,11 +52,18 @@ renewal_visit("empty session", "/read")
 renewal_visit("forged session", "/read", legacy + "x")
 renewal_visit("signed but malformed lifetime", "/read", LEGACY_STORE.encode('[1,"forever",{"n":"1"}]'))
 migrated = renewal_visit("legacy upgrades on read", "/read", legacy)
-puts "decode returns the session: #{RenewalApp::STORE.decode(migrated).inspect}"
+puts "decode returns the session: #{RenewalApp::STORE.decode(migrated) == {"n" => "1"}}"
 RENEW_CLOCK.advance(19)
 renewal_visit("one second before renewal", "/read", migrated)
 renewal_visit("nested request keeps the outer issue time", "/nested", migrated)
+renewal_visit("legacy still upgrades a second before cutoff", "/read", legacy)
 RENEW_CLOCK.advance(1)
+renewal_visit("legacy rejected at cutoff", "/read", legacy)
+puts "decode rejects legacy at cutoff: #{RenewalApp::STORE.decode(legacy).nil?}"
+no_cutoff = Road::SignedCookies.new(RENEW_SECRET, "road.session", 100, true, 20, RENEW_CLOCK)
+puts "legacy still works without a cutoff: #{no_cutoff.decode(legacy) == {"n" => "1"}}"
+immediate = Road::SignedCookies.new(RENEW_SECRET, "road.session", 100, true, 20, RENEW_CLOCK, 0)
+puts "zero cutoff rejects legacy immediately: #{immediate.decode(legacy).nil?}"
 renewal_visit("5xx skips renewal and writes", "/error", migrated)
 renewed = renewal_visit("renewal at the interval", "/read", migrated)
 renewal_visit("renewed cookie needs no immediate refresh", "/read", renewed)
@@ -82,6 +90,17 @@ end
   rescue ArgumentError => e
     puts e.message
   end
+end
+
+begin
+  Road::SignedCookies.new(RENEW_SECRET, "road.session", 100, true, nil, RENEW_CLOCK, 0)
+rescue ArgumentError => e
+  puts e.message
+end
+begin
+  Road::SignedCookies.new(RENEW_SECRET, "road.session", 100, true, 20, RENEW_CLOCK, -1)
+rescue ArgumentError => e
+  puts e.message
 end
 
 class CustomDecoder < Road::SignedCookies

@@ -65,7 +65,7 @@ class Road
   class SignedCookies < SessionStore
     LIMIT = 4000 # bytes of cookie value
 
-    def initialize(secret, name, max_age, secure, renew = nil, clock = SystemClock.new)
+    def initialize(secret, name, max_age, secure, renew = nil, clock = SystemClock.new, legacy_cutoff = nil)
       raise ArgumentError, "session secret must be at least 32 bytes" if secret.bytesize < 32
       unless renew.nil?
         unless max_age.is_a?(Integer) && max_age > 0
@@ -75,12 +75,19 @@ class Road
           raise ArgumentError, "renew must be a positive number of seconds less than max_age"
         end
       end
+      unless legacy_cutoff.nil?
+        raise ArgumentError, "legacy_cutoff requires renew" if renew.nil?
+        unless legacy_cutoff.is_a?(Integer) && legacy_cutoff >= 0
+          raise ArgumentError, "legacy_cutoff must be a nonnegative Unix timestamp in seconds"
+        end
+      end
       @secret = secret
       @name = name
       @max_age = max_age
       @secure = secure
       @renew = renew
       @clock = clock
+      @legacy_cutoff = legacy_cutoff
     end
 
     def load_session(ctx)
@@ -138,7 +145,11 @@ class Road
       json = Road.unbase64url(payload)
       return nil unless json
       data = JSON.parse(json)
-      return data if data.is_a?(Hash)
+      if data.is_a?(Hash)
+        cutoff = @legacy_cutoff
+        return nil if !cutoff.nil? && @clock.now_s >= cutoff
+        return data
+      end
       return nil unless data.is_a?(Array) && data.length == 3
 
       issued_at, expires_at, session = data
@@ -157,8 +168,10 @@ class Road
   class << self
     # Turns on signed cookie sessions for this app (and anything mounted in it).
     # renew and max_age are in seconds. Renewal requires 0 < renew < max_age.
-    def sessions(secret:, cookie: "road.session", max_age: nil, secure: false, renew: nil, clock: SystemClock.new)
-      router.store = SignedCookies.new(secret, cookie, max_age, secure, renew, clock)
+    # legacy_cutoff is the Unix timestamp when Road stops accepting untimed cookies.
+    def sessions(secret:, cookie: "road.session", max_age: nil, secure: false, renew: nil,
+                 legacy_cutoff: nil, clock: SystemClock.new)
+      router.store = SignedCookies.new(secret, cookie, max_age, secure, renew, clock, legacy_cutoff)
     end
 
     # Every POST, PUT, PATCH and DELETE must carry the session's CSRF token, in the

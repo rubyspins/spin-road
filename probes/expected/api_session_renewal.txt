@@ -3,9 +3,14 @@ empty session | HTTP/1.1 200 OK | empty | - | -
 forged session | HTTP/1.1 200 OK | empty | - | -
 signed but malformed lifetime | HTTP/1.1 200 OK | empty | - | -
 legacy upgrades on read | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMDAsMTgwMDAwMDEwMCx7Im4iOiIxIn1d.gnv-bElU-LXh8_Vp5DWlN4tCGfRGgFmzlANdT0kkYxw; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
-decode returns the session: {"n" => "1"}
+decode returns the session: true
 one second before renewal | HTTP/1.1 200 OK | 1 | - | -
 nested request keeps the outer issue time | HTTP/1.1 200 OK | 1 | - | -
+legacy still upgrades a second before cutoff | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMTksMTgwMDAwMDExOSx7Im4iOiIxIn1d.KyWHQ50Q5ueRWP5F9Azoh7b1B-uPsFQxtogHerbAgBw; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+legacy rejected at cutoff | HTTP/1.1 200 OK | empty | - | -
+decode rejects legacy at cutoff: true
+legacy still works without a cutoff: true
+zero cutoff rejects legacy immediately: true
 5xx skips renewal and writes | HTTP/1.1 500 Internal Server Error | error | - | -
 renewal at the interval | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMjAsMTgwMDAwMDEyMCx7Im4iOiIxIn1d.fNj1icfxmi4S47BAh8yGvab4QGvFCUDVjxF0OvDeyl4; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
 renewed cookie needs no immediate refresh | HTTP/1.1 200 OK | 1 | - | -
@@ -20,4 +25,6 @@ renew requires a positive max_age in seconds
 renew must be a positive number of seconds less than max_age
 renew must be a positive number of seconds less than max_age
 renew must be a positive number of seconds less than max_age
+legacy_cutoff requires renew
+legacy_cutoff must be a nonnegative Unix timestamp in seconds
 existing store can override decode: custom

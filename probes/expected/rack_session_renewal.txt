@@ -1,0 +1,5 @@
+ok initial request issued a cookie
+ok second request renewed while the first was parked
+ok parked request kept its session and issued its own renewal
+ok first replacement reads without another renewal
+ok second replacement reads without another renewal

@@ -35,7 +35,9 @@ end
 In this example Road reissues a nonempty session when a request uses a cookie
 issued at least one day earlier. Session changes still write immediately, clearing the
 session deletes the cookie, and 5xx responses skip saving. Road marks responses that
-issue a timed cookie `Cache-Control: private, no-store`.
+issue a timed cookie `Cache-Control: private, no-store`. The renewal interval applies
+to the cookie each request presents. If overlapping requests present the same cookie
+when renewal is due, both can issue a replacement.
 
 Each new cookie carries a signed expiry 30 days after it was written. At that
 deadline Road reads that copy as an empty session. Regular use can extend the
@@ -44,9 +46,14 @@ still be used and renewed until their own expiry. Use server-side sessions when
 logout must revoke a session or when you need a fixed lifetime.
 
 Existing signed cookies have no timestamp. Road accepts them and upgrades each
-nonempty session the next time a request uses it and saves successfully. A copy
-of an old-format cookie remains valid while its signing secret is trusted. During
-a rolling upgrade, update all instances before enabling renewal, since older
+nonempty session the next time a request uses it and saves successfully. Set
+`legacy_cutoff:` to a Unix timestamp in seconds to retire old-format cookies without
+rotating the signing secret. Starting at that timestamp, an untimed cookie loads as
+an empty session. Use `legacy_cutoff: 0` to reject all untimed cookies immediately.
+Timed cookies keep their own expiry. The cutoff requires `renew:` and defaults to
+`nil`, which accepts old-format cookies while the signing secret is trusted.
+
+During a rolling upgrade, update all instances before enabling renewal, since older
 Road versions cannot read the timed format.
 
 Tests can pass `clock: Road::ManualClock.new(epoch_seconds)` and call
