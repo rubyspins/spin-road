@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-27
+
 ### Added
 
 - `same_origin_writes subdomains: false` also refuses forms from your other subdomains, as Rails does.
@@ -582,7 +584,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.14.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.14.2...HEAD
+[0.14.2]: https://github.com/rubyspins/spin-road/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/rubyspins/spin-road/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rubyspins/spin-road/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rubyspins/spin-road/compare/v0.12.4...v0.13.0
