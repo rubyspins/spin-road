@@ -37,3 +37,10 @@ cd bookstore && bundle install && bundle exec road test
 | `road help [COMMAND]`, `road --version` | |
 
 Exit status: 0 on success, 1 on a refusal or failure, 2 on a usage error.
+
+## Native builds with C extensions
+
+`road build` cannot link gem C extensions. For an app with a dependency such as
+bcrypt, declare its entry point and dependencies in `spin.toml` and run
+`spin build` with Spinel's tools on your PATH. Spin Transform generates this
+manifest for converted apps that need it.
