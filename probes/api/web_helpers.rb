@@ -34,6 +34,18 @@ puts "cross_site_fetch: #{r4.status} #{r4.body}"
 r5 = client.request("PUT", "/items/9", headers: {"host" => "chat.example", "origin" => "https://evil.example"})
 puts "cross_site_origin: #{r5.status} #{r5.body}"
 
+https = {"host" => "chat.example", "origin" => "https://chat.example"}
+[
+  ["other_subdomain", "PUT", {"host" => "chat.example", "sec-fetch-site" => "same-site", "origin" => "https://blog.example"}],
+  ["neither_header", "PUT", {"host" => "chat.example"}],
+  ["null_origin", "PUT", {"host" => "chat.example", "origin" => "null"}],
+  ["https_proxy", "PUT", https.merge("x-forwarded-proto" => "https")],
+  ["https_proxy_unnamed", "PUT", https],
+  ["cross_site_read", "GET", {"host" => "chat.example", "sec-fetch-site" => "cross-site"}]
+].each do |name, verb, headers|
+  puts "#{name}: #{client.request(verb, verb == "GET" ? "/info" : "/items/9", headers: headers).status}"
+end
+
 puts "local_path: #{%W[/ /rooms/1 //evil /\\evil /a\nb].map { |p| Road.local_path?(p) }.join(",")}"
 
 signer = Road::Signed.new("test-secret-key", salt: "app.signed.v1")

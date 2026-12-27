@@ -3,6 +3,12 @@ patch: 200 PATCH 9 ids=3,4
 put: 200 PUT 9 ids=5
 cross_site_fetch: 422 {"error":"cross_site"}
 cross_site_origin: 422 {"error":"cross_site"}
+other_subdomain: 200
+neither_header: 200
+null_origin: 422
+https_proxy: 200
+https_proxy_unnamed: 422
+cross_site_read: 200
 local_path: true,true,false,false,false
 signed_ok: 42
 signed_wrong_purpose: ""
