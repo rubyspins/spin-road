@@ -79,7 +79,8 @@ supported.
 | `set_cookie`, `delete_cookie` | The value is percent-encoded. Defaults: `path: "/"`, `HttpOnly`, `SameSite=Lax`. Deletion is `Max-Age=0`. A nil `domain` keeps the cookie host-only, and the domain syntax is checked before writing. | [api/cookie_domain](../probes/api/cookie_domain.rb) |
 | `cookie`, `cookies` | Parsed on first use | [api/request](../probes/api/request.rb) |
 | `sessions secret:` (`road/session`) | One cookie holding base64url(JSON) of a `Hash[String, String]`, signed with HMAC-SHA256. The secret is 32 bytes or more. It is written only when the session changed. Setting nil removes a value; saving any other non-String key or value raises. | [api/session](../probes/api/session.rb) |
-| `csrf_protection`, `csrf_token` | A per-session token, checked on unsafe methods | [api/session](../probes/api/session.rb) |
+| `csrf_protection`, `csrf_token` | A per-session token, checked on unsafe methods: 403 without it | [api/session](../probes/api/session.rb) |
+| `same_origin_writes` | Refuses unsafe methods from other sites with 422, by `Sec-Fetch-Site`, else `Origin`. Needs no session. `same-site` and requests with neither header pass. | [api/web_helpers](../probes/api/web_helpers.rb) |
 | `server_sessions` and its helpers (`road/server_sessions`, `road/sqlite_sessions`) | An opaque cookie identifier. Login rotates the identifier. A save never brings back a revoked session. A backend failure answers 500. A signed-out session that holds only its CSRF token is not stored: the token is kept in a `<cookie>.csrf` cookie, which login and logout delete. Every `sweep_every`-th new session (100) deletes up to that many expired sessions. `Road::SQLiteSessions.new(path)`, or `.new { path }`, which resolves the path when each process first opens its connection (`install` included) and keeps it until `close`. See [sessions.md](sessions.md). | [api/server_sessions](../probes/api/server_sessions.rb), [rack/server_sessions](../probes/rack/server_sessions.rb) |
 | The `SessionStore` hooks `load_session(ctx)`, `save_session(ctx)` | **Experimental.** The names changed after 0.5.2. | [api/session](../probes/api/session.rb) |
 | OpenSSL without `road/session` | HMAC works independently. Accessing a disabled session raises. | [api/openssl_no_sessions](../probes/api/openssl_no_sessions.rb) |
@@ -96,7 +97,7 @@ one; [rack/request_order](../probes/rack/request_order.rb) adds the Rack layer o
 | 2 | Body limit (`max_body:` or `MAX_BODY` natively) | before Road's dispatch, from the request head (and as decoded bytes arrive for chunked bodies) | 413 (400 on malformed framing, 417 on unsupported `Expect`); nothing below runs, no session loads |
 | 3 | `default_headers` | written first, so later steps may change them | — |
 | 4 | `around` blocks covering the path, first declared outermost | around 5–8 | an answer without `rest.call` skips 5–8, and its after filters with them; a second `rest.call` does not run 5–8 again |
-| 5 | `before` filters covering the path, in declaration order (`csrf_protection` is one) | | `halt` (or `redirect`) skips the rest of 5 and 6 |
+| 5 | `before` filters covering the path, in declaration order (`csrf_protection` and `same_origin_writes` are two) | | `halt` (or `redirect`) skips the rest of 5 and 6 |
 | 6 | The route, or 405, or `not_found` | | `halt` and `redirect` answer; an exception invokes `error` (default 500) |
 | 7 | `after` filters covering the path, in declaration order | also after a halt, a redirect, a 404, a 405 and a 500 | — |
 | 8 | The rest of each `around` block, innermost first | | an exception invokes `error` (default 500) |
