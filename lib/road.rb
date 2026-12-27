@@ -2952,14 +2952,16 @@ end
 
     # Refuses cross-site POST/PUT/PATCH/DELETE requests using Sec-Fetch-Site (and Origin
     # for older browsers). Requests carrying neither pass so SameSite=Lax cookies and
-    # non-browser API clients still work.
-    def same_origin_writes
+    # non-browser API clients still work. Your other subdomains pass too, unless
+    # subdomains: false, which accepts only this exact origin, as Rails does.
+    def same_origin_writes(subdomains: true)
+      sites = subdomains ? %w[same-origin same-site] : %w[same-origin]
       before do
         next unless UNSAFE_METHODS.include?(request_method)
 
         site = header("sec-fetch-site").to_s
         origin = header("origin").to_s
-        allowed = site.empty? ? (origin.empty? || origin == base_url) : %w[same-origin same-site].include?(site)
+        allowed = site.empty? ? (origin.empty? || origin == base_url) : sites.include?(site)
         halt 422, {error: "cross_site"} unless allowed
       end
       nil

@@ -14,6 +14,37 @@ it. Saving any other type raises and the request answers 500, so store `id.to_s`
 | Log out every device | rotate the secret (logs out everyone) | `revoke_sessions(account)` |
 | Database | none | one indexed read per request that uses the session |
 
+## Forms from other sites
+
+Another site can post a form to yours, and the browser may send your cookies with it. Two
+checks refuse such writes (POST, PUT, PATCH and DELETE):
+
+```ruby
+class App < Road
+  sessions secret: ENV.fetch("SESSION_SECRET")
+  same_origin_writes
+  csrf_protection
+end
+```
+
+| | `same_origin_writes` | `csrf_protection` |
+|---|---|---|
+| Asks | which site the browser says the request came from | whether it carries this session's token |
+| Needs | nothing: no session, no form field | a session, and `csrf_tag` in each form or an `X-CSRF-Token` header |
+| Refuses with | 422 `{"error":"cross_site"}` | 403 `Invalid CSRF token` |
+| Lets through | your other subdomains (unless `subdomains: false`), and requests with neither header, such as `curl` | only requests with the token |
+
+An app with sessions should use both, as Rails does by default. Rails also refuses forms from
+your other subdomains: `same_origin_writes subdomains: false` does the same.
+
+`same_origin_writes` alone suits an app with no forms to put a token in, such as a JSON API called
+by its own pages. It does not sign anyone in: check that separately.
+
+It reads `Sec-Fetch-Site` and allows `same-origin` and, unless `subdomains: false`, `same-site`. Browsers leave that header out
+on plain HTTP, except on localhost, and old ones never send it. Then `Origin` must equal the app's own
+address (`base_url`), so a proxy that ends HTTPS must pass on `Host` and set
+`X-Forwarded-Proto: https`, or those browsers get a 422. Probe: `probes/api/web_helpers.rb`.
+
 ## Server-side sessions
 
 ```ruby
