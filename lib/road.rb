@@ -2078,6 +2078,7 @@ end
           s_store = ctx.store
           s_sess = ctx.session
           s_json = ctx.session_json
+          s_issued = ctx.session_issued_at
           s_sid = ctx.session_id
           s_acc = ctx.session_account
           s_obs = ctx.observer
@@ -2095,6 +2096,7 @@ end
             ctx.store = s_store
             ctx.session = s_sess
             ctx.session_json = s_json
+            ctx.session_issued_at = s_issued
             ctx.session_id = s_sid
             ctx.session_account = s_acc
             ctx.observer = s_obs
@@ -2135,6 +2137,7 @@ end
       store = @store
       ctx.store = store
       ctx.session = nil
+      ctx.session_issued_at = -1
       ctx.session_id = ""
       ctx.session_account = ""
       ctx.flash = nil
@@ -2697,7 +2700,8 @@ end
   class Context
     # session_id and session_account belong to server-side stores (road/server_sessions):
     # the cookie's identifier and the account the session was logged in to, "" for none.
-    attr_accessor :req, :res, :store, :session, :session_json, :session_id, :session_account,
+    # session_issued_at belongs to signed cookies. A negative value means no timestamp.
+    attr_accessor :req, :res, :store, :session, :session_json, :session_issued_at, :session_id, :session_account,
                   :observer, :observer_router, :request_outcome, :outer, :flash, :locale, :request_id, :memo
 
     def initialize
@@ -2708,6 +2712,7 @@ end
       @store = NO_SESSIONS
       @session = nil
       @session_json = ""
+      @session_issued_at = -1
       @session_id = ""
       @session_account = ""
       @observer = nil
@@ -2758,6 +2763,11 @@ end
     def session_json = current.session_json
     def session_json=(value)
       current.session_json = value
+    end
+
+    def session_issued_at = current.session_issued_at
+    def session_issued_at=(value)
+      current.session_issued_at = value
     end
 
     def session_id = current.session_id

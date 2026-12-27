@@ -86,22 +86,6 @@ class Road
     end
   end
 
-  class SystemClock
-    def now_s = Time.now.to_i
-  end
-
-  # A clock that stands still until moved, for tests.
-  class ManualClock
-    attr_reader :now_s
-
-    def initialize(now_s) = @now_s = now_s
-
-    def advance(seconds)
-      @now_s += seconds
-      self
-    end
-  end
-
   # Sessions in this process's memory: lost on restart, not shared between workers.
   class MemorySessions
     def initialize

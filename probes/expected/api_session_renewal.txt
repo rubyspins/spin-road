@@ -1,0 +1,30 @@
+no session use | HTTP/1.1 200 OK | no session | - | -
+empty session | HTTP/1.1 200 OK | empty | - | -
+forged session | HTTP/1.1 200 OK | empty | - | -
+signed but malformed lifetime | HTTP/1.1 200 OK | empty | - | -
+legacy upgrades on read | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMDAsMTgwMDAwMDEwMCx7Im4iOiIxIn1d.gnv-bElU-LXh8_Vp5DWlN4tCGfRGgFmzlANdT0kkYxw; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+decode returns the session: true
+one second before renewal | HTTP/1.1 200 OK | 1 | - | -
+nested request keeps the outer issue time | HTTP/1.1 200 OK | 1 | - | -
+legacy still upgrades a second before cutoff | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMTksMTgwMDAwMDExOSx7Im4iOiIxIn1d.KyWHQ50Q5ueRWP5F9Azoh7b1B-uPsFQxtogHerbAgBw; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+legacy rejected at cutoff | HTTP/1.1 200 OK | empty | - | -
+decode rejects legacy at cutoff: true
+legacy still works without a cutoff: true
+zero cutoff rejects legacy immediately: true
+5xx skips renewal and writes | HTTP/1.1 500 Internal Server Error | error | - | -
+renewal at the interval | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAwMjAsMTgwMDAwMDEyMCx7Im4iOiIxIn1d.fNj1icfxmi4S47BAh8yGvab4QGvFCUDVjxF0OvDeyl4; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+renewed cookie needs no immediate refresh | HTTP/1.1 200 OK | 1 | - | -
+changes save inside the interval | HTTP/1.1 200 OK | 2 | set-cookie: road.session=WzE4MDAwMDAwMjEsMTgwMDAwMDEyMSx7Im4iOiIyIn1d.Y6F604D2LKcH796gvxEBZ85dmtVd-0D7VWr8BhdTexg; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+clear deletes the cookie | HTTP/1.1 200 OK | cleared | set-cookie: road.session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax | -
+old copy expires at its own deadline | HTTP/1.1 200 OK | empty | - | -
+renewed copy outlives the old deadline | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAxMDAsMTgwMDAwMDIwMCx7Im4iOiIxIn1d.rLVLJwJMvqEPM5ku88xD4mWSJmI_iCOUH0jJlGYcN0k; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+renewed copy also expires at its deadline | HTTP/1.1 200 OK | empty | - | -
+active copy still works | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAxMjAsMTgwMDAwMDIyMCx7Im4iOiIxIn1d.Kv1MzH6dYujf0m5isEnkIOq7sJTqjSASgbAastOCTQk; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+expired cookie can start a fresh session | HTTP/1.1 200 OK | 1 | set-cookie: road.session=WzE4MDAwMDAyMDAsMTgwMDAwMDMwMCx7Im4iOiIxIn1d.JokJpWm0PBIn9OMcI5HLk-eKR-BXHyML2LSYW3t7ENg; Path=/; Max-Age=100; HttpOnly; SameSite=Lax; Secure | cache-control: private, no-store
+renew requires a positive max_age in seconds
+renew must be a positive number of seconds less than max_age
+renew must be a positive number of seconds less than max_age
+renew must be a positive number of seconds less than max_age
+legacy_cutoff requires renew
+legacy_cutoff must be a nonnegative Unix timestamp in seconds
+existing store can override decode: custom

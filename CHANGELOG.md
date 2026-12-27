@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `road/session`: opt-in `renew:` reissues an active signed cookie at a configurable interval. New cookies carry a server-enforced expiry, and existing cookies upgrade on use. Set `legacy_cutoff:` to retire untimed cookies on a chosen date.
+
 ## [0.14.2] - 2026-12-27
 
 ### Added
