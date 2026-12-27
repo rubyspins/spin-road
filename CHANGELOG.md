@@ -14,6 +14,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `road/session`: opt-in `renew:` reissues an active signed cookie at a configurable interval. New cookies carry a server-enforced expiry, and existing cookies upgrade on use. Set `legacy_cutoff:` to retire untimed cookies on a chosen date.
 
+### Fixed
+
+- `static "/", dir` and `cached_static "/", dir` now serve files at the root URL. App routes still take precedence, and the empty prefix still works.
+
 ## [0.14.2] - 2026-12-27
 
 ### Added
