@@ -22,7 +22,7 @@ class Road
     SUCCESS = 0
     FAILURE = 1
     USAGE = 2
-    BUILTIN = ["doctor", "help", "task", "version"].freeze
+    BUILTIN = %w[doctor help task version].freeze
 
     # A named command or task: action.call(args) returns the exit status.
     class Entry
@@ -63,10 +63,9 @@ class Road
 
     # A top-level command; the name may have several words ("db status").
     def command(name, summary, &action)
-      if BUILTIN.include?(name.split(" ").first.to_s)
-        raise ArgumentError, "#{@program}: command #{name.inspect} would shadow a built-in command"
-      end
+      raise ArgumentError, "#{@program}: command #{name.inspect} would shadow a built-in command" if BUILTIN.include?(name.split(" ").first.to_s)
       raise ArgumentError, "#{@program}: command #{name.inspect} is already defined" if named(@commands, name)
+
       @commands << Entry.new(name, summary, action)
       self
     end
@@ -74,6 +73,7 @@ class Road
     # The command that runs when the program gets no arguments.
     def default(name)
       raise ArgumentError, "#{@program}: no command #{name.inspect} to make the default" unless named(@commands, name)
+
       @default = name
       self
     end
@@ -83,6 +83,7 @@ class Road
       if name.include?(" ") || name == "list" || named(@tasks, name)
         raise ArgumentError, "#{@program}: task #{name.inspect} is already defined or not allowed"
       end
+
       @tasks << Entry.new(name, summary, action)
       self
     end
@@ -138,6 +139,7 @@ class Road
     def run(argv)
       if argv.empty?
         return usage("no command given") if @default.empty?
+
         return named(@commands, @default).call([])
       end
       first = argv[0]
@@ -145,20 +147,24 @@ class Road
       case first
       when "help", "--help", "-h"
         return usage("help takes no arguments") unless rest.empty?
+
         $stdout.puts help_text
         SUCCESS
       when "version", "--version"
         return usage("version takes no arguments") unless rest.empty?
+
         $stdout.puts version_text
         SUCCESS
       when "doctor"
         return usage("doctor takes no arguments") unless rest.empty?
+
         doctor
       when "task"
         run_task(rest)
       else
         entry = match(argv)
         return usage("unknown command: #{argv.join(" ")}") unless entry
+
         entry.call(argv.drop(entry.words.length))
       end
     end
@@ -174,9 +180,7 @@ class Road
     end
 
     # The documented fields. runtime differs between CRuby and a native build.
-    def version_text
-      "#{@program} #{@revision}\nroad #{Road::VERSION}\nruntime #{runtime}\nspinel-pin #{Road::SPINEL}"
-    end
+    def version_text = "#{@program} #{@revision}\nroad #{Road::VERSION}\nruntime #{runtime}\nspinel-pin #{Road::SPINEL}"
 
     private
 
@@ -210,8 +214,10 @@ class Road
 
     def run_task(args)
       return usage("task needs a name; #{@program} task list shows them") if args.empty?
+
       if args[0] == "list"
         return usage("task list takes no arguments") unless args.length == 1
+
         if @tasks.empty?
           $stdout.puts "no tasks"
         else
@@ -221,12 +227,13 @@ class Road
       end
       entry = named(@tasks, args[0])
       return usage("unknown task: #{args[0]}") unless entry
+
       entry.call(args.drop(1))
     end
 
     def usage(problem)
-      $stderr.puts "#{@program}: #{problem}"
-      $stderr.puts "Run '#{@program} help' for usage."
+      warn "#{@program}: #{problem}"
+      warn "Run '#{@program} help' for usage."
       USAGE
     end
 
@@ -236,6 +243,7 @@ class Road
       @commands.each do |c|
         n = c.words.length
         next if n > argv.length || argv.take(n) != c.words
+
         best = c if best.nil? || n > best.words.length
       end
       best

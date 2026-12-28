@@ -8,8 +8,8 @@ require "timeout"
 def ask(sock, seconds = 5)
   sock.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n")
   sock.wait_readable(seconds) ? sock.readpartial(500)[/\d{3}/] : "no answer"
-rescue SystemCallError, EOFError => error
-  error.class.name
+rescue SystemCallError, EOFError => e
+  e.class.name
 end
 
 def cpu_seconds(pid)
@@ -17,10 +17,10 @@ def cpu_seconds(pid)
   minutes.to_i * 60 + seconds.to_f
 end
 
-[{"THREADS" => "0"}, {"THREADS" => "2"}, {"THREADS" => "0", "ROAD_TRANSPORT" => "select"}].each do |settings|
+[{ "THREADS" => "0" }, { "THREADS" => "2" }, { "THREADS" => "0", "ROAD_TRANSPORT" => "select" }].each do |settings|
   port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
   log = Tempfile.new("open-files")
-  env = {"PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "IDLE_TIMEOUT" => "30"}.merge(settings)
+  env = { "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "IDLE_TIMEOUT" => "30" }.merge(settings)
   pid = Process.spawn(env, *ARGV, out: File::NULL, err: log.path, rlimit_nofile: 60)
   first = Timeout.timeout(10) do
     TCPSocket.new("127.0.0.1", port)
@@ -41,11 +41,20 @@ end
   20.times do
     answer = ask(TCPSocket.new("127.0.0.1", port))
     break if answer == "200"
+
     sleep 0.1
   end
   puts "  after they left: #{answer}"
   puts "  said #{File.read(log.path).scan("no open files left").length} time"
 ensure
-  Process.kill("TERM", pid) rescue nil
-  Process.wait(pid) rescue nil
+  begin
+    Process.kill("TERM", pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid)
+  rescue StandardError
+    nil
+  end
 end

@@ -54,19 +54,17 @@ OUT = if EDGE then ROOT / "build/edge"
 EXPECTED = ROOT / "probes/expected"
 BUNDLE = ENV.fetch("PROBE_BUNDLE", "1") != "0"
 SPIN = if EDGE
-  Pathname(ENV.fetch("SPINEL_EDGE_ROOT", (ROOT.parent / "spinel-edge").to_s)).expand_path
-else
-  Pathname(ENV.fetch("SPINEL_ROOT", (ROOT.parent / "spinel").to_s)).expand_path
-end
+         Pathname(ENV.fetch("SPINEL_EDGE_ROOT", (ROOT.parent / "spinel-edge").to_s)).expand_path
+       else
+         Pathname(ENV.fetch("SPINEL_ROOT", (ROOT.parent / "spinel").to_s)).expand_path
+       end
 REV = Road::SPINEL # lib/road/version.rb
 EDGE_BRANCH = "master"
 EDGE_BUILD_SECONDS = 1200
 COMPILE_SECONDS = 30
 DIAGNOSTIC_WORDS = %w[error cannot unsupported refusal].freeze
 
-def monotonic
-  Process.clock_gettime(Process::CLOCK_MONOTONIC)
-end
+def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
 def capture(*args)
   out = IO.popen(args.map(&:to_s), chdir: ROOT.to_s, &:read)
@@ -79,9 +77,9 @@ end
 def run(args, log, timeout, env = {})
   start = monotonic
   # Probe scripts are entry points too: their text is UTF-8 under any locale.
-  env = {"RUBYOPT" => [ENV["RUBYOPT"], "-EUTF-8"].compact.join(" ")}.merge(env)
+  env = { "RUBYOPT" => [ENV["RUBYOPT"], "-EUTF-8"].compact.join(" ") }.merge(env)
   pid = Process.spawn(env, *args.map(&:to_s), chdir: ROOT.to_s, out: log.to_s,
-                      err: [:child, :out], pgroup: true)
+    err: %i[child out], pgroup: true)
   status = nil
   deadline = start + timeout
   while status.nil? && monotonic < deadline
@@ -91,7 +89,11 @@ def run(args, log, timeout, env = {})
   if status
     result = status.success? ? "pass" : "failure"
   else
-    Process.kill("KILL", -pid) rescue nil
+    begin
+      Process.kill("KILL", -pid)
+    rescue StandardError
+      nil
+    end
     Process.wait(pid)
     result = "timeout"
   end
@@ -100,8 +102,8 @@ def run(args, log, timeout, env = {})
     !s.include?("warning:") && DIAGNOSTIC_WORDS.any? { |k| s.downcase.include?(k) }
   end
   diagnostic = "Exceeded #{timeout}-second budget" if result == "timeout"
-  {"status" => result, "seconds" => (monotonic - start).round(3),
-   "diagnostic" => diagnostic || lines.last || "", "log" => log.relative_path_from(ROOT).to_s}
+  { "status" => result, "seconds" => (monotonic - start).round(3),
+   "diagnostic" => diagnostic || lines.last || "", "log" => log.relative_path_from(ROOT).to_s }
 end
 
 def verify(args, name, expected, env = {}, timeout = 60)
@@ -160,7 +162,7 @@ class Builds
           result = begin
             compile_probe(source, "road-#{name}")
           rescue StandardError => e
-            [OUT / "road-#{name}", {"status" => "failure", "diagnostic" => "#{e.class}: #{e.message}"}]
+            [OUT / "road-#{name}", { "status" => "failure", "diagnostic" => "#{e.class}: #{e.message}" }]
           end
           @lock.synchronize do
             @done[name] = result
@@ -183,7 +185,7 @@ end
 # Road parity: each probe runs on CRuby, compiles natively, and the native output must
 # equal the CRuby output byte for byte. ruby_args and native_args build the commands;
 # native_args receives the compiled binary.
-def bundled_ruby = BUNDLE ? ["bundle", "exec", "ruby"] : [RbConfig.ruby]
+def bundled_ruby = BUNDLE ? %w[bundle exec ruby] : [RbConfig.ruby]
 
 PARITY = [
   ["road", "probes/road/probe.rb", ->(src) { [*bundled_ruby, src] }, ->(bin) { [bin] }],
@@ -227,6 +229,9 @@ PARITY = [
   ["concurrency", "probes/concurrency.rb",
    ->(src) { [RbConfig.ruby, "probes/concurrency_check.rb", RbConfig.ruby, src] },
    ->(bin) { [RbConfig.ruby, "probes/concurrency_check.rb", bin] }],
+  ["closed_connections", "probes/closed_connections.rb",
+   ->(src) { [RbConfig.ruby, "probes/closed_connections_check.rb", RbConfig.ruby, src] },
+   ->(bin) { [RbConfig.ruby, "probes/closed_connections_check.rb", bin] }],
   ["loop_cache", "probes/loop_cache.rb",
    ->(src) { [RbConfig.ruby, "probes/loop_cache_check.rb", RbConfig.ruby, src] },
    ->(bin) { [RbConfig.ruby, "probes/loop_cache_check.rb", bin] }],
@@ -271,13 +276,12 @@ RUBY_PROBES = %w[rack tools].flat_map do |kind|
   end
 end.freeze
 
-def normalized(text)
-  text.gsub(Road::SPINEL, "<spinel-pin>").gsub(/(?<![\d.])#{Regexp.escape(Road::VERSION)}(?![\d.])/, "<road-version>")
-end
+def normalized(text) = text.gsub(Road::SPINEL, "<spinel-pin>").gsub(/(?<![\d.])#{Regexp.escape(Road::VERSION)}(?![\d.])/o, "<road-version>")
 
 # Compares a passing CRuby run with probes/expected/NAME.txt (or records it).
 def expect(result, name, log)
   return result unless result["status"] == "pass"
+
   file = EXPECTED / "#{name}.txt"
   actual = normalized(File.binread(log))
   if RECORD
@@ -304,7 +308,8 @@ def stale_expected(matrix)
   Dir[(EXPECTED / "*.txt").to_s].sort.each do |file|
     name = File.basename(file, ".txt")
     next if names.include?(name)
-    matrix["expected/#{name}"] = {"status" => "failure", "diagnostic" => "#{file.sub("#{ROOT}/", "")} has no probe"}
+
+    matrix["expected/#{name}"] = { "status" => "failure", "diagnostic" => "#{file.sub("#{ROOT}/", "")} has no probe" }
   end
 end
 
@@ -323,7 +328,7 @@ def parity(matrix)
     log = OUT / "views-#{dir.tr("/", "_")}.log"
     # With no locale and no -EUTF-8: the generated file must not depend on who runs
     # road-views (String#inspect escaped every non-ASCII character under LANG=C).
-    c_locale = {"LC_ALL" => "C", "LANG" => nil, "LC_CTYPE" => nil, "RUBYOPT" => ENV["RUBYOPT"]}
+    c_locale = { "LC_ALL" => "C", "LANG" => nil, "LC_CTYPE" => nil, "RUBYOPT" => ENV["RUBYOPT"] }
     matrix["generated/#{dir}"] = run([RbConfig.ruby, "bin/road-views", "--check", dir], log, 30, c_locale)
   end
   builds = RUBY_ONLY ? nil : Builds.new(PARITY.map { |name, path| [name, ROOT / path] })
@@ -332,9 +337,11 @@ def parity(matrix)
     ruby_log = OUT / "ruby-#{name}.log"
     matrix["ruby/#{name}"] = expect(run(ruby_args.call(source), ruby_log, 60), name, ruby_log)
     next if RUBY_ONLY
+
     binary, build = builds.wait(name)
-    matrix["native/#{name}"] = {"build" => build, "status" => build["status"]}
+    matrix["native/#{name}"] = { "build" => build, "status" => build["status"] }
     next if build["status"] != "pass" || matrix["ruby/#{name}"]["status"] != "pass"
+
     result = verify(native_args.call(binary), "native-#{name}", File.binread(ruby_log))
     matrix["native/#{name}"].update("run" => result, "status" => result["status"])
   end
@@ -347,10 +354,11 @@ def c_package(matrix)
   dir.rmtree if dir.exist?
   FileUtils.cp_r(ROOT / "probes/c_package", dir)
   binary = dir / "answer app"
-  env = {"SPINEL_ROOT" => SPIN.to_s, "SPIN_NATIVE_CACHE" => (dir / "cache").to_s}
+  env = { "SPINEL_ROOT" => SPIN.to_s, "SPIN_NATIVE_CACHE" => (dir / "cache").to_s }
   build = run([*bundled_ruby, ROOT / "bin/road-build", dir / "app/server.rb", "-o", binary], OUT / "c_package.build.log", 90, env)
-  matrix["native/c_package"] = {"build" => build, "status" => build["status"]}
+  matrix["native/c_package"] = { "build" => build, "status" => build["status"] }
   return unless build["status"] == "pass"
+
   result = verify(["env", binary], "native-c_package", "42\n") # a lone path with a space would go to the shell
   matrix["native/c_package"].update("run" => result, "status" => result["status"])
 end
@@ -358,8 +366,8 @@ end
 # Moves the edge checkout to upstream master and rebuilds the compiler; returns the revision.
 def update_edge
   unless (SPIN / ".git").exist?
-    abort "No Spinel checkout at #{SPIN}. Create one, for example:\n" \
-          "  git -C ../spinel-head worktree add --detach #{SPIN}\n" \
+    abort "No Spinel checkout at #{SPIN}. Create one, for example:\n  " \
+          "git -C ../spinel-head worktree add --detach #{SPIN}\n" \
           "or set SPINEL_EDGE_ROOT to another checkout that only the canary uses."
   end
   capture("git", "-C", SPIN, "fetch", "--quiet", "origin", EDGE_BRANCH)
@@ -390,19 +398,19 @@ def version_check
             elsif dev then nil
             elsif version != newest then "Road::VERSION #{version} but CHANGELOG's newest dated release is #{newest.inspect}"
             end
-  {"status" => problem ? "failure" : "pass", "diagnostic" => problem || "Road::VERSION #{version}"}
+  { "status" => problem ? "failure" : "pass", "diagnostic" => problem || "Road::VERSION #{version}" }
 end
 
 # The spin-off range, the lockfile and the files that repeat them agree.
 def spinoff_check
   out, status = Open3.capture2e(RbConfig.ruby, (ROOT / "bin/spinoff-check").to_s)
-  {"status" => status.success? ? "pass" : "failure", "diagnostic" => out.strip}
+  { "status" => status.success? ? "pass" : "failure", "diagnostic" => out.strip }
 end
 
 def ruby_only_main
   matrix = {}
-  report = {"platform" => capture("uname", "-srm"), "ruby" => RUBY_DESCRIPTION, "mode" => "ruby-only",
-            "bundle" => BUNDLE, "checks" => matrix}
+  report = { "platform" => capture("uname", "-srm"), "ruby" => RUBY_DESCRIPTION, "mode" => "ruby-only",
+            "bundle" => BUNDLE, "checks" => matrix }
   matrix["meta/version"] = version_check
   matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
@@ -416,13 +424,14 @@ end
 
 def main
   return ruby_only_main if RUBY_ONLY
+
   rev = EDGE ? update_edge : REV
   abort "Set SPINEL_ROOT to a checkout at #{REV}" if capture("git", "-C", SPIN, "rev-parse", "HEAD") != rev
   compiler_version = capture(SPIN / "bin/spinel", "--version")
   abort "Rebuild bin/spinel from the checkout at #{rev[0, 9]}" unless compiler_version.include?(rev[0, 8])
   matrix = {}
-  report = {"platform" => capture("uname", "-srm"), "ruby" => capture("ruby", "-v"), "spinel" => rev, "jobs" => JOBS,
-            "pinned" => REV, "edge" => EDGE, "rbs" => RBS, "compiler" => compiler_version, "checks" => matrix}
+  report = { "platform" => capture("uname", "-srm"), "ruby" => capture("ruby", "-v"), "spinel" => rev, "jobs" => JOBS,
+            "pinned" => REV, "edge" => EDGE, "rbs" => RBS, "compiler" => compiler_version, "checks" => matrix }
   matrix["meta/version"] = version_check
   matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
@@ -431,7 +440,7 @@ def main
   stale_expected(matrix)
   puts JSON.pretty_generate(report)
   failing = matrix.reject { |_, v| v["status"] == "pass" }.keys
-  warn "#{EDGE ? "edge" : "pinned"}#{RBS ? " with sig/" : ""} #{compiler_version}: " \
+  warn "#{EDGE ? "edge" : "pinned"}#{" with sig/" if RBS} #{compiler_version}: " \
        "#{failing.empty? ? "all #{matrix.size} checks pass" : "failing #{failing.join(", ")}"}"
   failing.empty? ? 0 : 1
 end

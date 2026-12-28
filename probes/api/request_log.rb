@@ -49,5 +49,5 @@ show(LoggedApp, "POST /halt", "POST", "/halt")
 show(LoggedApp, "GET /boom", "GET", "/boom")
 show(LoggedApp, "HEAD /", "HEAD", "/")
 show(QuietApp, "GET / (not logged)", "GET", "/")
-status, _headers, _parts = LoggedApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/posts/9", "QUERY_STRING" => ""})
+status, _headers, _parts = LoggedApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/posts/9", "QUERY_STRING" => "" })
 puts "rack GET /posts/9: #{status}"

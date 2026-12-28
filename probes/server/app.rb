@@ -27,7 +27,7 @@ class LimitsApp < Road
     source = Road::Chunks.new(held, file.path)
     sum = 0
     while (chunk = source.read)
-      chunk.each_byte { |b| sum = (sum + b) % 4294967296 }
+      chunk.each_byte { |b| sum = (sum + b) % 4_294_967_296 }
     end
     saved = file.save_as("#{ENV.fetch("SAVE_DIR", "build")}/#{file.filename}")
     mode = format("%o", File.stat(saved).mode & 0o777)
@@ -42,7 +42,7 @@ class LimitsApp < Road
   # Streams mb MiB of freshly allocated 64 KiB chunks without holding the body in memory.
   get "/stream/:mb" do |mb|
     chunks = mb.to_i * 16
-    pad = "x" * 65500
+    pad = "x" * 65_500
     stream("application/octet-stream") do |out|
       i = 0
       while i < chunks
@@ -77,7 +77,11 @@ class ListedIdApp < Road
 end
 
 mode = ENV.fetch("REQUEST_IDS", "")
-handler = mode == "private" ? PrivateIdApp.handler : (mode == "list" ? ListedIdApp.handler : LimitsApp.handler)
+handler = if mode == "private"
+            PrivateIdApp.handler
+          else
+            (mode == "list" ? ListedIdApp.handler : LimitsApp.handler)
+          end
 server = Road::Server.from_env(handler)
 if ENV["JOB_LOG"]
   server.every(0.2) { Jobs.slow }

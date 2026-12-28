@@ -13,12 +13,12 @@ if RUBY_ENGINE == "spinel"
   module RoadZlib
     ffi_lib "z"
     # Fields of zlib's own z_stream. Its layout and their types come from zlib.h.
-    ffi_struct :z_stream, [[:avail_in, :uint32], [:avail_out, :uint32]], "zlib.h"
-    ffi_func :deflateBound, [:ptr, :long], :long
-    ffi_func :deflateSetDictionary, [:ptr, :binstr, :uint32], :int
+    ffi_struct :z_stream, [%i[avail_in uint32], %i[avail_out uint32]], "zlib.h"
+    ffi_func :deflateBound, %i[ptr long], :long
+    ffi_func :deflateSetDictionary, %i[ptr binstr uint32], :int
     ffi_func :deflateEnd, [:ptr], :int
-    ffi_func :crc32_z, [:long, :binstr, :size_t], :long
-    ffi_func :crc32_combine, [:long, :long, :long], :long
+    ffi_func :crc32_z, %i[long binstr size_t], :long
+    ffi_func :crc32_combine, %i[long long long], :long
     ffi_func :free, [:ptr], :void
 
     # deflateInit2 is a macro, and deflate reads its text and output through the struct.
@@ -37,8 +37,8 @@ if RUBY_ENGINE == "spinel"
         return rc;
       }
     C
-    ffi_func :road_z_init, [:ptr, :int, :int], :int
-    ffi_func :road_z_deflate, [:ptr, :binstr, :ptr, :int], :int
+    ffi_func :road_z_init, %i[ptr int int], :int
+    ffi_func :road_z_deflate, %i[ptr binstr ptr int], :int
 
     OK = 0
     STREAM_END = 1
@@ -57,20 +57,25 @@ if RUBY_ENGINE == "spinel"
 
     def self.deflate(text, dict, level, window, flush, done)
       return "" if text.bytesize > MAX
+
       stream = RoadZlib.z_stream_new
       open = false
       begin
         return "" unless RoadZlib.road_z_init(stream, level, window) == OK
+
         open = true
         return "" if dict && !dict.empty? && RoadZlib.deflateSetDictionary(stream, dict, dict.bytesize) != OK
+
         room = RoadZlib.deflateBound(stream, text.bytesize) + 16 # the flush marker
         return "" if room > MAX
+
         out = IO::Buffer.new(room)
         RoadZlib.z_stream_set_avail_in(stream, text.bytesize)
         RoadZlib.z_stream_set_avail_out(stream, room)
         # Spinel copies text for each native call, so it goes to zlib once.
         rc = RoadZlib.road_z_deflate(stream, text, out, flush)
         return "" unless rc == done && RoadZlib.z_stream_get_avail_in(stream) == 0
+
         out.set_value(:U8, 9, UNIX) if window == GZIP # the same system byte everywhere, as in HEADER
         out.get_string(0, room - RoadZlib.z_stream_get_avail_out(stream))
       ensure
@@ -108,6 +113,7 @@ class Road
     # reach into what comes right before this block in the spliced stream.
     def self.deflate_block(text, dict = nil)
       return "".b if text.empty?
+
       if RUBY_ENGINE == "spinel"
         dict = dict.byteslice(dict.bytesize - WINDOW, WINDOW) if dict && dict.bytesize > WINDOW
         RoadZlib.block(text, dict, LEVEL)
@@ -126,6 +132,7 @@ class Road
     # Unsigned 32-bit CRC-32 of text.
     def self.crc32(text)
       return 0 if text.empty?
+
       if RUBY_ENGINE == "spinel"
         RoadZlib.crc32_z(0, text, text.bytesize)
       else
@@ -136,6 +143,7 @@ class Road
     # Combines crc1 and crc2 where crc2 covers len2 bytes following crc1's bytes.
     def self.crc32_combine(crc1, crc2, len2)
       return crc1 if len2 <= 0
+
       if RUBY_ENGINE == "spinel"
         RoadZlib.crc32_combine(crc1, crc2, len2)
       else
@@ -144,9 +152,7 @@ class Road
     end
 
     # The 8-byte gzip trailer (CRC-32 and uncompressed size mod 2^32).
-    def self.trailer(crc, size)
-      [crc & 0xffffffff, size & 0xffffffff].pack("VV")
-    end
+    def self.trailer(crc, size) = [crc & 0xffffffff, size & 0xffffffff].pack("VV")
 
     # Whether an Accept-Encoding field takes gzip: named, or "*", without q=0. A named
     # gzip decides over "*".
@@ -156,12 +162,14 @@ class Road
         pieces = part.split(";")
         name = pieces.first.to_s.strip.downcase
         next unless name == "gzip" || name == "*"
+
         wanted = true
         pieces.drop(1).each do |param|
           param = param.strip
           wanted = param.delete_prefix("q=").to_f > 0 if param.start_with?("q=")
         end
         return wanted if name == "gzip"
+
         star = wanted
       end
       star

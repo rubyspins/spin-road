@@ -6,11 +6,9 @@ pid = Process.spawn({ "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "
 begin
   sock = Timeout.timeout(5) do
     loop do
-      begin
-        break TCPSocket.new("127.0.0.1", port)
-      rescue Errno::ECONNREFUSED
-        sleep 0.025
-      end
+      break TCPSocket.new("127.0.0.1", port)
+    rescue Errno::ECONNREFUSED
+      sleep 0.025
     end
   end
 
@@ -41,11 +39,14 @@ begin
     end
 
     raise "missing open callback" unless receive_frame(sock) == [129, "opened"]
+
     send_frame(sock, 2, "\0" * 127)
     send_frame(sock, 137, "ping")
     raise "no pong" unless receive_frame(sock) == [138, "ping"]
+
     send_frame(sock, 128, "\xFF".b)
     raise "fragmented echo did not preserve bytes" unless receive_frame(sock) == [130, "\0" * 127 + "\xFF".b]
+
     send_frame(sock, 136, [1000].pack("n"))
     raise "no close handshake" unless receive_frame(sock) == [136, [1000].pack("n")] && sock.read(1).nil?
 
@@ -67,13 +68,15 @@ begin
           hdrs << line.chomp
         end
         raise "expected 101: #{hdrs.inspect}" unless hdrs.include?("HTTP/1.1 101 Switching Protocols")
+
         if expected_hdr
           raise "missing #{expected_hdr}: #{hdrs.inspect}" unless hdrs.include?(expected_hdr)
-        else
-          raise "unexpected protocol header: #{hdrs.inspect}" if hdrs.any? { |h| h.start_with?("sec-websocket-protocol:") }
+        elsif hdrs.any? { |h| h.start_with?("sec-websocket-protocol:") }
+          raise "unexpected protocol header: #{hdrs.inspect}"
         end
         got = receive_frame(s2)
         raise "expected #{expected_frame.inspect}, got #{got.inspect}" unless got == [129, expected_frame]
+
         send_frame(s2, 136, [1000].pack("n"))
         receive_frame(s2)
       ensure

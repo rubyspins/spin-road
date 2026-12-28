@@ -230,18 +230,25 @@ puts "same token: #{visit(SiteA, "GET", "/form", gina.header)[2] == gina_token}"
 step("gina logout with a wrong token", SiteA, "POST", "/logout", gina, "_csrf=#{"b" * 43}")
 step("gina logout with her token", SiteA, "POST", "/logout", gina, "_csrf=#{gina_token}")
 step("a forged csrf cookie is just a token", SiteA, "POST", "/logout",
-     Jar.new.tap { |j| j.put("road.sid.csrf", "not-a-token") }, "_csrf=not-a-token")
+  Jar.new.tap { |j| j.put("road.sid.csrf", "not-a-token") }, "_csrf=not-a-token")
 
 # Every sweep_every-th new session deletes expired ones without a cron job; the same
 # visits with sweeping off leave them for expire().
 SWEEP_CLOCK = Road::ManualClock.new(1_900_000_000)
 class SweptSite < Road
   STORE = server_sessions Road::MemorySessions.new, max_age: 60, clock: SWEEP_CLOCK, sweep_every: 3
-  get("/count") { session["n"] = "1"; text "ok" }
+  get("/count") do
+    session["n"] = "1"
+    text "ok"
+  end
 end
+
 class UnsweptSite < Road
   STORE = server_sessions Road::MemorySessions.new, max_age: 60, clock: SWEEP_CLOCK, sweep_every: 0
-  get("/count") { session["n"] = "1"; text "ok" }
+  get("/count") do
+    session["n"] = "1"
+    text "ok"
+  end
 end
 2.times { visit(SweptSite, "GET", "/count", nil) }
 2.times { visit(UnsweptSite, "GET", "/count", nil) }
@@ -258,7 +265,7 @@ step("untouched session writes nothing", SiteA, "GET", "/plain", legacy)
 puts "SQL statements per request (this connection):"
 frank = Jar.new
 ops("first change (insert)") { visit(SiteA, "GET", "/count", nil) }
-status, cookies, = visit(SiteA, "GET", "/count", nil)
+_, cookies, = visit(SiteA, "GET", "/count", nil)
 frank.take(cookies)
 ops("read only") { visit(SiteA, "GET", "/whoami", frank.header) }
 ops("changed") { visit(SiteA, "GET", "/count", frank.header) }

@@ -2,7 +2,7 @@
 # usage: cpu_bench LABEL PORT PATH -- command...  (env passes through; C, T, D override wrk)
 label=$1 port=$2 path=$3; shift 4
 "$@" > /dev/null 2>&1 & pid=$!
-for i in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:$port/up && break; sleep 0.05; done
+for _ in $(seq 1 100); do curl -sf -o /dev/null http://127.0.0.1:$port/up && break; sleep 0.05; done
 wrk -t${T:-2} -c${C:-32} -d2s http://127.0.0.1:$port$path > /dev/null 2>&1
 cpu() { ps -o time= -p $pid $(pgrep -P $pid) | awk -F'[:.]' '{s+=$1*60+$2+$3/100} END {printf "%.2f", s}'; }
 rss() { ps -o rss= -p $pid $(pgrep -P $pid) | awk '{s+=$1} END {printf "%.0f", s/1024}'; }

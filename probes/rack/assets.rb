@@ -21,21 +21,21 @@ Dir.mktmpdir("road-rack-assets") do |tmp|
   app = Class.new(Road) do
     on "/items" do
       get "/:id(int)" do |id|
-        halt 404, {error: "not_found"} if id != 1
-        {id: 1, name: "Pen", quantity: 3}
+        halt 404, { error: "not_found" } if id != 1
+        { id: 1, name: "Pen", quantity: 3 }
       end
       post "" do
         status 201
-        {id: 2}
+        { id: 2 }
       end
     end
 
     assets root, fallback: "index.html", exclude_fallback: ["/items"]
-    not_found { {error: "not_found"} }
+    not_found { { error: "not_found" } }
   end
 
   req = lambda do |label, method, path, headers = {}|
-    env = {"REQUEST_METHOD" => method, "PATH_INFO" => path, "QUERY_STRING" => ""}
+    env = { "REQUEST_METHOD" => method, "PATH_INFO" => path, "QUERY_STRING" => "" }
     headers.each { |k, v| env["HTTP_#{k.upcase.tr("-", "_")}"] = v }
     status, res_headers, body = app.call(env)
     chunks = +""

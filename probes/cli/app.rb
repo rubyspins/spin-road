@@ -19,7 +19,7 @@ cli.command("db status", "Compare the database schema with this build") do |args
   if args.empty?
     Road::SchemaStatus.report(db_path, SCHEMA_VERSION)
   else
-    $stderr.puts "cli-probe: db status takes no arguments"
+    warn "cli-probe: db status takes no arguments"
     2
   end
 end
@@ -42,13 +42,13 @@ cli.task("greet", "Print a greeting: greet NAME") do |args|
     $stdout.puts "hello #{args[0]}"
     0
   else
-    $stderr.puts "cli-probe: greet needs exactly one NAME"
+    warn "cli-probe: greet needs exactly one NAME"
     2
   end
 end
 
-cli.task("fail", "Exit 1, as a failing task does") do |args|
-  $stderr.puts "cli-probe: fail failed on purpose"
+cli.task("fail", "Exit 1, as a failing task does") do |_args|
+  warn "cli-probe: fail failed on purpose"
   1
 end
 
@@ -98,7 +98,7 @@ cli.routes(Shop.router)
 
 # Serves every listed route with sample values, so the listing is checked against
 # real requests: a listed route must not answer 404 or 405.
-cli.task("routes-check", "Request every listed route") do |args|
+cli.task("routes-check", "Request every listed route") do |_args|
   Road::CLI.route_lines(Shop.router).each do |line|
     method, pattern = line.split(" ", 2)
     pattern = pattern.split(" ").first
@@ -136,24 +136,22 @@ end
 # Registration mistakes raise at boot, before any command runs.
 if ARGV == ["registration"]
   probe = Road::CLI.new("dup")
-  probe.task("same", "first") { |args| 0 }
-  ["task", "command", "builtin", "default", "check"].each do |kind|
-    begin
-      case kind
-      when "task" then probe.task("same", "again") { |args| 0 }
-      when "command"
-        probe.command("x y", "first") { |args| 0 }
-        probe.command("x y", "again") { |args| 0 }
-      when "builtin" then probe.command("help me", "shadow") { |args| 0 }
-      when "default" then probe.default("absent")
-      when "check"
-        probe.check("c") { "" }
-        probe.check("c") { "" }
-      end
-      $stdout.puts "#{kind}: accepted"
-    rescue ArgumentError => e
-      $stdout.puts "#{kind}: #{e.message}"
+  probe.task("same", "first") { |_args| 0 }
+  %w[task command builtin default check].each do |kind|
+    case kind
+    when "task" then probe.task("same", "again") { |_args| 0 }
+    when "command"
+      probe.command("x y", "first") { |_args| 0 }
+      probe.command("x y", "again") { |_args| 0 }
+    when "builtin" then probe.command("help me", "shadow") { |_args| 0 }
+    when "default" then probe.default("absent")
+    when "check"
+      probe.check("c") { "" }
+      probe.check("c") { "" }
     end
+    $stdout.puts "#{kind}: accepted"
+  rescue ArgumentError => e
+    $stdout.puts "#{kind}: #{e.message}"
   end
   exit 0
 end

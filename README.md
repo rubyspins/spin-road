@@ -37,7 +37,7 @@ Or add the gems directly to an existing Gemfile:
 
 ```sh
 bundle add spin-road  # then require "road"
-bundle add spin-off --version "~> 0.14.0"   # only for Road::SQLite (road/sqlite)
+bundle add spin-off --version "~> 0.16.0"   # only for Road::SQLite (road/sqlite)
 ```
 
 Native builds use Spinel from our fork at the commit in `Road::SPINEL`. The first

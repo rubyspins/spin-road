@@ -22,13 +22,9 @@ class Road
     end
 
     class Client
-      def initialize(app)
-        @app = app
-      end
+      def initialize(app) = @app = app
 
-      def get(target, headers: {}, remote_addr: "127.0.0.1")
-        request("GET", target, headers: headers, remote_addr: remote_addr)
-      end
+      def get(target, headers: {}, remote_addr: "127.0.0.1") = request("GET", target, headers:, remote_addr:)
 
       def request(method, target, headers: {}, body: "", remote_addr: "127.0.0.1")
         path, query = target.split("?", 2)
@@ -38,15 +34,9 @@ class Road
         end
 
         raw = @app.serve(method, path, query || "", head, body, +"", nil, "HTTP/1.1", remote_addr.nil? ? "" : remote_addr).b
-        if @app.handler.file_to_send
-          raise UnsupportedResponse, "streamed file responses are unavailable in the test client"
-        end
-        if @app.handler.stream_to_send
-          raise UnsupportedResponse, "streamed responses are unavailable in the test client"
-        end
-        if @app.handler.events_to_send
-          raise UnsupportedResponse, "event streams are unavailable in the test client"
-        end
+        raise UnsupportedResponse, "streamed file responses are unavailable in the test client" if @app.handler.file_to_send
+        raise UnsupportedResponse, "streamed responses are unavailable in the test client" if @app.handler.stream_to_send
+        raise UnsupportedResponse, "event streams are unavailable in the test client" if @app.handler.events_to_send
 
         parse(raw)
       end
@@ -57,9 +47,7 @@ class Road
         separator = raw.index("\r\n\r\n")
         lines = raw.byteslice(0, separator).split("\r\n")
         status = lines.shift.split(" ", 3)[1].to_i
-        if status == 101
-          raise UnsupportedResponse, "protocol upgrades are unavailable in the test client"
-        end
+        raise UnsupportedResponse, "protocol upgrades are unavailable in the test client" if status == 101
 
         headers = {}
         lines.each do |line|

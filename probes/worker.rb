@@ -1,6 +1,6 @@
 # Road::Worker (probes/worker_check.rb): busy passes run back to back, an error is
 # logged and the loop goes on, and SIGTERM stops it between passes with status 0.
-require_relative '../lib/road/worker'
+require_relative "../lib/road/worker"
 
 class Outbox
   def initialize
@@ -11,6 +11,7 @@ class Outbox
   def deliver
     @calls += 1
     raise "smtp down" if @calls == 5
+
     if @left > 0
       @left -= 1
       puts "sent one, #{@left} left"

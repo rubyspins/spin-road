@@ -5,3 +5,4 @@ dry_run: 0 has_fe=true has_manifest=true exists=false
 generate: 0 overlay=true rendered=true verbatim=true manifest=true assets=true next=true
 collision: 1 msg=true
 default: 0 no_fe=true no_manifest=true no_assets=true
+gemfile: own_versions=true

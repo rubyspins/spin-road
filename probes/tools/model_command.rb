@@ -10,7 +10,7 @@ ROOT = File.expand_path("../..", __dir__)
 ROAD = File.join(ROOT, "bin/road")
 
 def road(dir, label, *args, env: {})
-  out, err, status = Open3.capture3({"INVENTORY_DB" => nil}.merge(env), RbConfig.ruby, ROAD, *args, chdir: dir)
+  out, err, status = Open3.capture3({ "INVENTORY_DB" => nil }.merge(env), RbConfig.ruby, ROAD, *args, chdir: dir)
   puts "#{label}: exit #{status.exitstatus}"
   (out + err).gsub($tmp, "<tmp>").each_line do |line|
     puts "  #{line.rstrip}"

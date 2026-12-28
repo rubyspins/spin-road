@@ -54,6 +54,7 @@ class Road
       count = 0
       header.split(",").each do |raw|
         break if count >= MAX_RANGES
+
         count += 1
         item = parse_range(raw)
         ranges << item if item
@@ -66,6 +67,7 @@ class Road
       media = parts[0].to_s.strip.downcase
       slash = media.index("/")
       return nil unless slash
+
       type = media[0, slash]
       subtype = media[slash + 1, media.length - slash - 1]
       return nil unless valid_part?(type) && valid_part?(subtype)
@@ -79,16 +81,20 @@ class Road
         param = parts[i].strip
         i += 1
         next if param.empty?
+
         eq = param.index("=")
         return nil unless eq
+
         k = param[0, eq].strip.downcase
         v = param[eq + 1, param.length - eq - 1].strip
         if k == "q"
           return nil if seen_q || !QVALUE.match?(v)
+
           seen_q = true
           q = v.to_f
         elsif !seen_q
           return nil unless TOKEN.match?(k) && !v.empty?
+
           extra_params += 1
         end
       end
@@ -100,14 +106,13 @@ class Road
       RangeItem.new(type, subtype, q, spec)
     end
 
-    def self.valid_part?(part)
-      part == "*" || TOKEN.match?(part)
-    end
+    def self.valid_part?(part) = part == "*" || TOKEN.match?(part)
 
     # Picks the best offered format for accept_header, or nil when none is acceptable.
     def self.negotiate(accept_header, offered)
       raise ArgumentError, "accepts requires at least one format" if offered.empty?
       return offered.first if accept_header.nil? || accept_header.strip.empty?
+
       ranges = parse_accept(accept_header)
       return nil if ranges.empty?
 
@@ -117,18 +122,21 @@ class Road
         mime = media_type(fmt)
         slash = mime.index("/")
         next unless slash
+
         o_type = mime[0, slash]
         o_sub = mime[slash + 1, mime.length - slash - 1]
         matched_spec = -1
         matched_q = 0.0
         ranges.each do |r|
           next unless (r.type == "*" || r.type == o_type) && (r.subtype == "*" || r.subtype == o_sub)
+
           if r.specificity > matched_spec || (r.specificity == matched_spec && r.q > matched_q)
             matched_spec = r.specificity
             matched_q = r.q
           end
         end
         next if matched_spec < 0 || matched_q <= 0.0
+
         if matched_q > best_q
           best_q = matched_q
           best_fmt = fmt
@@ -141,8 +149,10 @@ class Road
     def self.merge_vary(existing)
       return "Accept" if existing.nil? || existing.strip.empty?
       return "*" if existing.strip == "*"
+
       tokens = existing.split(",").map(&:strip).reject(&:empty?)
       return existing if tokens.any? { |t| t.downcase == "accept" }
+
       "#{tokens.join(", ")}, Accept"
     end
   end

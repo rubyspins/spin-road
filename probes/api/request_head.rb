@@ -11,6 +11,7 @@ JUNK = ["\r", "\n", "\x00", "\x7f", ":", " ", "\t", "\x0b", "\r\n", "\r\r\n", "\
 def verdict(head, version)
   framing = Road::Server.parse_framing(head, version)
   return framing.error.to_s unless framing.error.nil?
+
   "chunked=#{framing.chunked} length=#{framing.length} continue=#{framing.expect_continue}"
 end
 

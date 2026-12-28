@@ -14,7 +14,7 @@ end
 class OptionalApp < Road
   get "/posts(.:format)" do |format|
     if format == "json"
-      json({posts: [1, 2]})
+      json({ posts: [1, 2] })
     else
       text "posts fmt=#{format.inspect} p=#{params["format"].inspect}"
     end
@@ -78,10 +78,8 @@ end
   ["empty group", "/posts()"],
   ["too many groups", "/a(/:b)(/:c)(/:d)(/:e)(/:f)(/:g)(/:h)"]
 ].each do |label, pat|
-  begin
-    Road::OptionalRoutes.expand(pat)
-    puts "bad #{label}: UNEXPECTED PASS"
-  rescue ArgumentError => e
-    puts "bad #{label}: #{e.message}"
-  end
+  Road::OptionalRoutes.expand(pat)
+  puts "bad #{label}: UNEXPECTED PASS"
+rescue ArgumentError => e
+  puts "bad #{label}: #{e.message}"
 end

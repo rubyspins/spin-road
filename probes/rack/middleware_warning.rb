@@ -32,7 +32,7 @@ Dir.mktmpdir do |tmp|
   report = lambda do |label, cmd, dir, path, *extra|
     File.delete(called) if File.exist?(called)
     argv = cmd == :road ? [RbConfig.ruby, File.join(ROOT, "bin/road"), "build"] : [RbConfig.ruby, File.join(ROOT, "bin/road-build")]
-    out, status = Open3.capture2e({"SPINEL_ROOT" => fake}, *argv, path, "-o", File.join(dir, "out/app"), *extra, chdir: dir)
+    out, status = Open3.capture2e({ "SPINEL_ROOT" => fake }, *argv, path, "-o", File.join(dir, "out/app"), *extra, chdir: dir)
     puts "#{label} (#{cmd}): exit #{status.exitstatus}, compiler reached: #{File.exist?(called)}"
     out.lines.each { |l| puts "  #{l.chomp.gsub(tmp, "$TMP")}" }
   end

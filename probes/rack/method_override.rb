@@ -23,7 +23,7 @@ class RackOverrideApp < Road
 end
 
 mock = Rack::MockRequest.new(RackOverrideApp)
-form_hdr = {"CONTENT_TYPE" => "application/x-www-form-urlencoded"}
+form_hdr = { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
 
 r1 = mock.post("/items/1", form_hdr.merge(input: "_method=put&name=ok"))
 puts "rack put: #{r1.status} #{r1.body} filters=#{RackOverrideApp.filter_runs}"
@@ -37,7 +37,7 @@ r3 = mock.post("/items/1", form_hdr.merge(input: "_method=put&name=#{"a" * 35}")
 puts "rack put over 40b: #{r3.status} #{r3.body.inspect} filters_added=#{RackOverrideApp.filter_runs - before_413}"
 
 before_413 = RackOverrideApp.filter_runs
-r4 = mock.post("/open", {"CONTENT_TYPE" => "application/json", input: "x" * 30})
+r4 = mock.post("/open", { "CONTENT_TYPE" => "application/json", input: "x" * 30 })
 puts "rack non-form post over 20b: #{r4.status} #{r4.body.inspect} filters_added=#{RackOverrideApp.filter_runs - before_413}"
 
 r5 = mock.post("/open", form_hdr.merge(input: "_method=put&pad=#{"a" * 40}"))

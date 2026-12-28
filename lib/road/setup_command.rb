@@ -21,7 +21,7 @@ class Road
     SMOKE_EXPECTED = "road-setup-smoke\n"
     # Git never gives up on a silent connection by itself. Under 1000 bytes a second for
     # 60 seconds, a download fails instead; the same variables in the caller's environment win.
-    GIT_ENV = {"GIT_HTTP_LOW_SPEED_LIMIT" => "1000", "GIT_HTTP_LOW_SPEED_TIME" => "60"}.freeze
+    GIT_ENV = { "GIT_HTTP_LOW_SPEED_LIMIT" => "1000", "GIT_HTTP_LOW_SPEED_TIME" => "60" }.freeze
 
     def self.help(program = "road setup")
       <<~TEXT
@@ -53,7 +53,7 @@ class Road
         end
       end
 
-      status, = self.ensure(dry_run: dry_run, out: out, err: err, env: env)
+      status, = self.ensure(dry_run:, out:, err:, env:)
       status
     end
 
@@ -62,7 +62,7 @@ class Road
     def self.ensure(dry_run: false, out: $stdout, err: $stderr, env: ENV,
                     revision: Road::SPINEL, repo: Road::SPINEL_REPO)
       pin = revision[0, 12]
-      res = Toolchain.resolve(env: env, revision: revision)
+      res = Toolchain.resolve(env:, revision:)
 
       if res.source == :env
         if res.ok?
@@ -79,13 +79,13 @@ class Road
         return [0, res]
       end
 
-      tools = Toolchain.check_build_tools(env: env)
+      tools = Toolchain.check_build_tools(env:)
       unless tools[:missing].empty?
         err.puts "road: missing build tools for road setup: #{tools[:missing].join("; ")}"
         return [1, res]
       end
 
-      target = Toolchain.cache_dir(revision, env: env)
+      target = Toolchain.cache_dir(revision, env:)
       jobs = build_jobs
       if dry_run
         out.puts "setup: dry run (offline, writes nothing)"
@@ -96,7 +96,7 @@ class Road
         return [0, res]
       end
 
-      install(repo: repo, revision: revision, target: target, jobs: jobs, out: out, err: err, env: env)
+      install(repo:, revision:, target:, jobs:, out:, err:, env:)
     end
 
     # The compiler for a native command (road build, road test): the resolved one, or on a
@@ -104,13 +104,13 @@ class Road
     # SPINEL_ROOT is never replaced by a download. offline (or ROAD_OFFLINE=1) keeps the
     # cache miss. Progress goes to err so the command's own output stays clean.
     def self.ensure_for_native(err: $stderr, env: ENV, offline: false, revision: Road::SPINEL, repo: Road::SPINEL_REPO)
-      res = Toolchain.resolve(env: env, revision: revision)
+      res = Toolchain.resolve(env:, revision:)
       return res if res.ok? || res.source == :env
       return res if offline || env["ROAD_OFFLINE"] == "1"
 
       err.puts "road: Spinel #{revision[0, 12]} is not installed; installing it now from " \
                "#{repo} (once per machine, usually a few minutes; --offline or ROAD_OFFLINE=1 skips this)"
-      _, res = self.ensure(out: err, err: err, env: env, revision: revision, repo: repo)
+      _, res = self.ensure(out: err, err:, env:, revision:, repo:)
       res
     end
 
@@ -125,7 +125,7 @@ class Road
         lock.flock(File::LOCK_EX)
 
         # Another invocation may have finished installing while we waited for the lock.
-        after_lock = Toolchain.resolve(env: env, revision: revision)
+        after_lock = Toolchain.resolve(env:, revision:)
         if after_lock.ok?
           out.puts "setup: Spinel #{pin} already installed (#{after_lock.detail})"
           return [0, after_lock]
@@ -137,37 +137,37 @@ class Road
 
           out.puts "setup: fetching Spinel #{pin} from #{repo}"
           ok, output = run_step(["git", "clone", "--no-checkout", "--filter=blob:none", repo, staging],
-                                chdir: cache_root, env: child_env)
-          return fail_step(err, "git clone failed", output, env: env, revision: revision) unless ok
+            chdir: cache_root, env: child_env)
+          return fail_step(err, "git clone failed", output, env:, revision:) unless ok
 
           ok, output = checkout_revision(staging, revision, child_env)
-          return fail_step(err, "failed to checkout revision #{pin}", output, env: env, revision: revision) unless ok
+          return fail_step(err, "failed to checkout revision #{pin}", output, env:, revision:) unless ok
 
           # Verify the exact pinned commit BEFORE executing any Makefile / build step.
           actual = Toolchain.read_command(["git", "-C", staging, "rev-parse", "HEAD"])
           unless actual == revision
             err.puts "road: setup refused: fetched commit #{actual.inspect} does not match pinned #{revision}; aborting before build"
-            return [1, Toolchain.resolve(env: env, revision: revision)]
+            return [1, Toolchain.resolve(env:, revision:)]
           end
 
           out.puts "setup: building Spinel #{pin} (-j#{jobs})"
-          ok, output = run_step(["make", "deps"], chdir: staging, env: child_env)
-          return fail_step(err, "make deps failed", output, env: env, revision: revision) unless ok
+          ok, output = run_step(%w[make deps], chdir: staging, env: child_env)
+          return fail_step(err, "make deps failed", output, env:, revision:) unless ok
 
           ok, output = run_step(["make", "-j#{jobs}"], chdir: staging, env: child_env)
-          return fail_step(err, "make failed", output, env: env, revision: revision) unless ok
+          return fail_step(err, "make failed", output, env:, revision:) unless ok
 
           status, _, binary = Toolchain.inspect_checkout(staging, revision)
           unless status == :ok && binary
             err.puts "road: setup failed: built bin/spinel does not match pinned revision #{pin}"
-            return [1, Toolchain.resolve(env: env, revision: revision)]
+            return [1, Toolchain.resolve(env:, revision:)]
           end
 
           ok, output = smoke_compile(binary, child_env)
-          return fail_step(err, "smoke compile failed", output, env: env, revision: revision) unless ok
+          return fail_step(err, "smoke compile failed", output, env:, revision:) unless ok
 
           publish_atomically(staging, target)
-          final = Toolchain.resolve(env: env, revision: revision)
+          final = Toolchain.resolve(env:, revision:)
           out.puts "setup: installed Spinel #{pin} (#{final.detail})"
           [0, final]
         rescue Interrupt, SignalException => e
@@ -182,11 +182,13 @@ class Road
     def self.child_env(env) = GIT_ENV.merge(env.to_h, "GIT_TERMINAL_PROMPT" => "0")
 
     def self.checkout_revision(staging, revision, env)
-      ok, out = run_step(["git", "-C", staging, "checkout", "--detach", revision], chdir: staging, env: env)
+      ok, out = run_step(["git", "-C", staging, "checkout", "--detach", revision], chdir: staging, env:)
       return [true, out] if ok
-      ok, fetch_out = run_step(["git", "-C", staging, "fetch", "--depth=1", "origin", revision], chdir: staging, env: env)
+
+      ok, fetch_out = run_step(["git", "-C", staging, "fetch", "--depth=1", "origin", revision], chdir: staging, env:)
       return [false, "#{out}\n#{fetch_out}".strip] unless ok
-      run_step(["git", "-C", staging, "checkout", "--detach", "FETCH_HEAD"], chdir: staging, env: env)
+
+      run_step(["git", "-C", staging, "checkout", "--detach", "FETCH_HEAD"], chdir: staging, env:)
     end
 
     def self.smoke_compile(binary, env)
@@ -194,12 +196,14 @@ class Road
         src = File.join(dir, "smoke.rb")
         out_bin = File.join(dir, "smoke")
         File.write(src, SMOKE_PROGRAM)
-        ok, compile_out = run_step([binary, "--strict-require", src, "-o", out_bin], chdir: dir, env: env)
+        ok, compile_out = run_step([binary, "--strict-require", src, "-o", out_bin], chdir: dir, env:)
         return [false, compile_out] unless ok
         return [false, "smoke binary was not created"] unless File.executable?(out_bin)
-        ok, run_out = run_step([out_bin], chdir: dir, env: env)
+
+        ok, run_out = run_step([out_bin], chdir: dir, env:)
         return [false, run_out] unless ok
         return [false, "unexpected smoke output: #{run_out.inspect}"] unless run_out == SMOKE_EXPECTED
+
         [true, run_out]
       end
     end
@@ -224,7 +228,7 @@ class Road
     # build tree (git/make/cc) cleanly with no orphan processes.
     def self.run_step(cmd, chdir:, env:)
       r, w = IO.pipe
-      pid = Process.spawn(env, *cmd, chdir: chdir, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
+      pid = Process.spawn(env, *cmd, chdir:, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
       w.close
       output = +""
       reader = Thread.new do
@@ -238,7 +242,11 @@ class Road
         [status.success?, output]
       rescue Exception # rubocop:disable Lint/RescueException -- terminate child process group on Interrupt/SIGTERM
         kill_group(pid)
-        Process.waitpid(pid) rescue nil
+        begin
+          Process.waitpid(pid)
+        rescue StandardError
+          nil
+        end
         reader.join(2)
         raise
       end
@@ -253,6 +261,7 @@ class Road
       Process.kill("-TERM", pid)
       10.times do
         return if Process.waitpid(pid, Process::WNOHANG)
+
         sleep 0.05
       end
       Process.kill("-KILL", pid)
@@ -264,7 +273,7 @@ class Road
       err.puts "road: setup failed: #{summary}"
       tail = output.to_s.lines.last(8).map(&:rstrip).reject(&:empty?)
       tail.each { |line| err.puts "  #{line}" }
-      [1, Toolchain.resolve(env: env, revision: revision)]
+      [1, Toolchain.resolve(env:, revision:)]
     end
 
     def self.build_jobs

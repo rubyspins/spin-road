@@ -19,10 +19,10 @@ show(ClientApp, "only proxies", "GET", "/who", "X-Forwarded-For: 192.168.1.4, 17
 show(ClientApp, "172.32 is public", "GET", "/who", "X-Forwarded-For: 172.32.0.1, 172.31.0.1")
 show(ClientApp, "x-real-ip", "GET", "/who", "X-Real-IP:  203.0.113.50 ")
 show(ClientApp, "ipv6 client", "GET", "/who", "X-Forwarded-For: 2001:db8::1, ::1, fd00::2")
-_status, _headers, parts = ClientApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
-                                           "SERVER_NAME" => "rack.test", "REMOTE_ADDR" => "192.0.2.1"})
+_status, _headers, parts = ClientApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
+                                           "SERVER_NAME" => "rack.test", "REMOTE_ADDR" => "192.0.2.1" })
 puts "rack remote addr: #{parts.join}"
-_status, _headers, parts = ClientApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
+_status, _headers, parts = ClientApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
                                            "HTTP_HOST" => "games.example.com", "REMOTE_ADDR" => "127.0.0.1",
-                                           "HTTP_X_FORWARDED_FOR" => "198.51.100.77"})
+                                           "HTTP_X_FORWARDED_FOR" => "198.51.100.77" })
 puts "rack behind proxy: #{parts.join}"

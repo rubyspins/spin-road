@@ -31,7 +31,7 @@ end
 
 Dir.mktmpdir do |tmp|
   port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-  env = {"PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "MAX_BODY" => "1000", "TMPDIR" => tmp}
+  env = { "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "MAX_BODY" => "1000", "TMPDIR" => tmp }
   pid = Process.spawn(env, *ARGV, out: File::NULL)
   begin
     Timeout.timeout(5) do
@@ -52,15 +52,17 @@ Dir.mktmpdir do |tmp|
       ["default, exactly MAX_BODY", post("/other", "a" * 1000)],
       ["default, one byte over", post("/other", "a" * 1001)],
       ["no such route, over MAX_BODY", post("/nowhere", "a" * 1001)],
-      ["GET on the limited path, body over MAX_BODY", "GET /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1001\r\nConnection: close\r\n\r\n#{"a" * 1001}"],
+      ["GET on the limited path, body over MAX_BODY",
+       "GET /upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1001\r\nConnection: close\r\n\r\n#{"a" * 1001}"],
       ["spooled, 1.5 MiB", post("/big", "a" * (1_536 * 1024))],
       # Decided from the head: the server answers before the 2 MiB would arrive.
       ["spooled route, stated 2 MiB + 1", post("/big", "a" * 10, length: 2 * 1024 * 1024 + 1)],
       ["chunked", "POST /upload HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n"],
-      ["chunked over route limit", "POST /upload HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nbb9\r\n#{"a" * 3001}\r\n0\r\n\r\n"]
+      ["chunked over route limit",
+       "POST /upload HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nbb9\r\n#{"a" * 3001}\r\n0\r\n\r\n"]
     ]
     ["invalid", "1x", "0\r\nContent-Length: 1"].each do |length|
-      result = request(port, post("/upload", "a", length: length))
+      result = request(port, post("/upload", "a", length:))
       raise "invalid length accepted: #{result}" unless result.start_with?("HTTP/1.1 400 ")
     end
     cases.each { |label, raw| puts "#{label}: #{request(port, raw)}" }

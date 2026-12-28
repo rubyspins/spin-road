@@ -22,9 +22,7 @@ ROAD_BIN = File.expand_path("../../bin/road", __dir__)
 def read_until(io, pattern, timeout: 10)
   buf = +""
   Timeout.timeout(timeout) do
-    until buf.include?(pattern)
-      buf << io.readpartial(4096)
-    end
+    buf << io.readpartial(4096) until buf.include?(pattern)
   end
   buf
 end
@@ -60,7 +58,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   File.write(File.join(app, "road.frontend.json"), Road::Frontend.default_manifest(adapter: "demo"))
   File.write(File.join(fe, "package.json"), JSON.generate({
     "name" => "demo-frontend",
-    "scripts" => {"dev" => "mock-vite"}
+    "scripts" => { "dev" => "mock-vite" }
   }))
   File.write(File.join(fe, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
 
@@ -149,7 +147,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   SH
   File.chmod(0o755, File.join(fake_bin, "node"))
   File.chmod(0o755, File.join(fake_bin, "pnpm"))
-  fake_env = {"PATH" => "#{fake_bin}:/bin:/usr/bin", "HOME" => tmp}
+  fake_env = { "PATH" => "#{fake_bin}:/bin:/usr/bin", "HOME" => tmp }
 
   # 1. Non-loopback bind refused
   out = StringIO.new
@@ -161,7 +159,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   p1 = Process.spawn(fake_env, RbConfig.ruby, ROAD_BIN, "server", "--port", "0", chdir: app,
-                     out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   _, st1 = Timeout.timeout(5) { Process.wait2(p1) }
@@ -180,7 +178,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   p2 = Process.spawn(fake_env, RbConfig.ruby, ROAD_BIN, "server", "--port", busy_port.to_s, chdir: app,
-                     out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   _, st2 = Timeout.timeout(5) { Process.wait2(p2) }
@@ -198,7 +196,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   err_r, err_w = IO.pipe
   env4 = fake_env.merge("MOCK_FE_PID_FILE" => fe_pid_file)
   pid = Process.spawn(env4, RbConfig.ruby, ROAD_BIN, "server", "--port", port.to_s, "--poll", "0.05",
-                      chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   begin
@@ -242,8 +240,16 @@ Dir.mktmpdir("road-dev-fe") do |base|
     puts "sigint: code=#{st4.exitstatus} port_closed=#{port_closed?(port)} fe_dead=#{!pid_alive?(fe_pid)}"
   ensure
     if pid
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close
@@ -254,20 +260,32 @@ Dir.mktmpdir("road-dev-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   pid5 = Process.spawn(fake_env, RbConfig.ruby, ROAD_BIN, "server", "--port", port5.to_s, "--poll", "0.05",
-                       chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   begin
     read_until(out_r, "listening on http://127.0.0.1:#{port5}")
-    Net::HTTP.get_response("127.0.0.1", "/__crash", port5) rescue nil
+    begin
+      Net::HTTP.get_response("127.0.0.1", "/__crash", port5)
+    rescue StandardError
+      nil
+    end
     _, st5 = Timeout.timeout(5) { Process.wait2(pid5) }
     pid5 = nil
     e5 = err_r.read.to_s
     puts "fe_crash: code=#{st5.exitstatus} msg=#{e5.include?("frontend server exited")} port_closed=#{port_closed?(port5)}"
   ensure
     if pid5
-      Process.kill("KILL", -pid5) rescue nil
-      Process.wait(pid5) rescue nil
+      begin
+        Process.kill("KILL", -pid5)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid5)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close

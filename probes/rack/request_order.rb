@@ -23,12 +23,12 @@ end
 class Counting < Road::SignedCookies
   def load_session(ctx)
     $events << "session-load"
-    super(ctx)
+    super
   end
 
   def save_session(ctx)
     $events << "session-save"
-    super(ctx)
+    super
   end
 end
 
@@ -44,7 +44,7 @@ class RackOrder < Road
   post "/upload", max_body: 8 do
     $events << "handler"
     session["seen"] = "1"
-    {bytes: body.bytesize}
+    { bytes: body.bytesize }
   end
 
   get "/stream" do
@@ -58,8 +58,8 @@ APP = Outer.new(RackOrder)
 
 def call(label, method, path, body = "")
   $events = []
-  env = {"REQUEST_METHOD" => method, "PATH_INFO" => path, "QUERY_STRING" => "",
-         "rack.input" => StringIO.new(body), "CONTENT_LENGTH" => body.bytesize.to_s}
+  env = { "REQUEST_METHOD" => method, "PATH_INFO" => path, "QUERY_STRING" => "",
+         "rack.input" => StringIO.new(body), "CONTENT_LENGTH" => body.bytesize.to_s }
   status, _headers, chunks = APP.call(env)
   text = +""
   chunks.each { |chunk| text << chunk }

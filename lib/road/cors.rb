@@ -18,7 +18,7 @@ require_relative "../road"
 
 class Road
   class Cors
-    METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].freeze
+    METHODS = %w[GET HEAD POST PUT PATCH DELETE OPTIONS].freeze
 
     def initialize(origins, methods, headers, expose, max_age, credentials)
       @any_origin = origins.include?("*")
@@ -35,8 +35,10 @@ class Road
     # allowed methods, headers and max age. Anything else goes on to the routes.
     def preflight(req, res)
       return unless preflight?(req)
+
       origin = req.header("origin")
       return unless origin && allowed?(origin)
+
       res["access-control-allow-methods"] = @methods
       asked = req.header("access-control-request-headers")
       allow_headers = @any_header ? asked : @headers
@@ -50,6 +52,7 @@ class Road
     def decorate(req, res)
       origin = req.header("origin")
       return unless origin && allowed?(origin)
+
       if @any_origin && !@credentials
         res["access-control-allow-origin"] = "*"
       else

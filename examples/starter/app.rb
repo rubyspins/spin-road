@@ -25,14 +25,12 @@ module Inventory
   end
 
   # One connection per process, opened on first use (after any fork).
-  def self.db
-    @db ||= Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 2000, foreign_keys: true)
-  end
+  def self.db = @db ||= Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 2000, foreign_keys: true)
 
   # Applies pending migrations; returns the schema version.
   def self.migrate = Spinoff::Migrator.run(db, Spinoff.migrations)
 
-  def self.item_json(row) = {id: row["id"], name: row["name"], quantity: row["quantity"]}
+  def self.item_json(row) = { id: row["id"], name: row["name"], quantity: row["quantity"] }
 end
 
 class InventoryApp < Road
@@ -40,26 +38,26 @@ class InventoryApp < Road
 
   on "/items" do
     get "/:id(int)" do |id|
-      row = Inventory.db[:items].where(id: id).first
-      halt 404, {error: "not_found"} if row.nil?
+      row = Inventory.db[:items].where(id:).first
+      halt 404, { error: "not_found" } if row.nil?
       Inventory.item_json(row)
     end
 
     post "" do
       body = json_body
-      halt 422, {error: "invalid", fields: {body: "must be a JSON object"}} unless body.is_a?(Hash)
+      halt 422, { error: "invalid", fields: { body: "must be a JSON object" } } unless body.is_a?(Hash)
       name = body["name"].is_a?(String) ? body["name"].strip : ""
       quantity = body.key?("quantity") ? body["quantity"] : 0
       fields = {}
       fields[:name] = "is required" if name.empty?
       fields[:quantity] = "must be a whole number, 0 or more" unless quantity.is_a?(Integer) && quantity >= 0
-      halt 422, {error: "invalid", fields: fields} unless fields.empty?
-      id = Inventory.db[:items].insert(name: name, quantity: quantity)
+      halt 422, { error: "invalid", fields: } unless fields.empty?
+      id = Inventory.db[:items].insert(name:, quantity:)
       status 201
-      {id: id, name: name, quantity: quantity}
+      { id:, name:, quantity: }
     end
   end
 
-  not_found { {error: "not_found"} }
-  error { |_e| {error: "internal"} }
+  not_found { { error: "not_found" } }
+  error { |_e| { error: "internal" } }
 end

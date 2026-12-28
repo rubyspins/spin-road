@@ -11,17 +11,17 @@ Gem::Specification.new do |s|
   s.authors = ["Spin Road contributors"]
   s.license = "MIT"
   s.homepage = "https://github.com/rubyspins/spin-road"
-  s.metadata = {"changelog_uri" => "https://github.com/rubyspins/spin-road/blob/main/CHANGELOG.md",
+  s.metadata = { "changelog_uri" => "https://github.com/rubyspins/spin-road/blob/main/CHANGELOG.md",
                 "source_code_uri" => "https://github.com/rubyspins/spin-road",
-                "rubygems_mfa_required" => "true"}
+                "rubygems_mfa_required" => "true" }
   # road new copies the starter's files, as its FILES list names them.
   starter = File.readlines(File.join(__dir__, "examples/starter/FILES"), chomp: true)
-                .reject { |line| line.empty? || line.start_with?("#") }.map { |file| "examples/starter/#{file}" }
+    .reject { |line| line.empty? || line.start_with?("#") }.map { |file| "examples/starter/#{file}" }
   s.files = Dir["lib/**/*.rb", "road/*.rb", "sig/**/*.rbs"] + ["spin.toml", "road.rb", "spin-road.rb"] +
             ["bin/road", "bin/road-build", "bin/road-views", "README.md", "CHANGELOG.md", "LICENSE",
              "examples/starter/FILES"] + starter
   s.bindir = "bin"
-  s.executables = ["road", "road-build", "road-views"]
+  s.executables = %w[road road-build road-views]
   s.required_ruby_version = ">= 3.3"
   # Optional: road/sqlite requires "spinoff/sqlite". Apps that use it add gem "spin-off" (Road::SPINOFF).
 end

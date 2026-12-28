@@ -22,7 +22,7 @@ class Road
     class MissingTranslation < StandardError; end
     class MissingInterpolation < StandardError; end
 
-    PLURAL_KEYS = ["zero", "one", "two", "few", "many", "other"].freeze
+    PLURAL_KEYS = %w[zero one two few many other].freeze
     QVALUE = /\A(?:0(?:\.\d{1,3})?|1(?:\.0{1,3})?)\z/
     MAX_LANGS = 32
 
@@ -43,6 +43,7 @@ class Road
         "other"
       elsif lang == "uk"
         return "other" unless count.is_a?(Integer)
+
         abs = count < 0 ? -count : count
         m10 = abs % 10
         m100 = abs % 100
@@ -63,6 +64,7 @@ class Road
     # Picks the best supported locale from an Accept-Language header, or default.
     def self.from_accept_language(header, available, default)
       return default if header.nil? || header.strip.empty? || available.empty?
+
       by_lower = {}
       by_primary = {}
       available.each do |loc|
@@ -76,10 +78,12 @@ class Road
       count = 0
       header.split(",").each do |raw|
         break if count >= MAX_LANGS
+
         count += 1
         parts = raw.split(";")
         tag = parts[0].to_s.strip.downcase.tr("_", "-")
         next if tag.empty? || tag == "*"
+
         q = 1.0
         bad = false
         i = 1
@@ -87,6 +91,7 @@ class Road
           p = parts[i].strip
           i += 1
           next if p.empty?
+
           eq = p.index("=")
           unless eq
             bad = true
@@ -94,17 +99,19 @@ class Road
           end
           k = p[0, eq].strip.downcase
           v = p[eq + 1, p.length - eq - 1].strip
-          if k == "q"
-            unless QVALUE.match?(v)
-              bad = true
-              break
-            end
-            q = v.to_f
+          next unless k == "q"
+
+          unless QVALUE.match?(v)
+            bad = true
+            break
           end
+          q = v.to_f
         end
         next if bad || q <= 0.0
+
         matched = by_lower[tag] || by_primary[tag.split("-", 2).first]
         next unless matched
+
         if q > best_q
           best_q = q
           best_loc = matched
@@ -124,10 +131,12 @@ class Road
       end
       if entry.nil?
         return interpolate(default.to_s, count, vars, k) unless default.nil?
+
         raise MissingTranslation, "missing translation #{k.inspect} for locale #{loc.inspect}"
       end
       template = if entry.is_a?(Hash)
                    raise ArgumentError, "translation #{k.inspect} requires count:" if count.nil?
+
                    select_plural(entry, resolved_loc, count, k)
                  else
                    entry
@@ -140,6 +149,7 @@ class Road
     def lookup(locale, key)
       table = @data[locale]
       return table[key] if table && table.key?(key)
+
       primary = locale.split(/[-_]/, 2).first
       if primary && primary != locale
         ptable = @data[primary]
@@ -150,15 +160,18 @@ class Road
 
     def select_plural(entry, locale, count, key)
       return entry["zero"] if count == 0 && entry.key?("zero")
+
       cat = I18n.plural_category(locale, count)
       return entry[cat] if entry.key?(cat)
       return entry["other"] if entry.key?("other")
+
       raise MissingTranslation, "missing plural form #{cat.inspect} for #{key.inspect} (#{locale})"
     end
 
     # Single-pass %{name} substitution so interpolated values are never re-expanded.
     def interpolate(template, count, vars, key)
       return template unless template.include?("%{")
+
       template.gsub(/%\{([a-zA-Z0-9_]+)\}/) do
         name = Regexp.last_match(1)
         if name == "count" && !count.nil?
@@ -173,24 +186,16 @@ class Road
   end
 
   class << self
-    def translations(catalog, default: "en")
-      @i18n = I18n.new(catalog, default_locale: default)
-    end
+    def translations(catalog, default: "en") = @i18n = I18n.new(catalog, default_locale: default)
 
-    def i18n
-      @i18n || raise(ArgumentError, "translations are off: call translations(Locales) in the app")
-    end
+    def i18n = @i18n || raise(ArgumentError, "translations are off: call translations(Locales) in the app")
 
-    def locale
-      CURRENT.locale || i18n.default_locale
-    end
+    def locale = CURRENT.locale || i18n.default_locale
 
     def locale=(value)
       CURRENT.locale = value.nil? ? nil : value.to_s
     end
 
-    def t(key, locale: nil, count: nil, default: nil, **vars)
-      i18n.t(key, locale: locale || CURRENT.locale, count: count, default: default, **vars)
-    end
+    def t(key, locale: nil, count: nil, default: nil, **vars) = i18n.t(key, locale: locale || CURRENT.locale, count:, default:, **vars)
   end
 end

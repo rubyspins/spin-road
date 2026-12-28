@@ -28,17 +28,17 @@ class CountingCookies < Road::SignedCookies
   def load_session(ctx)
     $loads += 1
     trace "session-load"
-    super(ctx)
+    super
   end
 
   def save_session(ctx)
     $saves += 1
     trace "session-save"
-    super(ctx)
+    super
   end
 end
 
-UNSAFE = ["POST", "PUT", "PATCH", "DELETE"].freeze
+UNSAFE = %w[POST PUT PATCH DELETE].freeze
 
 # The sign-in check, then CSRF.
 class AuthFirst < Road
@@ -68,7 +68,7 @@ class AuthFirst < Road
 
   before "/api" do
     trace "auth"
-    halt 401, {error: "unauthorized"} if UNSAFE.include?(request_method) && session["user"].nil?
+    halt 401, { error: "unauthorized" } if UNSAFE.include?(request_method) && session["user"].nil?
   end
   csrf_protection
   before { trace "before" }
@@ -76,12 +76,12 @@ class AuthFirst < Road
 
   not_found do
     trace "not-found"
-    {error: "not_found"}
+    { error: "not_found" }
   end
 
   error do |e|
     trace "error"
-    {error: e.message}
+    { error: e.message }
   end
 
   get "/login" do
@@ -92,7 +92,7 @@ class AuthFirst < Road
 
   get "/api/items" do
     trace "handler"
-    {items: $mutations}
+    { items: $mutations }
   end
 
   post "/api/items" do
@@ -101,7 +101,7 @@ class AuthFirst < Road
     set_header "x-route", "kept"
     set_cookie "pref", "dark"
     status 201
-    {created: $mutations}
+    { created: $mutations }
   end
 
   post "/api/redirect" do
@@ -111,7 +111,7 @@ class AuthFirst < Road
 
   post "/api/halt" do
     trace "handler"
-    halt 409, {error: "conflict"}
+    halt 409, { error: "conflict" }
   end
 
   post "/api/boom" do
@@ -128,7 +128,7 @@ class AuthFirst < Road
   post "/api/twice" do
     trace "handler"
     $mutations += 1
-    {created: $mutations}
+    { created: $mutations }
   end
 end
 AuthFirst.router.store = CountingCookies.new(SECRET, "road.session", nil, false)
@@ -138,7 +138,7 @@ class CsrfFirst < Road
   csrf_protection
   before "/api" do
     trace "auth"
-    halt 401, {error: "unauthorized"} if UNSAFE.include?(request_method) && session["user"].nil?
+    halt 401, { error: "unauthorized" } if UNSAFE.include?(request_method) && session["user"].nil?
   end
   before { trace "before" }
 
@@ -150,7 +150,7 @@ class CsrfFirst < Road
   post "/api/items" do
     trace "handler"
     $mutations += 1
-    {created: $mutations}
+    { created: $mutations }
   end
 end
 CsrfFirst.router.store = CountingCookies.new(SECRET, "road.session", nil, false)
@@ -159,6 +159,7 @@ CsrfFirst.router.store = CountingCookies.new(SECRET, "road.session", nil, false)
 def session_cookie(raw)
   raw.split("\r\n").each do |line|
     next unless line.start_with?("set-cookie: road.session=")
+
     return line[12, line.length - 12].split(";")[0]
   end
   ""
@@ -188,7 +189,7 @@ end
 
   ok = "#{signed}x-csrf-token: #{token}\r\n"
   visit app, "signed-in, token field", "POST", "/api/items",
-        "#{signed}content-type: application/x-www-form-urlencoded\r\n", "_csrf=#{token}"
+    "#{signed}content-type: application/x-www-form-urlencoded\r\n", "_csrf=#{token}"
   visit app, "signed-out read", "GET", "/api/items"
   visit app, "HEAD", "HEAD", "/api/items"
   visit app, "redirect", "POST", "/api/redirect", ok

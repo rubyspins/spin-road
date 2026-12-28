@@ -6,7 +6,13 @@
 require "socket"
 
 SPAWNED = []
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 
 def free_port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
 
@@ -33,13 +39,21 @@ def start_server(command, workers:, threads:)
 end
 
 def stop_server(pid)
-  Process.kill("TERM", -pid) rescue nil
-  Process.wait(pid) rescue nil
+  begin
+    Process.kill("TERM", -pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid)
+  rescue StandardError
+    nil
+  end
 end
 
 def http_request(port, method, path, headers = {})
   sock = TCPSocket.new("127.0.0.1", port)
-  req = +"#{method} #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"
+  req = "#{method} #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n"
   headers.each { |k, v| req << "#{k}: #{v}\r\n" }
   req << "\r\n"
   sock.write(req)
@@ -106,7 +120,11 @@ begin
       head.lines.first.split(" ", 3)[1].to_i
     end.join(",")
   end
-  socks.each { |s| s.close rescue nil }
+  socks.each do |s|
+    s.close
+  rescue StandardError
+    nil
+  end
   puts "two workers: #{per_worker.sort.join(" | ")}"
 ensure
   stop_server(pid)

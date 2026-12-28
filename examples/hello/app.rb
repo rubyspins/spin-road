@@ -7,7 +7,7 @@ class App < Road
   end
 
   get "/items/:id(int)" do |id|
-    item = DB[:items].where(id: id).first
+    item = DB[:items].where(id:).first
     halt 404, { error: "not_found" } unless item
     { id: item["id"], name: item["name"] }
   end

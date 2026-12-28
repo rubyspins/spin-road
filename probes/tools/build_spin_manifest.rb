@@ -46,47 +46,47 @@ Dir.mktmpdir("road-build-spin") do |base|
   File.write(File.join(app, "server.rb"), "")
   File.write(File.join(app, "test/app_test.rb"), "")
   manifest = File.join(app, "spin.toml")
-  env = {"PATH" => "#{bin}:#{File.dirname(RbConfig.ruby)}:/bin:/usr/bin", "SPINEL_ROOT" => spinel, "HOME" => tmp, "LANG" => "en_US.UTF-8"}
+  env = { "PATH" => "#{bin}:#{File.dirname(RbConfig.ruby)}:/bin:/usr/bin", "SPINEL_ROOT" => spinel, "HOME" => tmp, "LANG" => "en_US.UTF-8" }
   shown = lambda do |text|
     text.gsub(tmp, "<tmp>").gsub(ROOT, "<road>").gsub(/-I \S*spin-?off\S* /, "").gsub(/(?:-I \S*\bjson-\S* )+/, "-I <gem json> ")
-        .gsub(/\([\d.]+ KiB, [\d.]+s, spinel \h+\)/, "(built)")
+      .gsub(/\([\d.]+ KiB, [\d.]+s, spinel \h+\)/, "(built)")
   end
   build = lambda do |label, *args, entry: "server.rb", **extra|
     FileUtils.rm_f(File.join(tmp, "compiler-args"))
     _, err, status = Open3.capture3(env.merge(extra.transform_keys(&:to_s)), RbConfig.ruby, ROAD_BUILD, entry, "-o", "build/app", *args,
-                                    chdir: app, unsetenv_others: true)
+      chdir: app, unsetenv_others: true)
     puts "#{label}: exit #{status.exitstatus}"
-    puts shown.(err).lines.grep_v(/^usage:/).map { |l| "  #{l}" }
+    puts shown.call(err).lines.grep_v(/^usage:/).map { |l| "  #{l}" }
     given = File.join(tmp, "compiler-args")
-    puts "  compiler: #{File.exist?(given) ? shown.(File.read(given)) : "not run"}"
+    puts "  compiler: #{File.exist?(given) ? shown.call(File.read(given)) : "not run"}"
   end
 
-  build.("no manifest")
+  build.call("no manifest")
   File.write(manifest, "[package]\nname = \"app\"\nversion = \"0.0.1\"\n# [dependencies]\n")
-  build.("a manifest that names nothing")
+  build.call("a manifest that names nothing")
   ["[dependencies]\n", "sources = [\"a.c\"]\n", "[[build]]\n", "[native]\n", "allocator = \"jemalloc\"\n"].each do |line|
     File.write(manifest, line)
     puts "#{line.strip} counts: #{Road::SpinManifest.find(app) == manifest}"
   end
   File.write(manifest, "[dependencies]\nbcrypt = { git = \"https://example.com/bcrypt.git\" }\n")
-  build.("a manifest, -I and compiler flags", "-I", "../gem/lib", "--", "--no-inline-hot")
-  build.("--gem comes after the manifest", "--gem", "json")
-  build.("an entry below the project root", entry: "test/app_test.rb")
-  build.("offline", "--offline")
-  build.("ROAD_OFFLINE", ROAD_OFFLINE: "1")
-  build.("consent to a gem's own build step", "--allow-native-build")
+  build.call("a manifest, -I and compiler flags", "-I", "../gem/lib", "--", "--no-inline-hot")
+  build.call("--gem comes after the manifest", "--gem", "json")
+  build.call("an entry below the project root", entry: "test/app_test.rb")
+  build.call("offline", "--offline")
+  build.call("ROAD_OFFLINE", ROAD_OFFLINE: "1")
+  build.call("consent to a gem's own build step", "--allow-native-build")
 
   out = File.join(app, "build/app")
   File.write(out, "previous")
-  build.("spin fails", FAKE_SPIN_FAIL: "1")
-  build.("spin fails offline", "--offline", FAKE_SPIN_FAIL: "1")
-  build.("spin is too slow", "--timeout", "1", FAKE_SPIN_SECONDS: "30")
-  build.("spin and spinel are too slow together", "--timeout", "3", FAKE_SPIN_SECONDS: "2", FAKE_COMPILE_SECONDS: "2")
-  build.("flags with an unquoted space", FAKE_FLAGS: "--strict-require -I /my app")
-  build.("an unknown flag", FAKE_FLAGS: "--strict-require --new-flag x")
-  build.("a gem nobody named", FAKE_MISSING: "bcrypt")
-  build.("a compiler flag that makes no program", "--", "-c")
+  build.call("spin fails", FAKE_SPIN_FAIL: "1")
+  build.call("spin fails offline", "--offline", FAKE_SPIN_FAIL: "1")
+  build.call("spin is too slow", "--timeout", "1", FAKE_SPIN_SECONDS: "30")
+  build.call("spin and spinel are too slow together", "--timeout", "3", FAKE_SPIN_SECONDS: "2", FAKE_COMPILE_SECONDS: "2")
+  build.call("flags with an unquoted space", FAKE_FLAGS: "--strict-require -I /my app")
+  build.call("an unknown flag", FAKE_FLAGS: "--strict-require --new-flag x")
+  build.call("a gem nobody named", FAKE_MISSING: "bcrypt")
+  build.call("a compiler flag that makes no program", "--", "-c")
   File.rename(File.join(spinel, "bin/spin"), File.join(spinel, "bin/spin.old"))
-  build.("no spin beside the compiler")
+  build.call("no spin beside the compiler")
   puts "last program: #{File.read(out)}, partial file #{File.exist?("#{out}.new") ? "left" : "removed"}"
 end

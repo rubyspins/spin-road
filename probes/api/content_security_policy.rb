@@ -8,9 +8,9 @@ WRITTEN = "default-src 'self'; script-src 'self' #{HASHES}; style-src 'self' 'un
           "base-uri 'none'; form-action 'self'"
 
 class PolicyApp < Road
-  content_security_policy default_src: :self, script_src: [:self, HASHES], style_src: [:self, :unsafe_inline],
-                          img_src: [:self, "data:", "blob:", "https:"], media_src: [:self, "blob:"], connect_src: :self,
-                          frame_ancestors: :none, base_uri: :none, form_action: :self
+  content_security_policy default_src: :self, script_src: [:self, HASHES], style_src: %i[self unsafe_inline],
+    img_src: [:self, "data:", "blob:", "https:"], media_src: [:self, "blob:"], connect_src: :self,
+    frame_ancestors: :none, base_uri: :none, form_action: :self
 
   get "/" do
     text "home"
@@ -43,17 +43,15 @@ puts "as written: #{policy(PolicyApp, "/") == WRITTEN}"
 puts "404: #{policy(PolicyApp, "/missing") == WRITTEN}"
 puts "500: #{policy(PolicyApp, "/boom") == WRITTEN}"
 puts "route: #{policy(PolicyApp, "/embed")}"
-_status, headers, _parts = PolicyApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/", "QUERY_STRING" => ""})
+_status, headers, _parts = PolicyApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/", "QUERY_STRING" => "" })
 puts "rack: #{headers["content-security-policy"] == WRITTEN}"
 puts "replaced: #{policy(SmallApp, "/")}"
 puts "x-frame-options kept: #{SmallApp.serve("GET", "/", "", "", "", +"").include?("x-frame-options: DENY\r\n")}"
 
 ["https://a.example; script-src *", "a\r\nset-cookie: x=1", "a\nb", "a\rb"].each do |value|
-  begin
-    SmallApp.content_security_policy(img_src: [:self, value])
-    puts "accepted #{value.inspect}"
-  rescue ArgumentError => e
-    puts "refused: #{e.message}"
-  end
+  SmallApp.content_security_policy(img_src: [:self, value])
+  puts "accepted #{value.inspect}"
+rescue ArgumentError => e
+  puts "refused: #{e.message}"
 end
 puts "unchanged: #{policy(SmallApp, "/")}"

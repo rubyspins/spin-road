@@ -120,7 +120,7 @@ if build_assets && Road::Frontend.present?(entry.dirname.to_s)
   abort "road-build: #{fe_err}" if fe_err
 end
 
-toolchain = Road::SetupCommand.ensure_for_native(offline: offline)
+toolchain = Road::SetupCommand.ensure_for_native(offline:)
 abort "road-build: #{toolchain.detail}" unless toolchain.ok?
 
 out.dirname.mkpath
@@ -136,15 +136,15 @@ kept = if out.exist? || assets_out&.exist?
 # The gems with C code come out of the compiler's budget.
 native = nil
 if (manifest = Road::SpinManifest.find(entry.dirname.to_s))
-  native = Road::SpinManifest.flags(manifest, spin: File.join(toolchain.root, "bin", "spin"), timeout: timeout,
-                                              offline: offline || ENV["ROAD_OFFLINE"] == "1", allow_native: allow_native)
+  native = Road::SpinManifest.flags(manifest, spin: File.join(toolchain.root, "bin", "spin"), timeout:,
+    offline: offline || ENV["ROAD_OFFLINE"] == "1", allow_native:)
   retry_hint = native.outcome == :timeout ? ". Retry with a larger budget, for example --timeout #{timeout * 2}" : ""
   abort "road-build: #{native.message}; #{kept}#{retry_hint}" unless native.ok?
 end
 
 fe_result = nil
 if fe_spec
-  fe_result = Road::Frontend.build_assets(fe_spec, assets_tmp.to_s, timeout: timeout)
+  fe_result = Road::Frontend.build_assets(fe_spec, assets_tmp.to_s, timeout:)
   case fe_result.outcome
   when :timeout
     abort "road-build: frontend build exceeded the #{timeout}-second budget; #{kept}"
@@ -157,7 +157,7 @@ end
 # Road and Spinoff come from the bundle, which matches the compiler. The manifest is before
 # --gem: Spinel's port of a gem, not the C extension CRuby uses.
 search = ->(dirs) { dirs.uniq.flat_map { |dir| ["-I", dir] } }
-command = [toolchain.binary, "--strict-require", *search.(load_roots + includes), *native&.words, *search.(gem_roots),
+command = [toolchain.binary, "--strict-require", *search.call(load_roots + includes), *native&.words, *search.call(gem_roots),
            *compiler_flags, entry.to_s, "-o", tmp.to_s]
 budget = native ? [timeout - native.seconds, 0].max : timeout
 missing = nil # what a require did not find

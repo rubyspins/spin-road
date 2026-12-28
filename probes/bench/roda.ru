@@ -10,7 +10,8 @@ class RodaBench < Roda
     end
 
     r.get "items", Integer do |id|
-      BenchItems.find_json(id) || (response.status = 404; "")
+      BenchItems.find_json(id) || (response.status = 404
+                                   "")
     end
   end
 end

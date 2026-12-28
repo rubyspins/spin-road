@@ -17,6 +17,7 @@ class Road
     # The schema_info version; 0 when the table is missing or empty, -1 when the file is.
     def self.read(path)
       return -1 unless File.file?(path)
+
       db = Road::SQLite.new(path)
       begin
         db.exec("PRAGMA query_only=ON")
@@ -24,6 +25,7 @@ class Road
         exists = st.step && st.int(0) > 0
         st.close
         return 0 unless exists
+
         st = db.prepare("SELECT version FROM schema_info LIMIT 1")
         version = st.step ? st.int(0) : 0
         st.close
