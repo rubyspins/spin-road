@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road::Gzip: gzip bytes for response bodies, the same bytes on both runtimes.
 #
 #   require "road/gzip"

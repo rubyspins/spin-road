@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Server-side sessions: the cookie holds only an opaque random identifier, and the
 # session lives in a backend the app chooses, so it can be logged out, revoked for an
 # account and expired on the server. Signed cookie sessions (road/session) stay the

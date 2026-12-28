@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Cross-origin resource sharing for Road apps, in place of rack-cors (which is Rack
 # middleware and so not there natively).
 #

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby-only probe for `road spin-up` with an opted-in frontend (road.frontend.json):
 # untrusted manifest refusal, non-loopback bind refusal, offline --dry-run leaving no
 # files, missing tool & missing lockfile refusals before migrations, cold install ->

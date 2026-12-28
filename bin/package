@@ -1,6 +1,4 @@
 #!/usr/bin/env ruby
-# frozen_string_literal: true
-
 # Builds the spin-road gem from this checkout's committed HEAD, so every package has its own
 # version and names its source:
 #

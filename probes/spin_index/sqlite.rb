@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "road/sqlite"
 require "road/sqlite_sessions"
 

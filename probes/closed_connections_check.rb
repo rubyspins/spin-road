@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Drives probes/closed_connections.rb on CRuby or as a native binary: a connection closed
 # by the app must be hung up at once, after its last frames, whichever thread closed it.
 #

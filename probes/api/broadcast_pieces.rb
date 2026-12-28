@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Road::Broadcast splitting a large message between processes, and what a lost piece does.
 require_relative "support"
 require_relative "../../lib/road/broadcast"

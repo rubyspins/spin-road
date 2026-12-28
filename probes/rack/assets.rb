@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby Rack probe for Road::Assets: verifies Rack::call returns identical status,
 # headers (MIME, Cache-Control, ETag, Vary), streamed FileBody bytes, 304 Not Modified,
 # HEAD, symlink/dotfile confinement, and API 404 separation.
