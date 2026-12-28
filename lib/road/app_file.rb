@@ -33,9 +33,14 @@ class Road
 
     def text = @lines.join
     def names = { app_module:, app_class:, db_env: }
-    def routes?(path) = text.match?(/^\s*(?:mount|on)\s+["']#{Regexp.escape(path)}["']/)
+
+    # Is anything at path or below it: a mount, a prefix or a route of the app's own?
+    def routes?(path) = text.match?(%r{^\s*(?:mount|on|get|post|put|patch|delete)[\s(]+["']#{Regexp.escape(path)}["'/]})
+
     def requires?(path) = text.include?(%(require_relative "#{path}"))
     def sessions? = class_body.any? { |line| line.match?(/^\s*(?:sessions|server_sessions)\b/) }
+
+    def remove(lines) = @lines = text.sub("#{lines}\n", "").lines
 
     # Requires after those at the top, skipping the ones that are there.
     def add_top_requires(requires)
