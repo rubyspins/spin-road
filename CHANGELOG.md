@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `road/sqlite` supports spin-off 0.16: move to `gem "spin-off", "~> 0.16.0"`. `road new` asks for it.
+
 ## [0.16.0] - 2026-12-28
 
 ### Added
