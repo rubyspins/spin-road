@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
+
 ## [0.16.2] - 2026-12-28
 
 ### Changed
