@@ -92,7 +92,7 @@ done
 ruby -r "$ROAD_ROOT/lib/road/version" -e '
   path, version, registry = ARGV
   lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", #{Road::SPINOFF.inspect}\nend\n)
-  text = File.read(path).sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { lines }
+  text = File.read(path).gsub(/^gem "spin-(?:road|off)",.*\n/, "").sub(/^# road new writes.*\n/) { lines }
   File.write(path, text)' "$EXPECTED/Gemfile" "$ROAD_VERSION" "$REGISTRY"
 diff -r "$EXPECTED" "$APP" > "$WORK/new.diff" || { cat "$WORK/new.diff"; fail "road new differs from the starter with its names replaced"; }
 [ -x "$APP/bin/check" ] || fail "bin/check is not executable"

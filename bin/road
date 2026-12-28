@@ -330,12 +330,22 @@ module RoadCommand
     module_name = camel(name)
     out = text.gsub("InventoryApp", "#{module_name}App").gsub("INVENTORY_DB", "#{name.upcase}_DB")
       .gsub("Inventory", module_name).gsub("inventory", name)
-    out = out.sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { gem_lines(source) } if rel == "Gemfile"
+    out = own_gems(out, source) if rel == "Gemfile"
     if rel == "app.rb" && mount_assets
       out = out.sub(/^require "road"\n/, "require \"road\"\nrequire \"road/assets\"\n")
       out = out.sub(/^  not_found \{/, "  assets name: #{name.inspect}, fallback: \"index.html\", exclude_fallback: [\"/items\"]\n\n  not_found {")
     end
     out
+  end
+
+  # The starter's Gemfile with this road's lines where its comment is, whatever the order of its gems.
+  def own_gems(text, source)
+    lines = text.lines.grep_v(/^gem "spin-(?:road|off)",/)
+    at = lines.index { |line| line.start_with?("# road new writes") }
+    raise "the starter's Gemfile has no line for road new to replace" if at.nil? || lines.size != text.lines.size - 2
+
+    lines[at] = gem_lines(source)
+    lines.join
   end
 
   # A packaged road (bin/package stamps VERSION.N.gSHA, or a release) asks for exactly
