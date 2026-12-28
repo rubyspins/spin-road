@@ -255,8 +255,7 @@ module RoadCommand
     rescue LoadError => e
       raise unless e.path == req_path || e.message.include?(req_path)
 
-      return [nil,
-              "frontend #{frontend.inspect} requires the #{gem_name} gem:\n  gem install #{gem_name}\n  road new #{app_name} --frontend #{frontend}"]
+      return [nil, "frontend #{frontend.inspect} requires the #{gem_name} gem:\n  gem install #{gem_name}\n  road new #{app_name} --frontend #{frontend}"]
     end
     unless Object.const_defined?(mod_name) && Object.const_get(mod_name).const_defined?(:RoadFrontend)
       return [nil, "#{gem_name} does not define #{mod_name}::RoadFrontend"]
@@ -505,8 +504,7 @@ module RoadCommand
       backend = Road::Argon2.backend == :argon2_gem ? "argon2 gem" : "OpenSSL EVP_KDF"
       [true, "available (#{backend})"]
     else
-      [false,
-       "unavailable (optional; needs OpenSSL 3.2+ natively, or on CRuby OpenSSL 3.2+ with gem \"fiddle\" in the Gemfile, or gem \"argon2\"; PBKDF2 works)"]
+      [false, "unavailable (optional; needs OpenSSL 3.2+ natively, or on CRuby OpenSSL 3.2+ with gem \"fiddle\" in the Gemfile, or gem \"argon2\"; PBKDF2 works)"]
     end
   end
 
