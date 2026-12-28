@@ -24,6 +24,11 @@ class Road
     ].freeze
 
     SESSION_LINES = [
+      "  # Set SESSION_SECRET (32 bytes or more) in production. Without it every start makes its own, which ends all sessions.\n",
+      "  sessions secret: ENV.fetch(\"SESSION_SECRET\") { SecureRandom.hex(32) }\n"
+    ].freeze
+    # What Road wrote up to 0.16: a secret anyone can read.
+    OLD_SESSION_LINES = [
       "  # Set SESSION_SECRET (>= 32 bytes) in production.\n",
       "  sessions secret: ENV.fetch(\"SESSION_SECRET\", \"development-only-change-SESSION_SECRET-in-production\")\n"
     ].freeze

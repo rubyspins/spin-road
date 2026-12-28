@@ -82,6 +82,13 @@ puts "one kind of sessions: #{File.read(File.join(after_html, "app.rb")).scan(/^
 puts "sign-up mentioned: #{files(after_html).any? { |_, text| text.b.include?("sign-up") }}"
 run after_html, "tests without sign-up", ROAD, "test"
 
+old = starter("old sessions")
+old_lines = "  # Set SESSION_SECRET (>= 32 bytes) in production.\n  sessions secret: ENV.fetch(\"SESSION_SECRET\", " \
+            "\"development-only-change-SESSION_SECRET-in-production\")\n\n"
+edit(old, "app.rb", "class InventoryApp < Road\n", "class InventoryApp < Road\n#{old_lines}")
+generate old, "sessions as Road 0.16 wrote them"
+puts "known secret left: #{File.read(File.join(old, "app.rb")).include?("development-only")}"
+
 own = starter("own sessions")
 edit(own, "app.rb", "class InventoryApp < Road\n", "class InventoryApp < Road\n  sessions secret: ENV.fetch(\"KEY\")\n")
 generate own, "own sessions"

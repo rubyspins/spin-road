@@ -117,8 +117,8 @@ class Road
 
     def check_app(app)
       refuse "app.rb has accounts already (it requires models/account)" if app.requires?("models/account")
-      # The line `road generate resource --html` adds. Any other choice of sessions is the author's.
-      app.remove(ResourceCommand::SESSION_LINES.join)
+      # The lines `road generate resource --html` adds. Any other choice of sessions is the author's.
+      [ResourceCommand::SESSION_LINES, ResourceCommand::OLD_SESSION_LINES].each { |lines| app.remove(lines.join) }
       refuse "app.rb already sets up sessions: remove its sessions line first (authentication keeps sessions in the database)" if app.sessions?
 
       taken = mounts.keys.find { |path| app.routes?(path) }
