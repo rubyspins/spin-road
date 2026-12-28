@@ -1,0 +1,206 @@
+# What reek found when spin-lint was added. Written by spin-lint --todo: fix and remove, don't add.
+detectors:
+  BooleanParameter:
+    exclude:
+    - Outbox#self.book
+    - Road#cached_page
+    - Road#cors
+    - Road#delete_cookie
+    - Road#etag
+    - Road#method_override
+    - Road#request_ids
+    - Road#same_origin_writes
+    - Road#server_sessions
+    - Road#sessions
+    - Road#set_cookie
+    - Road::Cable::Connection#disconnect
+    - Road::Chunks#initialize
+    - Road::DevServer#initialize
+    - Road::Events::Connection#initialize
+    - Road::Form#field
+    - Road::Form#form
+    - Road::Form#input
+    - Road::Form#open
+    - Road::Form#select
+    - Road::Form#textarea
+    - Road::Frontend#check_prerequisites
+    - Road::Frontend::Spec#prepare_command
+    - Road::Halt#initialize
+    - Road::ModelCommand#self.generate
+    - Road::NIOTransport#listen
+    - Road::NativeTransport#listen
+    - Road::ResourceField#initialize
+    - Road::Response#delete_cookie
+    - Road::Response#set_cookie
+    - Road::Response#to_rack
+    - Road::Response#write_to
+    - Road::Route#initialize
+    - Road::Router#add
+    - Road::Router#add_plain
+    - Road::Router#configure_request_ids
+    - Road::SelectTransport#listen
+    - Road::Server#sweep_lingering
+    - Road::Server::DoneItem#initialize
+    - Road::Server::ParsedRequest#initialize
+    - Road::SetupCommand#self.ensure
+    - Road::SetupCommand#self.ensure_for_native
+    - Road::SpinManifest#self.flags
+    - Road::SpinUpCommand#self.run_child
+    - Road::SpinUpCommand#self.run_child_status
+    - copy_starter
+    - exchange
+    - fake
+    - get
+    - make_mock_repo
+    - next_json
+    - upload
+  LongParameterList:
+    exclude:
+    - Road#assets
+    - Road#cors
+    - Road#delete_cookie
+    - Road#serve
+    - Road#server_sessions
+    - Road#sessions
+    - Road#set_cookie
+    - Road::Argon2#self.derive
+    - Road::Argon2::GemBackend#derive
+    - Road::Argon2::OpenSSLBackend#derive
+    - Road::Argon2::OpenSSLBackend#initialize
+    - Road::Assets::Handler#initialize
+    - Road::Cors#initialize
+    - Road::DevServer#initialize
+    - Road::Events::Connection#initialize
+    - Road::Form#field
+    - Road::Form#input
+    - Road::Form#select
+    - Road::Form#textarea
+    - Road::Frontend::Spec#initialize
+    - Road::I18nCommand#self.check_file
+    - Road::I18nCommand#self.write_file
+    - Road::MigrationPlan#initialize
+    - Road::ModelCommand#self.generate
+    - Road::Next#initialize
+    - Road::OptionalRoutes#self.parse_parts
+    - Road::Password#self.derive_argon2id
+    - Road::Password#self.format_argon2id
+    - Road::PathsCommand#self.check_file
+    - Road::PathsCommand#self.write_file
+    - Road::Request#reset
+    - Road::ResourceCommand#self.generate
+    - Road::ResourceCommand#self.patch_app
+    - Road::ResourceCommand#self.plan_and_write
+    - Road::Response#delete_cookie
+    - Road::Response#set_cookie
+    - Road::Route#initialize
+    - Road::Router#add
+    - Road::Router#add_plain
+    - Road::Router#respond
+    - Road::Router#respond_isolated
+    - Road::Router#run_observed
+    - Road::Router#serve
+    - Road::Router#wrapped
+    - Road::Router::DispatchResult#initialize
+    - Road::Server#advance_conn
+    - Road::Server#begin_stop_threaded
+    - Road::Server#close_threaded_conn
+    - Road::Server#drain_done
+    - Road::Server#drain_ws_writes
+    - Road::Server#finish_stop_threaded
+    - Road::Server#flush_writer_threaded
+    - Road::Server#initialize
+    - Road::Server#reap_closed_threaded
+    - Road::Server#run_pooled_stream
+    - Road::Server#send_pooled_bytes
+    - Road::Server#submit_next
+    - Road::Server#sweep_idle_threaded
+    - Road::Server#write_response
+    - Road::Server::DoneItem#initialize
+    - Road::Server::ParsedRequest#initialize
+    - Road::Server::ThreadedWriter#initialize
+    - Road::ServerSessions#initialize
+    - Road::SetupCommand#self.ensure
+    - Road::SetupCommand#self.install
+    - Road::SignedCookies#initialize
+    - Road::SpinManifest#self.flags
+    - Road::SpinUpCommand#self.run
+    - Road::SpinUpCommand#self.run_child
+    - Road::SpinUpCommand#self.run_child_status
+    - Road::SpinUpCommand#self.run_dry
+    - Road::SpinUpCommand#self.run_prepared
+    - Road::ViewsCommand#self.check_file
+    - Road::ViewsCommand#self.write_file
+    - RoadZlib#self.deflate
+    - call_app
+    - check_item
+    - expect_match
+    - fake
+    - make_mock_repo
+    - show
+    - show_serve
+    - step
+    - visit
+  ManualDispatch:
+    exclude:
+    - Road::Argon2::GemBackend#self.detect
+    - Road::DevServer#spawn_child
+    - Road::DevServer#spawn_frontend_child
+    - Road::Events#self.rack
+    - Road::Server#capture_pending
+    - Road::Server#parse_one
+    - Road::Server#threaded_event_loop
+    - Road::SpinUpCommand#self.copy_stream
+    - Road::SpinUpCommand#self.run_child_status
+    - Road::WebSocket#self.rack
+  MissingSafeMethod:
+    exclude:
+    - Road
+    - Road::Frontend::Spec
+    - Sink
+  NestedIterators:
+    exclude:
+    - Road::I18nCommand#self.compile_dir
+    - Road::OptionalRoutes#self.combinations
+  TooManyInstanceVariables:
+    exclude:
+    - Road::Argon2::OpenSSLBackend
+    - Road::Assets::Handler
+    - Road::Context
+    - Road::DevServer
+    - Road::Events::Connection
+    - Road::Frontend::Spec
+    - Road::MigrationPlan
+    - Road::PageCache
+    - Road::Request
+    - Road::Response
+    - Road::Route
+    - Road::Router
+    - Road::Router::DispatchResult
+    - Road::SelectTransport
+    - Road::Server
+    - Road::Server::ChunkedBody
+    - Road::Server::DoneItem
+    - Road::ServerSessions
+    - Road::WebSocket::Connection
+  TooManyMethods:
+    exclude:
+    - Road
+    - Road::Router
+    - Road::Server
+  UncommunicativeMethodName:
+    exclude:
+    - Road#self.fallback_hex8
+    - Road#self.h
+    - Road#self.random_hex8
+    - Road#self.utf8
+    - Road#t
+    - Road::I18n#t
+    - check_interactive_100
+  UncommunicativeModuleName:
+    exclude:
+    - Road::Argon2
+  UncommunicativeParameterName:
+    exclude:
+    - Road::Argon2::OpenSSLBackend#initialize
+    - Road::Gzip#self.crc32_combine
+    - Road::Response#write_to

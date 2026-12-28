@@ -51,9 +51,9 @@ Dir.mktmpdir("#{GEM}-package") do |dir|
   system("tar", "-xf", archive, "-C", dir, exception: true)
   path = File.join(dir, VERSION_FILE)
   File.write(path, File.read(path).sub(/VERSION = "[^"]+"/, %(VERSION = "#{version}")))
-  env = {"SOURCE_DATE_EPOCH" => git("log", "-1", "--format=%ct", sha)}
+  env = { "SOURCE_DATE_EPOCH" => git("log", "-1", "--format=%ct", sha) }
   _, err, status = Open3.capture3(env, "gem", "build", "#{GEM == "spin-off" ? "spinoff" : GEM}.gemspec",
-                                  "-o", "#{GEM}-#{version}.gem", chdir: dir)
+    "-o", "#{GEM}-#{version}.gem", chdir: dir)
   abort "gem build failed:\n#{err}" unless status.success?
   FileUtils.mkdir_p(out_dir)
   target = File.join(out_dir, "#{GEM}-#{version}.gem")

@@ -24,9 +24,7 @@ require_relative "server"
 class Road
   THREAD_TEMP_LOCK = Mutex.new
 
-  def self.next_temp_id
-    THREAD_TEMP_LOCK.synchronize { TEMP_SEQ[0] += 1 }
-  end
+  def self.next_temp_id = THREAD_TEMP_LOCK.synchronize { TEMP_SEQ[0] += 1 }
 
   class Router
     def serve(method, path, query, head, body, out, body_path = nil, http_version = "HTTP/1.1", remote_addr = nil)
@@ -57,16 +55,12 @@ class Road
     class Lock
       INIT_LOCK = Mutex.new
 
-      def initialize
-        @mutex = Mutex.new
-      end
+      def initialize = @mutex = Mutex.new
 
       def lock = mutex.lock
       def unlock = mutex.unlock
 
-      def synchronize
-        mutex.synchronize { yield }
-      end
+      def synchronize = mutex.synchronize { yield }
 
       private
 
@@ -81,6 +75,7 @@ class Road
 
       def initialize(limit = 1)
         raise ArgumentError, "semaphore limit must be a positive Integer" unless limit.is_a?(Integer) && limit >= 1
+
         @limit = limit
         @in_use = 0
         @mutex = Mutex.new
@@ -94,6 +89,7 @@ class Road
 
       def limit=(value)
         raise ArgumentError, "semaphore limit must be a positive Integer" unless value.is_a?(Integer) && value >= 1
+
         m, cv = ensure_sync
         m.synchronize do
           @limit = value
@@ -141,9 +137,7 @@ class Road
     def self.dispatching? = !Thread.current[:road_context].nil?
     def self.observing? = Thread.current[:road_observing] == true
 
-    def self.set_observing(value)
-      Thread.current[:road_observing] = value ? true : nil
-    end
+    def self.set_observing(value) = Thread.current[:road_observing] = value ? true : nil
 
     class Router
       private
@@ -185,8 +179,8 @@ class Road
 
     class DoneItem
       attr_reader :fd, :conn_id, :out, :file_to_send, :file_offset, :file_length,
-                  :upgrade_to, :upgrade_protocol, :close_conn,
-                  :events_to_send, :events_chunked, :events_keep_alive, :events_last_id
+        :upgrade_to, :upgrade_protocol, :close_conn,
+        :events_to_send, :events_chunked, :events_keep_alive, :events_last_id
 
       def initialize(fd, conn_id, out, file_to_send, upgrade_to, close_conn,
                      events_to_send = nil, events_chunked = true,
@@ -233,6 +227,7 @@ class Road
 
       def write(fd, str)
         return true if str.empty?
+
         if Thread.current.equal?(@loop_thread)
           @server.write_nonblock(@net, fd, str)
         else
@@ -307,9 +302,7 @@ class Road
           next_sweep = now + tick
         end
         writable = net.writable
-        unless writable.empty?
-          writable.each { |fd| flush_writer_threaded(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, now) }
-        end
+        writable.each { |fd| flush_writer_threaded(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, now) } unless writable.empty?
         ready.each do |fd|
           if fd == wake_r
             Road::WakePipe.drain(wake_r)
@@ -329,6 +322,7 @@ class Road
               client = net.accept
               out_of_files(ready.length == 1) if client == -2
               break if client < 0
+
               next_id += 1
               @peers.delete(client)
               bufs[client] = ""
@@ -345,6 +339,7 @@ class Road
           seen[fd] = now
           chunk = net.read(fd)
           next if chunk == ""
+
           if chunk.nil?
             if !@websockets.key?(fd) && !@sse.key?(fd) && (in_flight.key?(fd) || @writers.key?(fd))
               half_close(net, fd)
@@ -421,7 +416,13 @@ class Road
           events = nil
           failed = true
         end
-        (File.delete(req.body_path) rescue nil) if req.body_path
+        if req.body_path
+          begin
+            File.delete(req.body_path)
+          rescue StandardError
+            nil
+          end
+        end
         chunked = req.version != "HTTP/1.0"
         if stream
           ok = run_pooled_stream(job.fd, job.conn_id, out, stream, chunked, done_lock, ws_writes, wake_w)
@@ -431,7 +432,7 @@ class Road
           close_conn = failed || req.close_conn
         end
         item = DoneItem.new(job.fd, job.conn_id, out, file, upgrade, close_conn,
-                            events, chunked, keep_alive, last_id, upgrade_protocol, file_offset, file_length)
+          events, chunked, keep_alive, last_id, upgrade_protocol, file_offset, file_length)
         should_wake = done_lock.synchronize do
           was_empty = done.empty?
           done << item
@@ -450,7 +451,8 @@ class Road
     def run_pooled_stream(fd, conn_id, head, block, chunked, done_lock, ws_writes, wake_w)
       ack = Queue.new
       return false unless send_pooled_bytes(fd, conn_id, head, ack, done_lock, ws_writes, wake_w)
-      out = Road::StreamWriter.new(->(bytes) do
+
+      out = Road::StreamWriter.new(lambda do |bytes|
         wire = chunked ? ("#{bytes.bytesize.to_s(16)}\r\n".b << bytes.b << "\r\n".b) : bytes
         send_pooled_bytes(fd, conn_id, wire, ack, done_lock, ws_writes, wake_w)
       end)
@@ -458,11 +460,11 @@ class Road
       true
     rescue Road::StreamClosed
       false
-    rescue Road::Halt => error
-      $stderr.puts "stream: halt after headers sent (#{error.message})"
+    rescue Road::Halt => e
+      warn "stream: halt after headers sent (#{e.message})"
       false
-    rescue StandardError => error
-      $stderr.puts "stream: #{error.message} (#{error.class})"
+    rescue StandardError => e
+      warn "stream: #{e.message} (#{e.class})"
       false
     end
 
@@ -472,6 +474,7 @@ class Road
     def send_pooled_bytes(fd, conn_id, bytes, ack, done_lock, ws_writes, wake_w)
       return true if bytes.empty?
       return false if @stopping && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= @stop_at
+
       should_wake = done_lock.synchronize do
         was_empty = ws_writes.empty?
         ws_writes << PendingFrame.new(fd, conn_id, bytes, ack)
@@ -514,9 +517,7 @@ class Road
         if reply
           bufs[fd] = ""
           ok = write_response(net, fd, reply, nil, req.close_conn, now)
-          if !ok || (req.close_conn && !@writers.key?(fd))
-            close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
-          end
+          close_threaded_conn(net, bufs, seen, conns, in_flight, fd) if !ok || (req.close_conn && !@writers.key?(fd))
           return
         end
       end
@@ -533,9 +534,7 @@ class Road
           close = req.close_conn || result.nil?
           bufs[fd] = ""
           ok = write_response(net, fd, out, nil, close, now)
-          if !ok || (close && !@writers.key?(fd))
-            close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
-          end
+          close_threaded_conn(net, bufs, seen, conns, in_flight, fd) if !ok || (close && !@writers.key?(fd))
           return
         end
       end
@@ -579,9 +578,7 @@ class Road
       nil
     end
 
-    def needs_pool?(result)
-      !(result.file_to_send.nil? && result.stream_to_send.nil? && result.events_to_send.nil? && result.upgrade_to.nil?)
-    end
+    def needs_pool?(result) = !(result.file_to_send.nil? && result.stream_to_send.nil? && result.events_to_send.nil? && result.upgrade_to.nil?)
 
     def warn_slow_loop_route(req, seconds)
       return if seconds < LOOP_ROUTE_BUDGET
@@ -599,11 +596,13 @@ class Road
     def drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
       frames = done_lock.synchronize do
         next nil if ws_writes.empty?
+
         batch = ws_writes.dup
         ws_writes.clear
         batch
       end
       return if frames.nil?
+
       frames.each do |frame|
         fd = frame.fd
         ack = frame.ack
@@ -636,16 +635,19 @@ class Road
     def drain_done(net, bufs, seen, conns, in_flight, pending, capacity, work_q, done_lock, done, ws_writes, wake_w, loop_thread, now)
       items = done_lock.synchronize do
         next nil if done.empty?
+
         batch = done.dup
         done.clear
         batch
       end
       return if items.nil?
+
       items.each do |item|
         pending[0] -= 1
         fd = item.fd
         in_flight.delete(fd) if in_flight[fd] == item.conn_id
         next unless conns[fd] == item.conn_id
+
         seen[fd] = now
         close_after = item.close_conn && item.upgrade_to.nil? && item.events_to_send.nil?
         if item.out.empty? && item.file_to_send.nil?
@@ -676,8 +678,8 @@ class Road
             socket.open
             socket.receive(rest) if rest && !rest.empty?
             note_tick(socket)
-          rescue StandardError => error
-            warn "websocket: #{error.class}: #{error.message}"
+          rescue StandardError => e
+            warn "websocket: #{e.class}: #{e.message}"
             close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
             next
           end
@@ -688,7 +690,7 @@ class Road
         if events && !@half_closed.key?(fd)
           writer = ThreadedWriter.new(self, net, done_lock, ws_writes, wake_w, loop_thread, item.conn_id)
           conn = Road::Events::Connection.new(writer, fd, events, chunked: item.events_chunked,
-                                              keep_alive: item.events_keep_alive, last_event_id: item.events_last_id)
+            keep_alive: item.events_keep_alive, last_event_id: item.events_last_id)
           @sse[fd] = conn
           bufs[fd] = ""
           conn.open
@@ -698,6 +700,7 @@ class Road
           next
         end
         next if @writers.key?(fd)
+
         if item.close_conn
           close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
           next
@@ -711,12 +714,14 @@ class Road
       @sse.each { |fd, conn| dead << fd if conn.closed? && !@writers.key?(fd) }
       @websockets.each { |fd, socket| dead << fd if socket.closed? && !@writers.key?(fd) }
       return if dead.empty?
+
       # A pool thread queues a socket's last frames and then marks it closed, so the loop can
       # see it closed before it has sent them. Send them before closing anything.
       drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
       dead.each do |fd|
         # Gone already, or still sending what was queued: its outbox closes it once drained.
         next if !bufs.key?(fd) || @writers.key?(fd)
+
         close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
       end
     end
@@ -745,6 +750,7 @@ class Road
         return
       end
       return unless outcome == :drained
+
       waiter = @stream_waiters.delete(fd)
       if waiter
         waiter << true
@@ -755,7 +761,11 @@ class Road
 
     def begin_stop_threaded(net, server, bufs, seen, conns, in_flight)
       net.unlisten
-      server.close rescue nil
+      begin
+        server.close
+      rescue StandardError
+        nil
+      end
       net.write_wait = @shutdown_timeout
       idle = []
       bufs.each do |fd, buf|
@@ -793,10 +803,12 @@ class Road
       end
       stalled.each { |fd| close_threaded_conn(net, bufs, seen, conns, in_flight, fd) }
       return if idle.empty?
+
       writing = idle.select { |fd| @writers.key?(fd) }
       drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
       idle.each do |fd|
         next if !bufs.key?(fd) || (@writers.key?(fd) && !writing.include?(fd))
+
         close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
       end
     end

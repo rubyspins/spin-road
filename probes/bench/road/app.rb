@@ -18,8 +18,8 @@ class Items
     st = @find.reset.bind_int(1, id)
     out = nil
     if st.step
-      out = JSON.generate({"id" => st.int(0), "name" => st.text(1), "description" => st.text(2),
-                           "price" => st.int(3), "status" => st.text(4)})
+      out = JSON.generate({ "id" => st.int(0), "name" => st.text(1), "description" => st.text(2),
+                           "price" => st.int(3), "status" => st.text(4) })
     end
     st.reset
     out
@@ -29,6 +29,7 @@ class Items
 
   def connection
     return @db if @db && @pid == Process.pid
+
     db = Road::SQLite.new(@path)
     db.exec("PRAGMA journal_mode=WAL")
     db.exec("PRAGMA busy_timeout=5000")

@@ -16,7 +16,10 @@ ROAD = File.join(ROOT, "bin/road")
 SPINOFF = Gem.loaded_specs.fetch("spin-off").full_gem_path
 
 def snapshot(dir)
-  Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).sort.reject { |f| f.end_with?(".") || f == "Gemfile.lock" || f.start_with?("build/") || f == "build" || f.end_with?(".sqlite3", ".sqlite3-wal", ".sqlite3-shm") }.map do |f|
+  Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).sort.reject do |f|
+    f.end_with?(".") || f == "Gemfile.lock" || f.start_with?("build/") || f == "build" || f.end_with?(".sqlite3", ".sqlite3-wal",
+      ".sqlite3-shm")
+  end.map do |f|
     path = File.join(dir, f)
     File.directory?(path) ? "#{f}/" : "#{f}:#{Digest::SHA256.file(path).hexdigest[0, 8]}"
   end
@@ -29,8 +32,8 @@ GEM_PATHS = (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR)
 def app_env(app)
   base = defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h
   base.merge("BUNDLE_GEMFILE" => File.join(app, "Gemfile"), "GEM_PATH" => GEM_PATHS,
-             "SPINEL_ROOT" => nil, "ROAD_OFFLINE" => "1", "INVENTORY_DB" => nil,
-             "XDG_CACHE_HOME" => File.join($tmp, "no cache")) # else a compiler cached on this machine runs
+    "SPINEL_ROOT" => nil, "ROAD_OFFLINE" => "1", "INVENTORY_DB" => nil,
+    "XDG_CACHE_HOME" => File.join($tmp, "no cache")) # else a compiler cached on this machine runs
 end
 
 def run_road(app, label, *args)
@@ -45,6 +48,7 @@ def starter(dir)
   FileUtils.mkdir_p(dir)
   File.readlines(File.join(ROOT, "examples/starter/FILES"), chomp: true).each do |rel|
     next if rel.empty? || rel.start_with?("#")
+
     src = File.join(ROOT, "examples/starter", rel)
     dst = File.join(dir, rel)
     FileUtils.mkdir_p(File.dirname(dst))
@@ -63,7 +67,8 @@ Dir.mktmpdir do |base|
   $tmp = File.realpath(base)
   app = starter(File.join($tmp, "my app"))
   # Add a user edit to app.rb to verify resource generation preserves it.
-  File.write(File.join(app, "app.rb"), File.read(File.join(app, "app.rb")).sub("class InventoryApp < Road\n", "class InventoryApp < Road\n  # user edit preserved\n"))
+  File.write(File.join(app, "app.rb"),
+    File.read(File.join(app, "app.rb")).sub("class InventoryApp < Road\n", "class InventoryApp < Road\n  # user edit preserved\n"))
 
   run_road app, "help", "generate", "resource", "--help"
   run_road app, "missing name", "generate", "resource"
@@ -94,8 +99,8 @@ Dir.mktmpdir do |base|
   File.delete(File.join(app, "models/tag.rb"))
 
   run_road app, "second json resource (all types)", "generate", "resource", "note",
-           "title:string", "count:integer", "price:float", "published:boolean",
-           "published_on:date", "published_at:datetime", "meta:json", "summary:text:optional"
+    "title:string", "count:integer", "price:float", "published:boolean",
+    "published_on:date", "published_at:datetime", "meta:json", "summary:text:optional"
   run_road app, "html resource", "generate", "resource", "comment", "author:string", "body:text", "--html"
   run_road app, "views check after html", "views", "--check"
 
@@ -164,7 +169,10 @@ Dir.mktmpdir do |base|
   # Column descriptor round-trip (matches Spinoff::ModelColumn attributes).
   col_struct = Struct.new(:name, :type, :null, :default, :limit)
   puts "descriptor required+limit: #{Road::ResourceField.column_declaration(col_struct.new("code", :string, false, nil, 16))}"
-  puts "descriptor default+bool: #{Road::ResourceField.column_declaration({name: "published", type: :boolean, null: false, default: false, limit: nil})}"
-  puts "descriptor default string limit omitted: #{Road::ResourceField.column_declaration({name: "title", type: :string, null: true, default: nil, limit: 255})}"
-  puts "descriptor migration default: #{Road::ResourceField.from_descriptor({name: "qty", type: :integer, null: false, default: 0, limit: nil}).migration_line}"
+  puts "descriptor default+bool: #{Road::ResourceField.column_declaration({ name: "published", type: :boolean, null: false, default: false,
+limit: nil })}"
+  puts "descriptor default string limit omitted: #{Road::ResourceField.column_declaration({ name: "title", type: :string, null: true, default: nil,
+limit: 255 })}"
+  puts "descriptor migration default: #{Road::ResourceField.from_descriptor({ name: "qty", type: :integer, null: false, default: 0,
+limit: nil }).migration_line}"
 end

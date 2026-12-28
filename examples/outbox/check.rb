@@ -19,7 +19,7 @@ end
 
 def step(label, *args, env: {})
   lines, status = run(env, *args)
-  puts "#{label}: #{lines.join(" | ")}#{status == 0 ? "" : " (exit #{status})"}"
+  puts "#{label}: #{lines.join(" | ")}#{" (exit #{status})" unless status == 0}"
 end
 
 def receiver
@@ -32,7 +32,7 @@ end
 def scenario(name)
   Dir.mktmpdir do |dir|
     @sink = File.join(dir, "sink")
-    @env = {"OUTBOX_DB" => File.join(dir, "outbox.sqlite3"), "OUTBOX_SINK" => @sink, "RUBYLIB" => LIB}
+    @env = { "OUTBOX_DB" => File.join(dir, "outbox.sqlite3"), "OUTBOX_SINK" => @sink, "RUBYLIB" => LIB }
     puts "== #{name}"
     run({}, "migrate")
     Dir.mkdir(@sink)
@@ -52,6 +52,7 @@ scenario("two workers, twenty bookings") do
     Thread.new do
       output, status = Open3.capture2e(@env, *APP, "drain", name)
       raise "#{name} failed: #{output}" unless status.success?
+
       output.lines.count { |l| l.include?(" sent") }
     end
   end
@@ -62,7 +63,7 @@ end
 
 scenario("a transient failure is retried after a backoff") do
   run({}, "book", "mei")
-  fail_once = {"OUTBOX_SINK_FAIL" => "booking-1:1"}
+  fail_once = { "OUTBOX_SINK_FAIL" => "booking-1:1" }
   step "first attempt", "once", "w1", env: fail_once
   step "at once again", "once", "w1", env: fail_once
   step "after the backoff", "once", "w1", env: fail_once.merge("OUTBOX_CLOCK_OFFSET" => "15")
@@ -71,22 +72,22 @@ end
 
 scenario("a worker dies holding a lease") do
   run({}, "book", "mei")
-  step "w1 claims and dies", "once", "w1", env: {"OUTBOX_CRASH" => "after_claim"}
+  step "w1 claims and dies", "once", "w1", env: { "OUTBOX_CRASH" => "after_claim" }
   step "w2 while the lease holds", "once", "w2"
-  step "w2 after it expires", "once", "w2", env: {"OUTBOX_CLOCK_OFFSET" => "31"}
+  step "w2 after it expires", "once", "w2", env: { "OUTBOX_CLOCK_OFFSET" => "31" }
   step "status", "status"
 end
 
 scenario("a worker dies after delivering, before acknowledging") do
   run({}, "book", "mei")
-  step "w1 delivers and dies", "once", "w1", env: {"OUTBOX_CRASH" => "after_deliver"}
-  step "w2 after the lease expires", "once", "w2", env: {"OUTBOX_CLOCK_OFFSET" => "31"}
+  step "w1 delivers and dies", "once", "w1", env: { "OUTBOX_CRASH" => "after_deliver" }
+  step "w2 after the lease expires", "once", "w2", env: { "OUTBOX_CLOCK_OFFSET" => "31" }
   step "status", "status"
 end
 
 scenario("a permanent failure stops after three attempts") do
   run({}, "book", "mei")
-  always = {"OUTBOX_SINK_FAIL" => "booking-1:all"}
+  always = { "OUTBOX_SINK_FAIL" => "booking-1:all" }
   step "attempt 1", "once", "w1", env: always
   step "attempt 2", "once", "w1", env: always.merge("OUTBOX_CLOCK_OFFSET" => "15")
   step "attempt 3", "once", "w1", env: always.merge("OUTBOX_CLOCK_OFFSET" => "40")
@@ -102,6 +103,7 @@ def work_until(count)
   Timeout.timeout(15) do
     while (line = out.gets)
       next if line.include?("RDoc") || line.include?("rdoc")
+
       lines << line.chomp
       break if lines.count { |l| l.include?(" sent") } == count
     end

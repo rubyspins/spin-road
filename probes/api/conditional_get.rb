@@ -116,9 +116,9 @@ ConditionalApp.revision = 2
 check_item("revision changed", "GET", 'If-None-Match: "v1,json"', 200, '"v2,json"', "item 2 json", 1, "11")
 check_item("fresh after 304", "GET", "", 200, '"v2,json"', "item 2 json", 1, "11")
 
-status, headers, body = ConditionalApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/item",
+status, headers, body = ConditionalApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/item",
                                              "HTTP_AUTHORIZATION" => "Bearer demo",
-                                             "HTTP_IF_NONE_MATCH" => 'W/"v2,json"'})
+                                             "HTTP_IF_NONE_MATCH" => 'W/"v2,json"' })
 expect_etag("Rack", [status, headers["etag"], headers["cache-control"], headers["vary"], headers["content-length"], body],
-            [304, '"v2,json"', "private, max-age=0", "accept", nil, []])
+  [304, '"v2,json"', "private, max-age=0", "accept", nil, []])
 puts "Rack: #{status} #{headers["etag"]}"

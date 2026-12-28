@@ -4,7 +4,10 @@ require_relative "../../lib/road"
 
 class RackPrivateApp < Road
   RACK_SEQ = [0]
-  request_ids(trust_proxy: :private) { RACK_SEQ[0] += 1; "rk-#{RACK_SEQ[0]}" }
+  request_ids(trust_proxy: :private) do
+    RACK_SEQ[0] += 1
+    "rk-#{RACK_SEQ[0]}"
+  end
   get("/id") { text request_id }
 end
 
@@ -20,7 +23,7 @@ class RackParallelApp < Road
 end
 
 def rack_call(app, path, remote_addr: nil, x_rid: nil)
-  env = {"REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => ""}
+  env = { "REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => "" }
   env["REMOTE_ADDR"] = remote_addr if remote_addr
   env["HTTP_X_REQUEST_ID"] = x_rid if x_rid
   status, headers, body = app.call(env)

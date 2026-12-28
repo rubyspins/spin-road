@@ -78,7 +78,8 @@ class GenApp < Road
   end
 
   error do |e|
-    raise RuntimeError, "second" if e.message == "first"
+    raise "second" if e.message == "first"
+
     text "err:#{request_id}"
   end
 end
@@ -110,7 +111,10 @@ end
 
 class KeepAliveApp < Road
   KA_SEQ = [0]
-  request_ids { KA_SEQ[0] += 1; "ka-#{KA_SEQ[0]}" }
+  request_ids do
+    KA_SEQ[0] += 1
+    "ka-#{KA_SEQ[0]}"
+  end
   get("/ok") { text "ok:#{request_id}" }
   get("/boom") { raise ArgumentError, "ka-boom" }
   error { |_e| text "ka-err:#{request_id}" }
@@ -205,31 +209,23 @@ end
 
 sock = nil
 50.times do
-  begin
-    sock = TCPSocket.new("127.0.0.1", ka_port)
-    break
-  rescue SystemCallError
-    sleep 0.02
-  end
+  sock = TCPSocket.new("127.0.0.1", ka_port)
+  break
+rescue SystemCallError
+  sleep 0.02
 end
 
 def read_http_response(sock)
   buf = +""
-  until buf.include?("\r\n\r\n")
-    buf << sock.readpartial(4096)
-  end
+  buf << sock.readpartial(4096) until buf.include?("\r\n\r\n")
   sep = buf.index("\r\n\r\n")
   head = buf[0, sep]
   rest = buf[sep + 4, buf.bytesize - sep - 4]
   cl = 0
   head.split("\r\n").each do |line|
-    if line.downcase.start_with?("content-length:")
-      cl = line.split(":", 2)[1].strip.to_i
-    end
+    cl = line.split(":", 2)[1].strip.to_i if line.downcase.start_with?("content-length:")
   end
-  while rest.bytesize < cl
-    rest << sock.readpartial(4096)
-  end
+  rest << sock.readpartial(4096) while rest.bytesize < cl
   [head + "\r\n\r\n" + rest[0, cl], rest[cl, rest.bytesize - cl]]
 end
 
@@ -245,7 +241,15 @@ begin
   end
 ensure
   sock&.close
-  Process.kill("TERM", srv_pid) rescue nil
-  Process.wait(srv_pid) rescue nil
+  begin
+    Process.kill("TERM", srv_pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(srv_pid)
+  rescue StandardError
+    nil
+  end
 end
 puts "keep-alive: #{ka_results.join(" | ")}"

@@ -50,17 +50,11 @@ class RackObserver
     end
   end
 
-  def events
-    @lock.synchronize { @events.dup }
-  end
+  def events = @lock.synchronize { @events.dup }
 
-  def open_count
-    @lock.synchronize { @lanes.values.sum { |ln| ln[:stack].length } }
-  end
+  def open_count = @lock.synchronize { @lanes.values.sum { |ln| ln[:stack].length } }
 
-  def hello(host, capabilities)
-    @lock.synchronize { @events << [:hello, 0, "#{host}:#{capabilities}"] }
-  end
+  def hello(host, capabilities) = @lock.synchronize { @events << [:hello, 0, "#{host}:#{capabilities}"] }
 
   def request_start(method, route)
     @lock.synchronize do
@@ -108,7 +102,7 @@ class RackObserver
     key = Fiber.current.object_id
     @lanes[key] ||= begin
       @lane_ids += 1
-      {id: @lane_ids, stack: []}
+      { id: @lane_ids, stack: [] }
     end
   end
 end
@@ -125,15 +119,11 @@ GATES = {}
 WS_DONE = Queue.new
 
 class WsHandler
-  def opened(socket)
-    Accounts.phase("ws.opened") { socket.close(1000) }
-  end
+  def opened(socket) = Accounts.phase("ws.opened") { socket.close(1000) }
 
   def received(_socket, _data) = nil
 
-  def closed(_socket)
-    WS_DONE << true
-  end
+  def closed(_socket) = WS_DONE << true
 end
 
 class Catalog < Road
@@ -147,7 +137,7 @@ end
 
 class UnobservedMid < Road
   get "/relay/:id(int)" do |id|
-    status, headers, body = Catalog.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/items/#{id}", "QUERY_STRING" => ""})
+    status, headers, body = Catalog.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/items/#{id}", "QUERY_STRING" => "" })
     set_header "x-relay", headers["x-item"]
     text "relay:#{status}:#{body.join}"
   end
@@ -203,13 +193,13 @@ class Accounts < Road
   end
 
   get "/nested" do
-    inner = Catalog.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/items/7", "QUERY_STRING" => ""})
+    inner = Catalog.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/items/7", "QUERY_STRING" => "" })
     set_header "x-inner", inner[1]["x-item"]
     text "outer:#{path}:#{inner[2].join}"
   end
 
   get "/nested3" do
-    mid = UnobservedMid.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/relay/9", "QUERY_STRING" => ""})
+    mid = UnobservedMid.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/relay/9", "QUERY_STRING" => "" })
     text "outer3:#{mid[2].join}"
   end
 end
@@ -231,7 +221,7 @@ def rack_env(method, target, body: "", headers: {})
 end
 
 def hit(app, method, target, body: "", headers: {})
-  status, h, parts = app.call(rack_env(method, target, body: body, headers: headers))
+  status, h, parts = app.call(rack_env(method, target, body:, headers:))
   [status, h, parts.join]
 end
 
@@ -257,15 +247,15 @@ cookie = login[1]["set-cookie"].split(";").first
 csrf = login[2]
 
 cases = [
-  ["200", "GET", "/users/ada?token=SECRET-CANARY", "", {"cookie" => cookie}],
+  ["200", "GET", "/users/ada?token=SECRET-CANARY", "", { "cookie" => cookie }],
   ["redirect", "GET", "/go", "", {}],
   ["401", "POST", "/secure/action", "", {}],
-  ["403", "POST", "/secure/action", "", {"x-auth" => "ok", "cookie" => cookie}],
+  ["403", "POST", "/secure/action", "", { "x-auth" => "ok", "cookie" => cookie }],
   ["404", "GET", "/missing/SECRET-CANARY?pw=SECRET-CANARY", "", {}],
-  ["405", "DELETE", "/users/ada", "", {"cookie" => cookie, "x-csrf-token" => csrf}],
-  ["halt", "POST", "/halt", "", {"cookie" => cookie, "x-csrf-token" => csrf}],
+  ["405", "DELETE", "/users/ada", "", { "cookie" => cookie, "x-csrf-token" => csrf }],
+  ["halt", "POST", "/halt", "", { "cookie" => cookie, "x-csrf-token" => csrf }],
   ["500", "GET", "/boom?pw=SECRET-CANARY", "", {}],
-  ["413 early max_body", "POST", "/upload", "12345", {"cookie" => cookie, "x-csrf-token" => csrf}]
+  ["413 early max_body", "POST", "/upload", "12345", { "cookie" => cookie, "x-csrf-token" => csrf }]
 ]
 
 baseline = cases.map { |_, m, t, b, h| hit(Accounts, m, t, body: b, headers: h) }
@@ -284,8 +274,8 @@ cases.each_with_index do |(label, m, t, b, h), idx|
     check "413 outside dispatch emits 0 events", sink.events, []
   else
     check "balanced single request (#{label})",
-          [reqs.count { |e| e[0] == :req_start }, reqs.count { |e| e[0] == :req_finish }, sink.open_count, sink.orphans],
-          [1, 1, 0, 0]
+      [reqs.count { |e| e[0] == :req_start }, reqs.count { |e| e[0] == :req_finish }, sink.open_count, sink.orphans],
+      [1, 1, 0, 0]
   end
   all_events.concat(sink.events)
 end
@@ -307,8 +297,16 @@ hijack_env = rack_env("GET", "/ws?token=SECRET-CANARY", headers: {
 hijack_env["rack.hijack"] = -> { server_io }
 ws_res = Accounts.call(hijack_env)
 Timeout.timeout(LIMIT) { WS_DONE.pop }
-client_io.close rescue nil
-server_io.close rescue nil
+begin
+  client_io.close
+rescue StandardError
+  nil
+end
+begin
+  server_io.close
+rescue StandardError
+  nil
+end
 check "rack websocket hijack status", ws_res[0], -1
 req_finish = sink.events.find { |ev| ev[0] == :req_finish }
 ws_phase = sink.events.find { |ev| ev[0] == :phase_start && ev[3] == "ws.opened" }
@@ -332,7 +330,7 @@ lanes = sink.events.map { |ev| ev[1] }.uniq
 check "overlapped requests used 2 distinct lanes", lanes.length, 2
 check "overlapped requests balanced", [sink.open_count, sink.orphans], [0, 0]
 check "overlapped requests leak no path ids",
-      sink.events.map(&:inspect).join("\n").match?(/ada|linus|SECRET-CANARY/) ? true : false, false
+  sink.events.map(&:inspect).join("\n").match?(/ada|linus|SECRET-CANARY/) || false, false
 
 # 4. Nested App.call: same observer, distinct observers, and 3-level mixed nesting.
 # 4a. Same observer on Accounts and Catalog.
@@ -342,11 +340,11 @@ sink.clear
 n_same = hit(Accounts, "GET", "/nested")
 check "nested same observer response", [n_same[0], n_same[2], n_same[1]["x-inner"]], [200, "outer:/nested:item 7", "7"]
 check "nested same observer 1 request + nested_request phase",
-      [sink.events.count { |e| e[0] == :req_start },
-       sink.events.count { |e| e[0] == :req_finish },
-       sink.events.any? { |e| e[0] == :phase_start && e[3] == "nested_request" },
-       sink.open_count, sink.orphans],
-      [1, 1, true, 0, 0]
+  [sink.events.count { |e| e[0] == :req_start },
+   sink.events.count { |e| e[0] == :req_finish },
+   sink.events.any? { |e| e[0] == :phase_start && e[3] == "nested_request" },
+   sink.open_count, sink.orphans],
+  [1, 1, true, 0, 0]
 
 # 4b. Distinct observers on Accounts (sink) and Catalog (sink2).
 sink2 = RackObserver.new("cat")
@@ -356,11 +354,11 @@ sink2.clear
 n_diff = hit(Accounts, "GET", "/nested")
 check "nested distinct observers response", [n_diff[0], n_diff[2]], [200, "outer:/nested:item 7"]
 check "nested distinct outer balanced",
-      [sink.events.count { |e| e[0] == :req_start }, sink.events.count { |e| e[0] == :req_finish }, sink.open_count, sink.orphans],
-      [1, 1, 0, 0]
+  [sink.events.count { |e| e[0] == :req_start }, sink.events.count { |e| e[0] == :req_finish }, sink.open_count, sink.orphans],
+  [1, 1, 0, 0]
 check "nested distinct inner balanced",
-      [sink2.events.count { |e| e[0] == :req_start }, sink2.events.count { |e| e[0] == :req_finish }, sink2.open_count, sink2.orphans],
-      [1, 1, 0, 0]
+  [sink2.events.count { |e| e[0] == :req_start }, sink2.events.count { |e| e[0] == :req_finish }, sink2.open_count, sink2.orphans],
+  [1, 1, 0, 0]
 
 # 4c. 3-level mixed nesting: Accounts(sink) -> UnobservedMid(nil) -> Catalog(sink).
 Catalog.observer = sink
@@ -368,16 +366,16 @@ sink.clear
 n3 = hit(Accounts, "GET", "/nested3")
 check "nested 3-level response", [n3[0], n3[2]], [200, "outer3:relay:200:item 9"]
 check "nested 3-level balanced with 0 orphans",
-      [sink.events.count { |e| e[0] == :req_start },
-       sink.events.count { |e| e[0] == :req_finish },
-       sink.events.any? { |e| e[0] == :phase_start && e[3] == "nested_request" },
-       sink.open_count, sink.orphans],
-      [1, 1, true, 0, 0]
+  [sink.events.count { |e| e[0] == :req_start },
+   sink.events.count { |e| e[0] == :req_finish },
+   sink.events.any? { |e| e[0] == :phase_start && e[3] == "nested_request" },
+   sink.open_count, sink.orphans],
+  [1, 1, true, 0, 0]
 Catalog.observer = nil
 
 # 5. Failing observer on Rack: isolated and counted.
 Accounts.observer = BoomObserver.new
-boom_res = hit(Accounts, "GET", "/users/ada?token=SECRET-CANARY", headers: {"cookie" => cookie})
+boom_res = hit(Accounts, "GET", "/users/ada?token=SECRET-CANARY", headers: { "cookie" => cookie })
 check "rack failing observer matches baseline", boom_res, baseline[0]
 check "rack failing observer errors counted", Accounts.observer_errors > 0, true
 

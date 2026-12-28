@@ -11,6 +11,7 @@ require_relative "../../lib/road/assets"
 
 def rm_tree(dir)
   return unless File.exist?(dir) || File.symlink?(dir)
+
   if File.symlink?(dir) || !File.directory?(dir)
     File.delete(dir)
     return
@@ -64,6 +65,7 @@ end
 def read_streamed(handler)
   path = handler.file_to_send
   return nil if path.nil?
+
   chunks = Road::Chunks.new("", path, true, handler.file_offset, handler.file_length)
   out = +"".b
   while (part = chunks.read)
@@ -83,6 +85,7 @@ def check_range(label, method, path, head = "", expected_body: nil)
   body = streamed.nil? ? raw.byteslice(sep + 4, raw.bytesize - sep - 4) : streamed
   if expected_body
     raise "#{label}: body mismatch (#{body.bytesize} vs #{expected_body.bytesize})" unless body == expected_body
+
     shown = "match=#{body.bytesize}B"
   else
     shown = body.inspect
@@ -125,7 +128,6 @@ begin
   check_range("other unit", "GET", "/files/alpha.bin", "Range: items=0-5\r\n")
   check_range("malformed dash", "GET", "/files/alpha.bin", "Range: bytes=-\r\n")
   check_range("malformed letters", "GET", "/files/alpha.bin", "Range: bytes=a-b\r\n")
-
 
   # If-Range with strong and weak ETag (before and after send_path)
   check_range("if-range match", "GET", "/tagged", "Range: bytes=0-3\r\nIf-Range: \"v1\"\r\n")

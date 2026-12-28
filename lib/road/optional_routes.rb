@@ -31,11 +31,13 @@ class Road
 
     class TextPart
       attr_reader :text
+
       def initialize(text) = @text = text
     end
 
     class ParamPart
       attr_reader :raw, :slot, :is_int
+
       def initialize(raw, slot, is_int)
         @raw = raw
         @slot = slot
@@ -45,17 +47,20 @@ class Road
 
     class GroupPart
       attr_reader :parts
+
       def initialize(parts) = @parts = parts
     end
 
     # Expands pattern if it contains optional `(...)` groups; returns nil for plain routes.
     def self.expand(pattern)
       return nil unless has_optional_group?(pattern)
+
       slot_counter = [0]
       ints = []
       group_count = [0]
       parts, end_pos = parse_parts(pattern, 0, false, slot_counter, ints, group_count)
       raise ArgumentError, "unbalanced ')' in route pattern #{pattern.inspect}" if end_pos != pattern.length
+
       total_slots = slot_counter[0]
       raw_combos = combinations(parts)
       seen = {}
@@ -73,6 +78,7 @@ class Road
         end
         text = "/" if text.empty?
         next if seen.key?(text)
+
         seen[text] = true
         slots = nil
         if total_slots > 0
@@ -87,6 +93,7 @@ class Road
     # True if pattern has any "(" or ")" outside typed `:name(int)` constraints.
     def self.has_optional_group?(pattern)
       return false unless pattern.include?("(") || pattern.include?(")")
+
       stripped = pattern.gsub(/:[A-Za-z0-9_]+\(int\)/, ":x")
       stripped.include?("(") || stripped.include?(")")
     end
@@ -101,15 +108,16 @@ class Road
           parts << TextPart.new(buf) unless buf.empty?
           buf = +""
           group_count[0] += 1
-          if group_count[0] > MAX_GROUPS
-            raise ArgumentError, "too many optional groups in #{pattern.inspect} (max #{MAX_GROUPS})"
-          end
+          raise ArgumentError, "too many optional groups in #{pattern.inspect} (max #{MAX_GROUPS})" if group_count[0] > MAX_GROUPS
+
           inner, next_pos = parse_parts(pattern, pos + 1, true, slot_counter, ints, group_count)
           raise ArgumentError, "empty optional group '()' in #{pattern.inspect}" if inner.empty?
+
           parts << GroupPart.new(inner)
           pos = next_pos
         elsif ch == ")"
           raise ArgumentError, "unbalanced ')' in route pattern #{pattern.inspect}" unless in_group
+
           parts << TextPart.new(buf) unless buf.empty?
           return [parts, pos + 1]
         elsif ch == ":"
@@ -133,6 +141,7 @@ class Road
         end
       end
       raise ArgumentError, "unclosed '(' in route pattern #{pattern.inspect}" if in_group
+
       parts << TextPart.new(buf) unless buf.empty?
       [parts, pos]
     end
@@ -156,7 +165,5 @@ class Road
     end
   end
 
-  def self.expand_route_patterns(pattern)
-    OptionalRoutes.expand(pattern)
-  end
+  def self.expand_route_patterns(pattern) = OptionalRoutes.expand(pattern)
 end

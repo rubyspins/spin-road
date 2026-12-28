@@ -25,16 +25,20 @@ class EmptyPrefixStaticApp < Road
   static "", "probes/static/public"
 end
 
-def fetch(method, target)
-  show_response(method, target, StaticApp.serve(method, target, "", "", "", +""))
-end
+def fetch(method, target) = show_response(method, target, StaticApp.serve(method, target, "", "", "", +""))
 
 def show_response(method, target, raw)
   sep = raw.index("\r\n\r\n")
   head = raw[0, sep].split("\r\n")
   keep = head[1..].select { |l| l.start_with?("content-type:", "content-length:", "cache-control:") }
   body = raw.byteslice(sep + 4, raw.bytesize - sep - 4)
-  shown = body.bytes.any? { |b| b > 127 || (b < 32 && b != 10) } ? "#{body.bytesize} bytes, starts #{body.byteslice(0, 8).unpack1("H*")}" : body.inspect
+  shown = if body.bytes.any? do |b|
+    b > 127 || (b < 32 && b != 10)
+  end
+            "#{body.bytesize} bytes, starts #{body.byteslice(0, 8).unpack1("H*")}"
+          else
+            body.inspect
+          end
   puts "#{method} #{target}: #{head[0]} [#{keep.join(" | ")}] #{shown}"
 end
 

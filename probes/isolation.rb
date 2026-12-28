@@ -40,12 +40,11 @@ GATES = {}
 
 def get_gate(name)
   return nil if name.nil? || name.empty?
+
   GATE_LOCK.synchronize { GATES[name] }
 end
 
-def set_gate(name, gate)
-  GATE_LOCK.synchronize { GATES[name] = gate }
-end
+def set_gate(name, gate) = GATE_LOCK.synchronize { GATES[name] = gate }
 
 # Thread-safe observer that tracks per-thread span balance under concurrent requests.
 class ThreadSafeObserver
@@ -274,7 +273,7 @@ check "catalog ignores accounts session", b3.cookies.empty?, true
 # 4. Nested call inside a route, alone and while another request is parked.
 n1 = hit(Accounts, "/nested")
 check "nested call: outer keeps its context", [n1.body, n1.headers["x-inner"], n1.headers["x-app"]],
-      ["outer path=/nested inner=item 7 path=/items/7", "7", "accounts"]
+  ["outer path=/nested inner=item 7 path=/items/7", "7", "accounts"]
 p4 = parked(Catalog, "/items/3", "nest")
 n2 = hit(Accounts, "/nested")
 ra4 = finish(p4)
@@ -285,7 +284,7 @@ check "parked request after nested call", [ra4.body, ra4.headers["x-app"], ra4.h
 pairs = (1..8).map { |i| parked(Accounts, "/users/u#{i}?tag=t#{i}", "many#{i}") }
 results = pairs.reverse.map { |pair| finish(pair) }.reverse
 check "eight overlapping requests", results.map { |r| r.body },
-      (1..8).map { |i| "user u#{i} path=/users/u#{i} q=t#{i} session=u#{i}" }
+  (1..8).map { |i| "user u#{i} path=/users/u#{i} q=t#{i} session=u#{i}" }
 
 # 6. Observer stayed balanced across all overlapping requests.
 check "observer balanced under overlap", OBS.summary, "requests=16 orphans=0 open=0 phases_positive=true"
@@ -295,11 +294,11 @@ Accounts.observer = nil
 spairs = (1..4).map { |i| parked(SqliteSite, "/login/s#{i}", "sql#{i}") }
 sresults = spairs.reverse.map { |pair| finish(pair) }.reverse
 check "sqlite sessions login overlap", sresults.map { |r| r.body },
-      (1..4).map { |i| "logged=s#{i} account=s#{i}" }
+  (1..4).map { |i| "logged=s#{i} account=s#{i}" }
 scookies = sresults.map { |r| r.cookie_named("srv.session").split(";")[0] }
 sreads = scookies.map { |c| Thread.new { hit(SqliteSite, "/whoami", c) } }.map(&:value)
 check "sqlite sessions read overlap", sreads.map { |r| r.body },
-      (1..4).map { |i| "who=s#{i} account=s#{i}" }
+  (1..4).map { |i| "who=s#{i} account=s#{i}" }
 SQLITE_STORE.close
 
 # 7b. Road::SQLitePool hands each thread its own Road::SQLite connection.

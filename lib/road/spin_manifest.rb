@@ -23,13 +23,14 @@ class Road
     # The spin.toml beside the entry file, else at the project root, that adds to a build.
     def self.find(dir)
       Build.app_dirs(dir).map { |d| File.join(d, "spin.toml") }
-           .find { |path| File.file?(path) && File.read(path, encoding: "UTF-8").match?(USED) }
+        .find { |path| File.file?(path) && File.read(path, encoding: "UTF-8").match?(USED) }
     end
 
     def self.flags(manifest, spin:, timeout:, offline: false, allow_native: false, env: ENV)
       unless File.executable?(spin)
         return Result.new(:failed, 0, nil, "#{manifest} needs #{spin}, which is missing: rebuild that Spinel checkout with make")
       end
+
       child_env = SetupCommand.child_env(env)
       child_env["SPIN_OFFLINE"] = "1" if offline
       child_env["SPIN_ALLOW_NATIVE_BUILD"] = "1" if allow_native
@@ -46,6 +47,7 @@ class Road
         else
           words = parse(File.read(out.path, encoding: "UTF-8"))
           next Result.new(:ok, run.seconds, words, nil) if words
+
           Result.new(:failed, run.seconds, nil, "spin printed compiler flags for #{manifest} that road-build does not know")
         end
       end
@@ -56,6 +58,7 @@ class Road
     def self.parse(text)
       words = Shellwords.split(text.lines.last.to_s)
       return nil unless words.shift == "--strict-require" && words.length.even?
+
       words.each_slice(2).all? { |flag, value| PAIRS.include?(flag) && !value.empty? } ? words : nil
     rescue ArgumentError # an unmatched quote
       nil

@@ -17,7 +17,7 @@ class SubprotoApp < Road
   end
 
   get("/cable") { websocket(DummySocket.new, protocols: ["actioncable-v1-json"]) }
-  get("/multi") { websocket(DummySocket.new, protocols: ["v2", "actioncable-v1-json"]) }
+  get("/multi") { websocket(DummySocket.new, protocols: %w[v2 actioncable-v1-json]) }
   get("/bad-space") { websocket(DummySocket.new, protocols: ["bad proto"]) }
   get("/bad-comma") { websocket(DummySocket.new, protocols: ["a,b"]) }
   get("/bad-crlf") { websocket(DummySocket.new, protocols: ["a\r\nb"]) }
@@ -36,7 +36,7 @@ def check_upgrade(label, path, offered = nil)
   proto_hdr = lines.find { |l| l.start_with?("sec-websocket-protocol:") } || "none"
   chosen = SubprotoApp.handler.upgrade_protocol
   body = raw[sep + 4, raw.bytesize - sep - 4]
-  puts "#{label}: #{lines[0]} | hdr=#{proto_hdr} | chosen=#{chosen.inspect}#{body.empty? ? "" : " | #{body}"}"
+  puts "#{label}: #{lines[0]} | hdr=#{proto_hdr} | chosen=#{chosen.inspect}#{" | #{body}" unless body.empty?}"
 end
 
 # 1. Both offered, only unsupported, and none.

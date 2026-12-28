@@ -13,7 +13,7 @@ File.write(CSS, ".room { color: red; }\n" * 40)
 noise = +""
 seed = 7
 300.times do
-  seed = (seed * 1103515245 + 12345) & 0x7fffffff
+  seed = (seed * 1_103_515_245 + 12_345) & 0x7fffffff
   noise << ((seed >> 16) & 0xff).chr
 end
 File.binwrite("#{ROOT}/img/dot-77aa00ff.png", noise)
@@ -29,7 +29,7 @@ class CachedApp < Road
   cached_static "/", ROOT
 end
 
-KEPT = ["cache-control", "content-type", "content-length", "content-encoding", "vary", "content-range"].freeze
+KEPT = %w[cache-control content-type content-length content-encoding vary content-range].freeze
 
 def fetch(label, method, target, head = "")
   raw = CachedApp.serve(method, target, "", head, "", +"")

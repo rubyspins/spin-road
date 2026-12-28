@@ -25,7 +25,7 @@ class Road
 
     class Spec
       attr_reader :app_dir, :manifest_path, :adapter, :adapter_module, :dir, :full_dir,
-                  :package_manager, :lockfile, :lockfile_path, :dist, :scripts, :engines
+        :package_manager, :lockfile, :lockfile_path, :dist, :scripts, :engines
 
       def initialize(app_dir:, manifest_path:, adapter:, adapter_module:, dir:, full_dir:,
                      package_manager:, lockfile:, lockfile_path:, dist:, scripts:, engines:)
@@ -45,6 +45,7 @@ class Road
 
       def lockfile_present?
         return false unless File.file?(@lockfile_path)
+
         Frontend.inside_dir?(@full_dir, @lockfile_path)
       end
 
@@ -54,28 +55,24 @@ class Road
 
       def lockfile_digest
         return nil unless lockfile_present?
+
         Digest::SHA256.file(@lockfile_path).hexdigest
       rescue SystemCallError
         nil
       end
 
       def installed?
-        if @adapter_module&.respond_to?(:installed?)
-          return !!@adapter_module.installed?(self)
-        end
+        return !!@adapter_module.installed?(self) if @adapter_module&.respond_to?(:installed?)
         return false unless lockfile_present?
+
         nm = node_modules_dir
         return false unless File.directory?(nm)
         return false unless File.file?(File.join(nm, ".modules.yaml")) || File.directory?(File.join(nm, ".bin"))
 
-        if File.file?(stamp_path)
-          return File.read(stamp_path, encoding: "UTF-8").strip == lockfile_digest
-        end
+        return File.read(stamp_path, encoding: "UTF-8").strip == lockfile_digest if File.file?(stamp_path)
 
         pnpm_lock = File.join(nm, ".pnpm", "lock.yaml")
-        if File.file?(pnpm_lock)
-          return File.mtime(pnpm_lock) >= File.mtime(@lockfile_path)
-        end
+        return File.mtime(pnpm_lock) >= File.mtime(@lockfile_path) if File.file?(pnpm_lock)
 
         File.mtime(nm) >= File.mtime(@lockfile_path)
       rescue SystemCallError
@@ -85,15 +82,15 @@ class Road
       def record_install_stamp!
         digest = lockfile_digest
         return unless digest && File.directory?(node_modules_dir)
+
         File.write(stamp_path, "#{digest}\n")
       rescue SystemCallError
         nil
       end
 
       def prepare_command(offline: false)
-        if @adapter_module&.respond_to?(:prepare_command)
-          return validate_argv!(@adapter_module.prepare_command(self, offline: offline), "prepare_command")
-        end
+        return validate_argv!(@adapter_module.prepare_command(self, offline:), "prepare_command") if @adapter_module&.respond_to?(:prepare_command)
+
         cmd = [@package_manager, "install", "--frozen-lockfile"]
         cmd << "--offline" if offline
         cmd
@@ -101,11 +98,11 @@ class Road
 
       def dev_command(host:, port:, backend_url:)
         if @adapter_module&.respond_to?(:dev_command)
-          cmd, extra_env = @adapter_module.dev_command(self, host: host, port: port, backend_url: backend_url)
+          cmd, extra_env = @adapter_module.dev_command(self, host:, port:, backend_url:)
           return [validate_argv!(cmd, "dev_command"), normalize_env(extra_env)]
         end
         cmd = [@package_manager, "run", "dev", "--host", host.to_s, "--port", port.to_s, "--strictPort"]
-        [cmd, {"BACKEND_URL" => backend_url.to_s}]
+        [cmd, { "BACKEND_URL" => backend_url.to_s }]
       end
 
       def test_commands
@@ -121,7 +118,7 @@ class Road
 
       def build_command(out_dir:)
         if @adapter_module&.respond_to?(:build_command)
-          cmd, extra_env = @adapter_module.build_command(self, out_dir: out_dir)
+          cmd, extra_env = @adapter_module.build_command(self, out_dir:)
           return [validate_argv!(cmd, "build_command"), normalize_env(extra_env)]
         end
         cmd = [@package_manager, "run", "build", "--outDir", out_dir.to_s, "--emptyOutDir"]
@@ -134,24 +131,22 @@ class Road
         unless cmd.is_a?(Array) && !cmd.empty? && cmd.all? { |a| a.is_a?(String) && !a.empty? }
           raise ArgumentError, "frontend adapter #{hook_name} must return a non-empty Array of Strings"
         end
+
         cmd
       end
 
       def normalize_env(extra_env)
         return {} if extra_env.nil?
+
         extra_env.each_with_object({}) { |(k, v), h| h[k.to_s] = v.to_s }
       end
     end
 
     module_function
 
-    def present?(app_dir)
-      File.file?(File.join(File.expand_path(app_dir), MANIFEST))
-    end
+    def present?(app_dir) = File.file?(File.join(File.expand_path(app_dir), MANIFEST))
 
-    def loopback_host?(host)
-      LOOPBACK_HOSTS.include?(host.to_s.strip.downcase)
-    end
+    def loopback_host?(host) = LOOPBACK_HOSTS.include?(host.to_s.strip.downcase)
 
     def inside_dir?(base_dir, target_path)
       real_base = File.realpath(base_dir)
@@ -181,9 +176,7 @@ class Road
       manifest_path = File.join(root, MANIFEST)
       return [nil, nil] unless File.file?(manifest_path)
 
-      unless inside_dir?(root, manifest_path)
-        return [nil, "untrusted #{MANIFEST}: path escapes project directory"]
-      end
+      return [nil, "untrusted #{MANIFEST}: path escapes project directory"] unless inside_dir?(root, manifest_path)
 
       raw = begin
         JSON.parse(File.read(manifest_path, encoding: "UTF-8"))
@@ -193,14 +186,10 @@ class Road
         return [nil, "cannot read #{MANIFEST}: #{e.message}"]
       end
 
-      unless raw.is_a?(Hash)
-        return [nil, "invalid #{MANIFEST}: expected a JSON object"]
-      end
+      return [nil, "invalid #{MANIFEST}: expected a JSON object"] unless raw.is_a?(Hash)
 
       version = raw["version"]
-      unless version == 1
-        return [nil, "unsupported #{MANIFEST} version #{version.inspect} (expected 1)"]
-      end
+      return [nil, "unsupported #{MANIFEST} version #{version.inspect} (expected 1)"] unless version == 1
 
       adapter = raw["adapter"]
       if !adapter.nil? && (!adapter.is_a?(String) || !ADAPTER_NAME.match?(adapter))
@@ -208,14 +197,13 @@ class Road
       end
 
       dir = raw.fetch("dir", "frontend")
-      unless dir.is_a?(String) && Road.safe_path?(dir)
-        return [nil, "untrusted #{MANIFEST}: dir #{dir.inspect} must be a safe relative path"]
-      end
+      return [nil, "untrusted #{MANIFEST}: dir #{dir.inspect} must be a safe relative path"] unless dir.is_a?(String) && Road.safe_path?(dir)
 
       full_dir = File.join(root, dir)
       unless File.directory?(full_dir) && inside_dir?(root, full_dir)
         return [nil, "invalid #{MANIFEST}: frontend directory #{dir.inspect} is missing or escapes project directory"]
       end
+
       real_full_dir = File.realpath(full_dir)
 
       pm = raw.fetch("package_manager", "pnpm")
@@ -227,15 +215,14 @@ class Road
       unless lockfile.is_a?(String) && Road.safe_path?(lockfile)
         return [nil, "untrusted #{MANIFEST}: lockfile #{lockfile.inspect} must be a safe relative path"]
       end
+
       lockfile_path = File.join(real_full_dir, lockfile)
       if File.exist?(lockfile_path) && !inside_dir?(real_full_dir, lockfile_path)
         return [nil, "untrusted #{MANIFEST}: lockfile #{lockfile.inspect} escapes #{dir}/"]
       end
 
       dist = raw.fetch("dist", "dist")
-      unless dist.is_a?(String) && Road.safe_path?(dist)
-        return [nil, "untrusted #{MANIFEST}: dist #{dist.inspect} must be a safe relative path"]
-      end
+      return [nil, "untrusted #{MANIFEST}: dist #{dist.inspect} must be a safe relative path"] unless dist.is_a?(String) && Road.safe_path?(dist)
 
       pkg_path = File.join(real_full_dir, "package.json")
       unless File.file?(pkg_path) && inside_dir?(real_full_dir, pkg_path)
@@ -249,9 +236,7 @@ class Road
       rescue SystemCallError => e
         return [nil, "cannot read #{dir}/package.json: #{e.message}"]
       end
-      unless pkg.is_a?(Hash)
-        return [nil, "invalid #{dir}/package.json: expected a JSON object"]
-      end
+      return [nil, "invalid #{dir}/package.json: expected a JSON object"] unless pkg.is_a?(Hash)
 
       scripts = pkg["scripts"].is_a?(Hash) ? pkg["scripts"].select { |k, v| k.is_a?(String) && v.is_a?(String) } : {}
       engines = pkg["engines"].is_a?(Hash) ? pkg["engines"].select { |k, v| k.is_a?(String) && v.is_a?(String) } : {}
@@ -261,22 +246,23 @@ class Road
       spec = Spec.new(
         app_dir: File.realpath(root),
         manifest_path: File.realpath(manifest_path),
-        adapter: adapter,
-        adapter_module: adapter_module,
-        dir: dir,
+        adapter:,
+        adapter_module:,
+        dir:,
         full_dir: real_full_dir,
         package_manager: pm,
-        lockfile: lockfile,
-        lockfile_path: lockfile_path,
-        dist: dist,
-        scripts: scripts,
-        engines: engines
+        lockfile:,
+        lockfile_path:,
+        dist:,
+        scripts:,
+        engines:
       )
       [spec, nil]
     end
 
     def resolve_adapter(name)
       return nil unless name && ADAPTER_NAME.match?(name)
+
       req_path = "spin_#{name.tr("-", "_")}/road_frontend"
       mod_name = "Spin#{name.split(/[-_]/).map(&:capitalize).join}"
       begin
@@ -285,13 +271,15 @@ class Road
         return nil
       end
       return nil unless Object.const_defined?(mod_name)
+
       mod = Object.const_get(mod_name)
       mod.const_defined?(:RoadFrontend) ? mod.const_get(:RoadFrontend) : nil
     end
 
     def tool_version(bin, flag, env:)
-      path = Toolchain.on_path(bin, env: env)
+      path = Toolchain.on_path(bin, env:)
       return nil unless path
+
       r, w = IO.pipe
       pid = Process.spawn(env.to_h, path, flag, in: File::NULL, out: w, err: w, unsetenv_others: true)
       w.close
@@ -299,6 +287,7 @@ class Road
       r.close
       Process.wait(pid)
       return nil unless $?.success?
+
       m = out.match(/v?(\d+\.\d+\.\d+)/)
       m ? m[1] : out.lines.first.to_s.strip
     rescue SystemCallError
@@ -307,8 +296,10 @@ class Road
 
     def version_satisfies?(actual, constraint)
       return true if constraint.nil? || constraint.empty?
+
       m = constraint.strip.match(/\A>=\s*(\d+(?:\.\d+){0,2})\z/)
       return true unless m
+
       Gem::Version.new(actual) >= Gem::Version.new(m[1])
     rescue ArgumentError
       true
@@ -317,36 +308,32 @@ class Road
     def check_prerequisites(spec, env: ENV, require_installed: false)
       missing = []
 
-      node_path = Toolchain.on_path("node", env: env)
+      node_path = Toolchain.on_path("node", env:)
       if node_path.nil?
         missing << "Node.js not on PATH (needed for #{spec.dir}/)"
       elsif spec.engines["node"]
-        ver = tool_version("node", "-v", env: env)
-        if ver && !version_satisfies?(ver, spec.engines["node"])
-          missing << "Node.js #{ver} (frontend requires #{spec.engines["node"]})"
-        end
+        ver = tool_version("node", "-v", env:)
+        missing << "Node.js #{ver} (frontend requires #{spec.engines["node"]})" if ver && !version_satisfies?(ver, spec.engines["node"])
       end
 
-      pm_path = Toolchain.on_path(spec.package_manager, env: env)
+      pm_path = Toolchain.on_path(spec.package_manager, env:)
       if pm_path.nil?
         missing << "#{spec.package_manager} not on PATH (needed for #{spec.dir}/)"
       elsif spec.engines[spec.package_manager]
-        ver = tool_version(spec.package_manager, "--version", env: env)
+        ver = tool_version(spec.package_manager, "--version", env:)
         if ver && !version_satisfies?(ver, spec.engines[spec.package_manager])
           missing << "#{spec.package_manager} #{ver} (frontend requires #{spec.engines[spec.package_manager]})"
         end
       end
 
-      unless spec.lockfile_present?
-        missing << "frontend lockfile #{spec.dir}/#{spec.lockfile} is missing (locked dependencies are required)"
-      end
+      missing << "frontend lockfile #{spec.dir}/#{spec.lockfile} is missing (locked dependencies are required)" unless spec.lockfile_present?
 
       if require_installed && !spec.installed?
         missing << "frontend dependencies not installed in #{spec.dir}/ (run road spin-up, or cd #{spec.dir} && #{spec.package_manager} install --frozen-lockfile)"
       end
 
       if spec.adapter_module&.respond_to?(:check_prerequisites)
-        extra = spec.adapter_module.check_prerequisites(spec, env: env)
+        extra = spec.adapter_module.check_prerequisites(spec, env:)
         missing.concat(Array(extra)) if extra
       end
 
@@ -354,7 +341,7 @@ class Road
     end
 
     def prepare(spec, out: $stdout, err: $stderr, env: ENV)
-      missing = check_prerequisites(spec, env: env, require_installed: false)
+      missing = check_prerequisites(spec, env:, require_installed: false)
       unless missing.empty?
         missing.each { |item| err.puts "road: missing #{item}" }
         return 1
@@ -370,14 +357,14 @@ class Road
       out.flush
 
       offline_cmd = spec.prepare_command(offline: true)
-      offline_status, = run_group(offline_cmd, chdir: spec.full_dir, env: env)
+      offline_status, = run_group(offline_cmd, chdir: spec.full_dir, env:)
       if offline_status == 0
         spec.record_install_stamp!
         return 0
       end
 
       online_cmd = spec.prepare_command(offline: false)
-      status, output = run_group(online_cmd, chdir: spec.full_dir, env: env)
+      status, output = run_group(online_cmd, chdir: spec.full_dir, env:)
       if status == 0
         spec.record_install_stamp!
         return 0
@@ -390,7 +377,7 @@ class Road
     end
 
     def run_tests(spec, out: $stdout, err: $stderr, env: ENV)
-      missing = check_prerequisites(spec, env: env, require_installed: true)
+      missing = check_prerequisites(spec, env:, require_installed: true)
       unless missing.empty?
         missing.each { |item| err.puts "road: #{item}" }
         return 1
@@ -403,7 +390,7 @@ class Road
       end
 
       cmds.each do |label, cmd|
-        status, output = run_group(cmd, chdir: spec.full_dir, env: env)
+        status, output = run_group(cmd, chdir: spec.full_dir, env:)
         if status == 0
           out.puts "frontend: #{label}: ok"
           out.flush
@@ -419,10 +406,8 @@ class Road
 
     def build_assets(spec, staging_dir, env: ENV, timeout: 180)
       start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      missing = check_prerequisites(spec, env: env, require_installed: true)
-      unless missing.empty?
-        return BuildResult.new(:failed, 0.0, 1, 0, 0, missing.join("\n"))
-      end
+      missing = check_prerequisites(spec, env:, require_installed: true)
+      return BuildResult.new(:failed, 0.0, 1, 0, 0, missing.join("\n")) unless missing.empty?
 
       FileUtils.rm_rf(staging_dir)
       FileUtils.mkdir_p(File.dirname(staging_dir))
@@ -432,7 +417,7 @@ class Road
         cmd,
         chdir: spec.full_dir,
         env: env.to_h.merge(extra_env),
-        timeout: timeout
+        timeout:
       )
       seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start).round(1)
 
@@ -444,6 +429,7 @@ class Road
       unless status == 0 && !File.symlink?(staging_dir) && File.directory?(staging_dir)
         FileUtils.rm_rf(staging_dir)
         return BuildResult.new(:failed, seconds, 1, 0, 0, "expected a real asset directory") if status == 0
+
         return BuildResult.new(:failed, seconds, status, 0, 0, output)
       end
 
@@ -491,13 +477,13 @@ class Road
     end
 
     def run_group(cmd, chdir:, env:)
-      status, output, = run_group_with_timeout(cmd, chdir: chdir, env: env, timeout: nil)
+      status, output, = run_group_with_timeout(cmd, chdir:, env:, timeout: nil)
       [status, output]
     end
 
     def run_group_with_timeout(cmd, chdir:, env:, timeout:)
       r, w = IO.pipe
-      pid = Process.spawn(env.to_h, *cmd, chdir: chdir, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
+      pid = Process.spawn(env.to_h, *cmd, chdir:, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
       w.close
       output = +""
       reader = Thread.new do
@@ -507,8 +493,16 @@ class Road
       end
       status = nil
       timed_out = false
-      prev_int = Signal.trap("INT") { Process.kill("-INT", pid) rescue nil }
-      prev_term = Signal.trap("TERM") { Process.kill("-TERM", pid) rescue nil }
+      prev_int = Signal.trap("INT") do
+        Process.kill("-INT", pid)
+      rescue StandardError
+        nil
+      end
+      prev_term = Signal.trap("TERM") do
+        Process.kill("-TERM", pid)
+      rescue StandardError
+        nil
+      end
       begin
         if timeout
           deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
@@ -544,6 +538,7 @@ class Road
       Process.kill("-TERM", pid)
       10.times do
         return if Process.waitpid(pid, Process::WNOHANG)
+
         sleep 0.05
       end
       Process.kill("-KILL", pid)

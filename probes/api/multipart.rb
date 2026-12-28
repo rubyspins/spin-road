@@ -25,7 +25,7 @@ BOUNDARY = "----RoadFormBoundary7MA4YWxk"
 IMAGE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x00, 0xff, 0x2d, 0x2d, 0x0d, 0x0a].pack("C*")
 
 def part(name, value, filename = nil, type = nil)
-  head = +"--#{BOUNDARY}\r\nContent-Disposition: form-data; name=\"#{name}\""
+  head = "--#{BOUNDARY}\r\nContent-Disposition: form-data; name=\"#{name}\""
   head << "; filename=\"#{filename}\"" if filename
   head << "\r\nContent-Type: #{type}" if type
   "#{head}\r\n\r\n".b + value.b + "\r\n".b
@@ -44,7 +44,7 @@ show(UploadApp, "no boundary", "POST", "/logmatch", "Content-Type: multipart/for
 show(UploadApp, "urlencoded still works", "POST", "/logmatch", "Content-Type: application/x-www-form-urlencoded", "game=Hive&note=a+b")
 
 require "stringio"
-_status, _headers, parts = UploadApp.call({"REQUEST_METHOD" => "POST", "PATH_INFO" => "/logmatch", "QUERY_STRING" => "",
+_status, _headers, parts = UploadApp.call({ "REQUEST_METHOD" => "POST", "PATH_INFO" => "/logmatch", "QUERY_STRING" => "",
                                            "CONTENT_TYPE" => "multipart/form-data; boundary=#{BOUNDARY}",
-                                           "rack.input" => StringIO.new(body)})
+                                           "rack.input" => StringIO.new(body) })
 puts "rack: #{parts.join.split("\n").first(2).join(" ")}"

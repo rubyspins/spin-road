@@ -10,7 +10,7 @@ require "digest"
 ROOT = File.expand_path("../..", __dir__)
 
 def run(dir, *args)
-  out, err, status = Open3.capture3({"LC_ALL" => "C", "LANG" => nil}, RbConfig.ruby, *args, chdir: dir)
+  out, err, status = Open3.capture3({ "LC_ALL" => "C", "LANG" => nil }, RbConfig.ruby, *args, chdir: dir)
   text = (out + err).gsub($tmp, "<tmp>").lines.map(&:rstrip)
   # The parser's own wording differs across Ruby versions; the template's name does not.
   text = text.map { |line| line.sub(/(is not valid Ruby) \(.*\)\z/, '\1 (...)') }
@@ -43,7 +43,7 @@ Dir.mktmpdir do |base|
   # Escaped, because Ruby reads -e in the caller's locale.
   puts "loads: #{system(RbConfig.ruby, "-e", "require './views'; class Road; def self.h(s) = s.to_s; end; " \
                                          "exit(Views.layout(title: 'T') { Views.posts_row(post: 'p') }.include?(%(<li>\\u5C06\\u68CB p</li>)))",
-                        chdir: app)}"
+    chdir: app)}"
 
   FileUtils.mkdir_p(File.join(app, "out dir"))
   show "custom module and output", road(app, "--module=AppViews", "views", "out dir/app views.rb")

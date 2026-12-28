@@ -57,6 +57,7 @@ end
 def read_chunk(io)
   line = io.gets("\r\n")
   return [:eof, nil] if line.nil?
+
   size = line.strip.to_i(16)
   if size == 0
     io.read(2)
@@ -71,15 +72,15 @@ Timeout.timeout(10) do
   # 1. With rack.hijack (Puma): non-blocking request thread, chunked frames, broadcast, keep-alive, disconnect
   client, server = UNIXSocket.pair
   status, = RackEventsApp.call(env_for("GET", "/orders", hijack: -> { server },
-                                       extra: { "HTTP_LAST_EVENT_ID" => "99" }))
+    extra: { "HTTP_LAST_EVENT_ID" => "99" }))
   head = +""
   head << client.readpartial(1) until head.end_with?("\r\n\r\n")
   raise "hijack head wrong: #{head}" unless status == -1 &&
-    head.start_with?("HTTP/1.1 200 OK\r\n") &&
-    head.include?("content-type: text/event-stream\r\n") &&
-    head.include?("transfer-encoding: chunked\r\n") &&
-    head.include?("x-after: sse-rack\r\n") &&
-    head.include?("set-cookie: road.session=")
+                                            head.start_with?("HTTP/1.1 200 OK\r\n") &&
+                                            head.include?("content-type: text/event-stream\r\n") &&
+                                            head.include?("transfer-encoding: chunked\r\n") &&
+                                            head.include?("x-after: sse-rack\r\n") &&
+                                            head.include?("set-cookie: road.session=")
   raise "retry wrong" unless read_chunk(client) == [:data, "retry: 1000\n\n"]
   raise "init wrong" unless read_chunk(client) == [:data, "id: 1\nevent: init\ndata: hello:99\n\n"]
 
@@ -94,16 +95,19 @@ Timeout.timeout(10) do
   client.close
   raise "on_close did not fire" unless CLOSED.pop == true
   raise "still subscribed" unless Road.broadcast("orders", "gone") == 0
+
   puts "rack hijack sse ok: broadcast=1 keep_alive=true closed=true"
 
   # 2. Without rack.hijack: enumerable RackBody fallback
   st, hd, body = RackEventsApp.call(env_for("GET", "/ticks"))
   raise "fallback headers wrong: #{st} #{hd}" unless st == 200 &&
-    hd["content-type"] == "text/event-stream" &&
-    hd["content-length"].nil? && hd["transfer-encoding"].nil?
+                                                     hd["content-type"] == "text/event-stream" &&
+                                                     hd["content-length"].nil? && hd["transfer-encoding"].nil?
+
   frames = []
   body.each { |f| frames << f }
   raise "fallback frames wrong: #{frames.inspect}" unless frames == ["id: 1\ndata: t1\n\n", "id: 2\ndata: t2\n\n"]
+
   puts "rack fallback sse ok: frames=#{frames.size}"
 
   # 3. HEAD and ETag 304 skip events open
@@ -111,7 +115,8 @@ Timeout.timeout(10) do
   st_h, hd_h, b_h = RackEventsApp.call(env_for("HEAD", "/etag"))
   st_304, _, b_304 = RackEventsApp.call(env_for("GET", "/etag", extra: { "HTTP_IF_NONE_MATCH" => '"ev-r1"' }))
   raise "HEAD/304 opened sse" unless st_h == 200 && hd_h["content-type"] == "text/event-stream" &&
-    b_h == [] && st_304 == 304 && b_304 == [] && RackEventsApp::STATS["opens"] == before
+                                     b_h == [] && st_304 == 304 && b_304 == [] && RackEventsApp::STATS["opens"] == before
+
   puts "rack sse HEAD and etag 304 ok"
 
   # 4. Road::Testing::Client refuses events cleanly
@@ -123,5 +128,6 @@ Timeout.timeout(10) do
     raise "wrong message: #{e.message}" unless e.message.include?("event")
   end
   raise "stale events state" unless tclient.get("/missing").status == 404
+
   puts "testing client sse refusal ok"
 end

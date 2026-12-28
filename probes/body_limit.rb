@@ -12,24 +12,24 @@ class Limits < Road
 
   post "/upload", max_body: 3000 do
     file = upload("file")
-    {route: "upload", bytes: body.bytesize, file: file ? file.size : 0}
+    { route: "upload", bytes: body.bytesize, file: file ? file.size : 0 }
   end
 
   post "/big", max_body: 2 * 1024 * 1024 do
     spooled = Road::CURRENT.req.body_path
-    {route: "big", bytes: spooled ? File.size(spooled) : body.bytesize, spooled: !spooled.nil?}
+    { route: "big", bytes: spooled ? File.size(spooled) : body.bytesize, spooled: !spooled.nil? }
   end
 
   post "/other" do
-    {route: "other", bytes: body.bytesize}
+    { route: "other", bytes: body.bytesize }
   end
 
   get "/upload" do
-    {route: "get upload"}
+    { route: "get upload" }
   end
 
   get "/runs" do
-    {runs: $runs}
+    { runs: $runs }
   end
 end
 

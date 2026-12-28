@@ -73,44 +73,38 @@ class StreamApp < Road
 
   get "/boom-mid" do
     stream("text/plain") do |out|
-      begin
-        out << "part1\n"
-        raise "boom halfway"
-      ensure
-        STATS["error_ensures"] += 1
-      end
+      out << "part1\n"
+      raise "boom halfway"
+    ensure
+      STATS["error_ensures"] += 1
     end
   end
 
   get "/vanish" do
     stream("application/octet-stream") do |out|
-      begin
-        block = "v" * 16384
-        loop do
-          begin
-            out << block
-          rescue StandardError
-            # Road::StreamClosed < Exception must bypass rescue => e
-            raise "unexpected StandardError rescue"
-          end
-          sleep 0.005
+      block = "v" * 16_384
+      loop do
+        begin
+          out << block
+        rescue StandardError
+          # Road::StreamClosed < Exception must bypass rescue => e
+          raise "unexpected StandardError rescue"
         end
-      ensure
-        STATS["vanished_ensures"] += 1
+        sleep 0.005
       end
+    ensure
+      STATS["vanished_ensures"] += 1
     end
   end
 
   get "/slow" do
     stream("application/octet-stream") do |out|
-      begin
-        block = "s" * 65536
-        loop do
-          out << block
-        end
-      ensure
-        STATS["slow_ensures"] += 1
+      block = "s" * 65_536
+      loop do
+        out << block
       end
+    ensure
+      STATS["slow_ensures"] += 1
     end
   end
 
@@ -124,14 +118,12 @@ class StreamApp < Road
 
   get "/shutdown-long" do
     stream("text/plain") do |out|
-      begin
-        loop do
-          out << "tick\n"
-          sleep 0.05
-        end
-      ensure
-        File.write(STOP_MARKER, "ensured") unless STOP_MARKER.empty?
+      loop do
+        out << "tick\n"
+        sleep 0.05
       end
+    ensure
+      File.write(STOP_MARKER, "ensured") unless STOP_MARKER.empty?
     end
   end
 end

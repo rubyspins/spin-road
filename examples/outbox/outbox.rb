@@ -22,10 +22,11 @@ module Outbox
   # after both inserts (the check's rollback case).
   def self.book(db, guest, fail_after_insert = false)
     db.transaction(immediate: true) do
-      id = db[:bookings].insert(guest: guest)
+      id = db[:bookings].insert(guest:)
       db[:outbox].insert(key: "booking-#{id}", payload: "confirm #{guest}", status: "pending",
-                         attempts: 0, available_at: now)
+        attempts: 0, available_at: now)
       raise ArgumentError, "booking failed after the inserts" if fail_after_insert
+
       id
     end
   end
@@ -38,10 +39,12 @@ module Outbox
       t = now
       row = due(db, t)
       next nil if row.nil?
+
       taken = db.write("UPDATE outbox SET lease_owner = ?, lease_until = ?, attempts = attempts + 1 " \
                        "WHERE id = ? AND status = 'pending' AND (lease_until IS NULL OR lease_until <= ?)",
-                       [worker, t + LEASE, row["id"], t])
+        [worker, t + LEASE, row["id"], t])
       next nil unless taken == 1
+
       row["attempts"] = row["attempts"] + 1
       row
     end
@@ -52,7 +55,7 @@ module Outbox
   def self.ack(db, row, worker)
     db.write("UPDATE outbox SET status = 'sent', lease_owner = NULL, lease_until = NULL, last_error = NULL " \
              "WHERE id = ? AND lease_owner = ? AND attempts = ? AND lease_until > ?",
-             [row["id"], worker, row["attempts"], now]) == 1
+      [row["id"], worker, row["attempts"], now]) == 1
   end
 
   # Releases the row for a retry after a backoff, or fails it for good.
@@ -60,12 +63,12 @@ module Outbox
     if row["attempts"] >= MAX_ATTEMPTS
       changed = db.write("UPDATE outbox SET status = 'failed', lease_owner = NULL, lease_until = NULL, last_error = ? " \
                          "WHERE id = ? AND lease_owner = ? AND attempts = ? AND lease_until > ?",
-                         [error, row["id"], worker, row["attempts"], now])
+        [error, row["id"], worker, row["attempts"], now])
       changed == 1 ? "failed" : "lost its lease"
     else
       changed = db.write("UPDATE outbox SET lease_owner = NULL, lease_until = NULL, last_error = ?, available_at = ? " \
                          "WHERE id = ? AND lease_owner = ? AND attempts = ? AND lease_until > ?",
-                         [error, now + 10 * row["attempts"], row["id"], worker, row["attempts"], now])
+        [error, now + 10 * row["attempts"], row["id"], worker, row["attempts"], now])
       changed == 1 ? "retry" : "lost its lease"
     end
   end
@@ -75,6 +78,7 @@ module Outbox
   def self.work_one(db, sink, worker, crash = "")
     row = claim(db, worker)
     return nil if row.nil?
+
     exit!(3) if crash == "after_claim"
     begin
       sink.deliver(row["key"], row["payload"])
@@ -128,11 +132,14 @@ class Sink
 
   def refuse!(key)
     return if @fail_rule.empty?
+
     target, times = @fail_rule.split(":", 2)
     return unless target == key
+
     count_file = File.join(@dir, "#{key}.refused")
     refused = File.exist?(count_file) ? File.read(count_file).length : 0
     return if times != "all" && refused >= times.to_i
+
     File.write(count_file, "x", mode: "a")
     raise IOError, "receiver unavailable"
   end

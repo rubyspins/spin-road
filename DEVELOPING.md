@@ -88,6 +88,8 @@ To check one probe directly, for example Road's:
     $SPINEL_ROOT/bin/spinel --strict-require probes/road/probe.rb -o build/road-probe
     build/road-probe | diff build/road-ruby.txt -
 
+`bin/lint` checks the style with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint); `bin/lint -a` fixes what it safely can. The todo files only shrink.
+
 ## Working in this repository
 
 Add a probe beside each feature, compare its CRuby output with the actual native executable, and record the compiler revision and any refusals.

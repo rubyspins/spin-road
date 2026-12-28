@@ -69,30 +69,30 @@ r4 = client.request("POST", "/login", remote_addr: "198.51.100.1")
 puts "after reset: #{r4.status} #{r4.body}"
 
 puts "=== forged X-Forwarded-For from non-proxy peer ==="
-f1 = client.get("/who", headers: {"x-forwarded-for" => "203.0.113.9"}, remote_addr: "198.51.100.5")
+f1 = client.get("/who", headers: { "x-forwarded-for" => "203.0.113.9" }, remote_addr: "198.51.100.5")
 puts "direct public: #{f1.status} #{f1.body}"
-f2 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.10"}, remote_addr: "198.51.100.5")
-f3 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.11"}, remote_addr: "198.51.100.5")
-f4 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.12"}, remote_addr: "198.51.100.5")
+f2 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.10" }, remote_addr: "198.51.100.5")
+f3 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.11" }, remote_addr: "198.51.100.5")
+f4 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.12" }, remote_addr: "198.51.100.5")
 puts "forged 1..3: #{f2.status},#{f3.status},#{f4.status} retry=#{f4.header("retry-after")}"
 
 puts "=== proxy peer (127.0.0.1) and direct loopback ==="
-p1 = client.get("/who", headers: {"x-forwarded-for" => "203.0.113.20"}, remote_addr: "127.0.0.1")
+p1 = client.get("/who", headers: { "x-forwarded-for" => "203.0.113.20" }, remote_addr: "127.0.0.1")
 p2 = client.get("/who", remote_addr: "127.0.0.1")
 puts "behind proxy: #{p1.status} #{p1.body}"
 puts "direct loopback: #{p2.status} #{p2.body}"
 
 puts "=== unknown peer shares one bucket and ignores X-Forwarded-For ==="
-u1 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.30"}, remote_addr: nil)
-u2 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.31"}, remote_addr: nil)
-u3 = client.request("POST", "/login", headers: {"x-forwarded-for" => "203.0.113.32"}, remote_addr: nil)
+u1 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.30" }, remote_addr: nil)
+u2 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.31" }, remote_addr: nil)
+u3 = client.request("POST", "/login", headers: { "x-forwarded-for" => "203.0.113.32" }, remote_addr: nil)
 puts "unknown 1..3: #{u1.status} (#{u1.body}), #{u2.status}, #{u3.status}"
 
 puts "=== two keys with by: in before filter ==="
-a1 = client.get("/api/items", headers: {"x-account" => "acct-a"}, remote_addr: "198.51.100.9")
-a2 = client.get("/api/items", headers: {"x-account" => "acct-a"}, remote_addr: "198.51.100.9")
-a3 = client.get("/api/items", headers: {"x-account" => "acct-a"}, remote_addr: "198.51.100.9")
-b1 = client.get("/api/items", headers: {"x-account" => "acct-b"}, remote_addr: "198.51.100.9")
+a1 = client.get("/api/items", headers: { "x-account" => "acct-a" }, remote_addr: "198.51.100.9")
+a2 = client.get("/api/items", headers: { "x-account" => "acct-a" }, remote_addr: "198.51.100.9")
+a3 = client.get("/api/items", headers: { "x-account" => "acct-a" }, remote_addr: "198.51.100.9")
+b1 = client.get("/api/items", headers: { "x-account" => "acct-b" }, remote_addr: "198.51.100.9")
 puts "acct-a 1..3: #{a1.status},#{a2.status},#{a3.status} acct-b 1: #{b1.status}"
 
 puts "=== asking without halting and custom block redirect ==="
@@ -132,15 +132,18 @@ puts "newcomer=#{newcomer.status} last_still_blocked=#{last.status == 303} size=
 puts "=== long keys, IPv6 and ports ==="
 limiter = Road::RateLimiter.new(clock: -> { 0.0 })
 long = "k" * 100_000
-puts "long key: #{[limiter.check("x", long, to: 1, within: 60), limiter.check("x", long, to: 1, within: 60), limiter.check("x", long + "2", to: 1, within: 60)].inspect}"
+puts "long key: #{[limiter.check("x", long, to: 1, within: 60), limiter.check("x", long, to: 1, within: 60),
+                   limiter.check("x", long + "2", to: 1, within: 60)].inspect}"
 %w[203.0.113.9 ::ffff:203.0.113.9 2001:db8:1:2:3:4:5:6 2001:DB8:0001:2::9 2001:db8::1 1::2:3:4:5:6:7 ::1].each do |address|
   puts "#{address} => #{Road::RateLimiter.network(address)}"
 end
 RateLimitApp.rate_limiter.clear
-v6 = %w[2001:db8:5:6::1 2001:db8:5:6::2 2001:db8:5:6:7:8:9:a 2001:db8:5:7::1].map { |address| client.request("POST", "/login", remote_addr: address).status }
+v6 = %w[2001:db8:5:6::1 2001:db8:5:6::2 2001:db8:5:6:7:8:9:a 2001:db8:5:7::1].map do |address|
+  client.request("POST", "/login", remote_addr: address).status
+end
 puts "one IPv6 network 1..3, another: #{v6.join(",")}"
 ["203.0.113.9:5123", "[2001:db8::1]:443", "6.6.6.6, 203.0.113.9:80, 10.0.0.2:81"].each do |header|
-  puts "#{header} => #{client.get("/who", headers: {"x-forwarded-for" => header}, remote_addr: "127.0.0.1").body}"
+  puts "#{header} => #{client.get("/who", headers: { "x-forwarded-for" => header }, remote_addr: "127.0.0.1").body}"
 end
 
 puts "=== argument validation ==="
@@ -150,10 +153,8 @@ puts "=== argument validation ==="
   ["zero within", -> { RateLimitApp.rate_limiter.check("x", "k", to: 1, within: 0) }],
   ["zero max_keys", -> { Road::RateLimiter.new(max_keys: 0) }]
 ].each do |label, fn|
-  begin
-    fn.call
-    puts "#{label}: UNEXPECTED PASS"
-  rescue ArgumentError => e
-    puts "#{label}: #{e.class}"
-  end
+  fn.call
+  puts "#{label}: UNEXPECTED PASS"
+rescue ArgumentError => e
+  puts "#{label}: #{e.class}"
 end

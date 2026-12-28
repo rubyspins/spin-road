@@ -64,11 +64,9 @@ class HooksApp < Road
   end
 
   get "/rescued" do
-    begin
-      halt 202, "halt passes through rescue => e"
-    rescue => e
-      text "swallowed #{e.message}"
-    end
+    halt 202, "halt passes through rescue => e"
+  rescue StandardError => e
+    text "swallowed #{e.message}"
   end
 
   not_found do

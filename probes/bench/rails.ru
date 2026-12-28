@@ -23,9 +23,7 @@ class RailsBench < Rails::Application
 end
 
 class ItemsController < ActionController::API
-  def up
-    render json: BenchItems::UP
-  end
+  def up = render json: BenchItems::UP
 
   def show
     body = BenchItems.find_json(params[:id].to_i)

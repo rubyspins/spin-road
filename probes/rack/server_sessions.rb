@@ -32,7 +32,7 @@ end
 
 def call(target, cookie = nil)
   path, query = target.split("?", 2)
-  env = {"REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => query || ""}
+  env = { "REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => query || "" }
   env["HTTP_COOKIE"] = cookie if cookie
   status, headers, body = Site.call(env)
   sid = Array(headers["set-cookie"]).join("\n").split("\n").find { |c| c.start_with?("road.sid=") }
@@ -43,7 +43,7 @@ $failures = 0
 def check(label, actual, expected)
   ok = actual == expected
   $failures += 1 unless ok
-  puts "#{ok ? "ok  " : "FAIL"} #{label}#{ok ? "" : ": #{actual.inspect}, expected #{expected.inspect}"}"
+  puts "#{ok ? "ok  " : "FAIL"} #{label}#{": #{actual.inspect}, expected #{expected.inspect}" unless ok}"
 end
 
 ada = call("/login/ada")[1]
