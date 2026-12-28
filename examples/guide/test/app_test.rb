@@ -16,11 +16,15 @@ Desk.path = path
 Desk.migrate
 Desk.db[:workshops].insert(title: "Ruby ünï", seats: 1)
 
-# The operation, with no HTTP.
-check "book", Booking.book(Desk.db, 1, "Ada").status, "booked"
-check "duplicate", Booking.book(Desk.db, 1, "Ada").status, "duplicate"
-check "full", Booking.book(Desk.db, 1, "Bo").status, "full"
-check "not found", Booking.book(Desk.db, 9, "Bo").status, "not_found"
+# The operation, with no HTTP. Late failure rolls back the booking so the seat stays available.
+late = BookSeat.call(Desk.db, 1, "Ada", confirm: false)
+check "late failure", late.failure, :confirmation_failed
+check "seat stays open", Desk.db[:bookings].count, 0
+check "book", BookSeat.call(Desk.db, 1, "Ada").success?, true
+check "confirmed", Desk.db[:confirmations].count, 1
+check "duplicate", BookSeat.call(Desk.db, 1, "Ada").failure, :duplicate
+check "full", BookSeat.call(Desk.db, 1, "Bo").failure, :full
+check "not found", BookSeat.call(Desk.db, 9, "Bo").failure, :not_found
 
 client = Road::Testing::Client.new(DeskApp)
 key = {"x-api-key" => Desk.key, "Content-Type" => "application/json"}
