@@ -27,7 +27,8 @@ THREADS=4
   sse twice: bye, close; closed 1
   ws by the app's thread: bye, close; closed 1
   sse by the app's thread: bye, close; closed 1
-  ws by two threads: bye, close; closed 1
+  ws by many threads: bye, close; closed 1
+  sse by many threads: bye, close; closed 1
   ws descriptor reused: [1, "still here"], closed 1 and 0
   sse descriptor reused: [1, "still here"], closed 1 and 0
   bystander: [1, "hello"], closed 0

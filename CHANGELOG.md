@@ -18,6 +18,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - A WebSocket or SSE connection closed while its last frames wait for a slow client sends them all. Before, the idle check cut it off within a second, and a WebSocket also when the client sent anything.
 - Sending on a WebSocket whose client has left does nothing. Before, with `THREADS=0`, the frame could reach another client that had been given the same descriptor.
+- Threads that close the same WebSocket or SSE connection at once send one close frame or final chunk, not one each.
 
 ## [0.16.0] - 2026-12-28
 

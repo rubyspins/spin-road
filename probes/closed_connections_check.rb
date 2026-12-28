@@ -153,7 +153,8 @@ end
       if threads > 0
         closes("ws by the app's thread", "later_") { |id, _| get("/close_ws_later/#{id}") }
         closes("sse by the app's thread", "later_s", sse: true) { |id, _| get("/close_sse_later/#{id}") }
-        closes("ws by two threads", "race_") { |id, _| get("/close_ws_race/#{id}") }
+        closes("ws by many threads", "race_") { |id, _| get("/close_ws_race/#{id}") }
+        closes("sse by many threads", "race_s", sse: true) { |id, _| get("/close_sse_race/#{id}") }
       end
       reused("ws", false)
       reused("sse", true)

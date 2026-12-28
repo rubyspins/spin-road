@@ -7,6 +7,7 @@ class Road
   module WebSocket
     MAX_MESSAGE = 4 * 1024 * 1024
     GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+    CLOSE_LOCK = Road::Lock.new # held only to pick the thread that closes a connection
     TOKEN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
 
     def self.valid_protocol?(name)
@@ -80,6 +81,7 @@ class Road
         @message = "".b
         @fragment = 0
         @closed = false
+        @closing = false
         @pinged_after = -1.0
         @tick_every = 0.0
         @tick_due = 0.0
@@ -178,11 +180,27 @@ class Road
       end
 
       def close(code)
-        send_frame(8, [code].pack("n"))
-        mark_closed
+        hang_up([code].pack("n"))
+        true
       end
 
       private
+
+      # Sends the close frame, after which nothing else is sent.
+      def hang_up(payload)
+        return unless claim_close
+        @transport.write(@fd, WebSocket.frame(8, payload))
+        mark_closed
+      end
+
+      # True for the first caller only: threads that close at once send one goodbye.
+      def claim_close
+        CLOSE_LOCK.synchronize do
+          next false if @closed || @closing
+          @closing = true
+          true
+        end
+      end
 
       # After the last frame is written: a server on another thread hangs up once it sees this.
       def mark_closed
@@ -237,8 +255,7 @@ class Road
             return refuse(1002) unless valid
             return refuse(1007) unless payload.byteslice(2..).force_encoding(Encoding::UTF_8).valid_encoding?
           end
-          send_frame(8, payload)
-          mark_closed
+          hang_up(payload)
         when 9
           send_frame(10, payload)
         when 10
@@ -277,7 +294,7 @@ class Road
       def send_frame(opcode, message) = @closed ? false : write_frame(WebSocket.frame(opcode, message))
 
       def write_frame(frame)
-        return false if @closed
+        return false if @closed || @closing
 
         written = @transport.write(@fd, frame)
         mark_closed unless written

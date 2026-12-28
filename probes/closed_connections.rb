@@ -136,11 +136,19 @@ class ClosedApp < Road
     text "later"
   end
 
-  # Two threads close the same connection at once.
+  # Several threads close the same connection at once.
   get "/close_ws_race/:name" do |name|
     socket = Peers.socket(name)
     socket.send_text("bye")
-    threads = Array.new(2) { Thread.new { socket.close(1000) } }
+    threads = Array.new(8) { Thread.new { socket.close(1000) } }
+    threads.each(&:join)
+    text "closed"
+  end
+
+  get "/close_sse_race/:name" do |name|
+    stream = Peers.stream(name)
+    stream.send_event("bye")
+    threads = Array.new(8) { Thread.new { stream.close } }
     threads.each(&:join)
     text "closed"
   end

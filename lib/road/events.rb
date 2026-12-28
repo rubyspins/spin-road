@@ -7,6 +7,7 @@ class Road
   module Events
     DEFAULT_KEEP_ALIVE = 15.0
     MIN_INTERVAL = 0.05
+    CLOSE_LOCK = Road::Lock.new # held only to pick the thread that closes a connection
 
     def self.format_event(data, event: nil, id: nil)
       out = +"".b
@@ -203,14 +204,22 @@ class Road
 
       # Ends the event stream cleanly: writes the final chunk on HTTP/1.1.
       def close
-        return if @closed || @closing
-        @closing = true
+        return unless claim_close
         @transport.write(@fd, "0\r\n\r\n") if @chunked
         mark_closed
         nil
       end
 
       private
+
+      # True for the first caller only: threads that close at once send one goodbye.
+      def claim_close
+        CLOSE_LOCK.synchronize do
+          next false if @closed || @closing
+          @closing = true
+          true
+        end
+      end
 
       # After the last bytes are written: a server on another thread hangs up once it sees this.
       def mark_closed
