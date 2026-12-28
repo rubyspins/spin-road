@@ -1,5 +1,6 @@
 # Road's gates (docs/contract.md).
 #
+# lint:   bin/lint, the shared rules of spin-lint.
 # ruby:   rbs -I sig validate and bin/probe --ruby-only on every supported CRuby. Fast,
 #         no compiler.
 # native: bin/probe (CRuby against the native binary, byte for byte) with the Spinel
@@ -18,6 +19,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    uses: rubyspins/.github/.github/workflows/lint.yml@main
+
   ruby:
     runs-on: ubuntu-24.04
     strategy:
