@@ -8,12 +8,12 @@
 # views (stale, then fresh), road test on both runtimes, and the same requests on Rack and
 # on the native binary, with a restart in the middle. Rack and native must answer
 # identically, and as examples/guide/expected.txt says. Needs a spin-off with
-# db.fetch_all (SPINOFF_REF, default main). Exits non-zero on the first mismatch.
+# db.fetch_all (SPINOFF_REF, default v0.16.0). Exits non-zero on the first mismatch.
 set -euo pipefail
 export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${SPINOFF_REF:-main}
+SPINOFF_REF=${SPINOFF_REF:-v0.16.0}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/guide-check.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)

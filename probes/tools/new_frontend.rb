@@ -71,4 +71,9 @@ Dir.mktmpdir("road-frontend-probe") do |tmp|
   plain_app_rb = File.read(File.join(spaced, "plain", "app.rb"))
   puts "default: #{def_st.exitstatus} no_fe=#{!File.exist?(File.join(spaced, "plain",
     "frontend"))} no_manifest=#{!File.exist?(File.join(spaced, "plain", "road.frontend.json"))} no_assets=#{!plain_app_rb.include?("road/assets")}"
+
+  # Exactly this road and its spin-off, not the versions in the starter's own Gemfile.
+  require_relative "../../lib/road/version"
+  gems = File.readlines(File.join(spaced, "plain", "Gemfile")).grep(/spin-/).map(&:strip)
+  puts "gemfile: own_versions=#{gems == [%(gem "spin-road", "#{Road::VERSION}"), %(gem "spin-off", "#{Road::SPINOFF}")]}"
 end
