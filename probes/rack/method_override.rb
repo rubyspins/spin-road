@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby Rack parity probe for method_override: verifies Rack::MockRequest dispatch,
 # pre-read body_limit, final-route max_body 413, and zero-filter execution on 413.
 require "rack/mock"

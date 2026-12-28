@@ -583,7 +583,8 @@ class Road
 
   class Request
     attr_reader :method, :path, :query_string, :env
-    attr_accessor :request_id
+    # route_pattern: the matched route as the app wrote it ("/posts/:id"), nil without one.
+    attr_accessor :request_id, :route_pattern
 
     def initialize
       @temp_paths = []
@@ -602,6 +603,7 @@ class Road
       @body_path = body_path
       @remote_addr = remote_addr
       @request_id = nil
+      @route_pattern = nil
       @param_names = @param_values = nil
       @params = @path_params = @query = @form = @headers = @cookies = @uploads = nil
       self
@@ -2195,6 +2197,7 @@ class Road
         end
       end
       route = route_for(node, req.method)
+      req.route_pattern = route.declared_pattern if route
       if was_post
         final_limit = route && route.max_body >= 0 ? route.max_body : @server_max_body
         if final_limit >= 0

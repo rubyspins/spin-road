@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Purpose-scoped HMAC-SHA256 signed values with optional expiry.
 #
 #   require "road/signed"

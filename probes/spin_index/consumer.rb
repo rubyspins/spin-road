@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "road"
 require "road/server"
 require "road/cli"

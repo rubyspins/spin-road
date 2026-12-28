@@ -1,4 +1,6 @@
 #!/usr/bin/env ruby
+# frozen_string_literal: true
+
 # Compiles a directory of ERB templates into one Ruby file of view methods
 # (lib/road/template.rb explains the template syntax). `road views` is the same command.
 #

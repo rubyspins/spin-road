@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road static cache: fingerprinted files served from each worker's memory, read once
 # and gzipped once.
 #

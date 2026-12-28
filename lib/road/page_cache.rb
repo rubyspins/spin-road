@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road page cache: rendered HTML pages kept in each worker's memory, gzipped once for
 # the clients that take gzip, and dropped all at once when the app's data changes.
 #

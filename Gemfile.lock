@@ -101,7 +101,7 @@ GEM
       rubocop-ast (>= 1.47.1, < 2.0)
     ruby-progressbar (1.13.0)
     sexp_processor (4.17.6)
-    spin-lint (0.1.0)
+    spin-lint (0.2.0)
       debride (~> 1.13)
       flay (~> 2.13)
       reek (~> 6.5)
@@ -163,7 +163,7 @@ CHECKSUMS
   rubocop-performance (1.27.0) sha256=eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
-  spin-lint (0.1.0) sha256=bd9ff62124a641c48527234fc7724adc82e40beaaf3647ed614647de36d8010f
+  spin-lint (0.2.0) sha256=9796816747d455df6d37d6e95dbcaf8079cc7cb81eeaa578c09ba727da1c0a93
   spin-off (0.16.0)
   spin-road (0.16.2)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964

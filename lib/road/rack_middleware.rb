@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Finds Rack middleware in an app's config.ru, for the developer tools (road doctor,
 # road build, road-build). CRuby tooling only; never part of an app.
 #

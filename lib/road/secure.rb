@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Helpers for signed values: a constant-time comparison and base64url. Links no crypto, so
 # an app can compare a token without openssl. road/session and road/jwt build on it.
 require_relative "../road"

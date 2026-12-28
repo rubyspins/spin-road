@@ -40,6 +40,7 @@ class Road
     attr_reader query_string: String
     attr_reader env: untyped
     attr_accessor request_id: String?
+    attr_accessor route_pattern: String?
 
     def initialize: () -> void
 

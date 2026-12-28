@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road::CLI: the command line of one compiled service. Opt-in: require "road/cli" in the
 # app's entry file; a server that never requires it loads none of this.
 #
