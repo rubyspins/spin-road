@@ -16,6 +16,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road build … -- FLAG` passes flags to the compiler, and `--allow-native-build` lets a dependency run its own build step.
 - `road build` says what to do when a required gem is missing.
 
+### Changed
+
+- `Road::SPINEL` moves from `f2b03e82c3` to `1a2e31e8db`: the same compiler, whose `spin` no longer reads the signatures of gems under `vendor/bundle` and handles paths with spaces.
+
 ## [0.15.0] - 2026-12-27
 
 ### Added
