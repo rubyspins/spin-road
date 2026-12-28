@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
+
 ### Changed
 
 - `Road::Server` finds closed WebSocket and SSE connections without looking at the open ones, with and without `road/threads`. Before, every pass of the event loop asked each open connection whether it was closed.
