@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-28
+
 ### Added
 
 - `road build` builds apps with gems that bring C code, such as bcrypt. Name them in `spin.toml` ([how](docs/road-cli.md#gems-that-bring-c-code)). An app that has a `spin.toml` with dependencies for `spin build` now has them used by `road build` too.
@@ -604,7 +606,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/rubyspins/spin-road/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/rubyspins/spin-road/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/rubyspins/spin-road/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/rubyspins/spin-road/compare/v0.14.0...v0.14.1
