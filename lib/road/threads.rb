@@ -252,6 +252,11 @@ class Road
       Road::WakePipe.wake(w) if w && w >= 0
     end
 
+    # The loop itself reaps before it waits again, so only another thread has to wake it.
+    def wake_to_reap
+      wake_loop unless Thread.current.equal?(@loop_thread)
+    end
+
     def threaded_event_loop(server)
       net = RUBY_ENGINE == "spinel" ? Road::NativeTransport.new : Road.socket_transport
       net.listen(server, @counts.nil?)
@@ -265,6 +270,7 @@ class Road
       @loop_routes = @handler.respond_to?(:any_loop_routes?) && @handler.any_loop_routes?
       listener = server.fileno
       loop_thread = Thread.current
+      @loop_thread = loop_thread
       bufs = {}
       seen = {}
       conns = {}
@@ -354,7 +360,7 @@ class Road
             next
           end
           if @websockets.key?(fd)
-            rest = websocket_bytes(@websockets[fd], chunk)
+            rest = websocket_bytes(fd, @websockets[fd], chunk)
             close_threaded_conn(net, bufs, seen, conns, in_flight, fd) if rest.nil?
             next
           end
@@ -377,7 +383,7 @@ class Road
           end
         end
         run_ticks(now) if @tick_at > 0 && now >= @tick_at
-        reap_closed_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now) unless @sse.empty? && @websockets.empty?
+        reap_closed_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
       end
       finish_stop_threaded(net, bufs, seen, conns, in_flight, pending, work_q, pool, done_lock, ws_writes, wake_r, wake_w)
     end
@@ -668,7 +674,7 @@ class Road
         upgrade = item.upgrade_to
         if upgrade && !@half_closed.key?(fd)
           writer = ThreadedWriter.new(self, net, done_lock, ws_writes, wake_w, loop_thread, item.conn_id)
-          socket = WebSocket::Connection.new(writer, fd, upgrade, item.upgrade_protocol)
+          socket = WebSocket::Connection.new(writer, fd, upgrade, item.upgrade_protocol, @closed_fds)
           @websockets[fd] = socket
           rest = bufs[fd]
           bufs[fd] = ""
@@ -688,7 +694,8 @@ class Road
         if events && !@half_closed.key?(fd)
           writer = ThreadedWriter.new(self, net, done_lock, ws_writes, wake_w, loop_thread, item.conn_id)
           conn = Road::Events::Connection.new(writer, fd, events, chunked: item.events_chunked,
-                                              keep_alive: item.events_keep_alive, last_event_id: item.events_last_id)
+                                              keep_alive: item.events_keep_alive, last_event_id: item.events_last_id,
+                                              closed_fds: @closed_fds)
           @sse[fd] = conn
           bufs[fd] = ""
           conn.open
@@ -707,17 +714,12 @@ class Road
     end
 
     def reap_closed_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
-      dead = []
-      @sse.each { |fd, conn| dead << fd if conn.closed? && !@writers.key?(fd) }
-      @websockets.each { |fd, socket| dead << fd if socket.closed? && !@writers.key?(fd) }
-      return if dead.empty?
-      # A pool thread queues a socket's last frames and then marks it closed, so the loop can
-      # see it closed before it has sent them. Send them before closing anything.
-      drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
-      dead.each do |fd|
-        # Gone already, or still sending what was queued: its outbox closes it once drained.
-        next if !bufs.key?(fd) || @writers.key?(fd)
-        close_threaded_conn(net, bufs, seen, conns, in_flight, fd)
+      until (fds = @closed_fds.take).empty?
+        # A pool thread queues a socket's last frames before it marks it closed, so those
+        # frames are here by now. Send them before closing anything.
+        drain_ws_writes(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
+        # Skips what is gone already, or still sending: its outbox closes it once drained.
+        fds.each { |fd| close_threaded_conn(net, bufs, seen, conns, in_flight, fd) if closed_and_sent?(fd) }
       end
     end
 

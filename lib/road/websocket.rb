@@ -69,8 +69,10 @@ class Road
     class Connection
       attr_reader :protocol
 
-      def initialize(transport, fd, handler, protocol = nil)
+      # closed_fds: the server's Server::ClosedFds, told once when this connection closes.
+      def initialize(transport, fd, handler, protocol = nil, closed_fds = nil)
         @transport = transport
+        @closed_fds = closed_fds
         @fd = fd
         @handler = handler
         @protocol = protocol
@@ -87,7 +89,10 @@ class Road
       def open = @handler.opened(self)
       def closed? = @closed
 
+      # The socket is gone. Its descriptor may already belong to another client, so nothing
+      # is written to it from here on.
       def disconnected
+        @closed = true
         subs = @subscriptions
         @subscriptions = []
         subs.each { |sub| Road::BROADCAST.unsubscribe(sub.channel, sub) }
@@ -163,6 +168,7 @@ class Road
       end
 
       def receive(chunk)
+        return if @closed
         @pending << chunk.b
         until @closed || @pending.bytesize < 2
           consumed = read_frame
@@ -173,10 +179,17 @@ class Road
 
       def close(code)
         send_frame(8, [code].pack("n"))
-        @closed = true
+        mark_closed
       end
 
       private
+
+      # After the last frame is written: a server on another thread hangs up once it sees this.
+      def mark_closed
+        return if @closed
+        @closed = true
+        @closed_fds&.add(@fd)
+      end
 
       def read_frame
         first = @pending.getbyte(0)
@@ -225,7 +238,7 @@ class Road
             return refuse(1007) unless payload.byteslice(2..).force_encoding(Encoding::UTF_8).valid_encoding?
           end
           send_frame(8, payload)
-          @closed = true
+          mark_closed
         when 9
           send_frame(10, payload)
         when 10
@@ -267,7 +280,7 @@ class Road
         return false if @closed
 
         written = @transport.write(@fd, frame)
-        @closed = true unless written
+        mark_closed unless written
         written
       end
     end

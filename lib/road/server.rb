@@ -256,6 +256,7 @@ class Road
       @active_fd = -1
       @websockets = {}
       @sse = {}
+      @closed_fds = ClosedFds.new(self)
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space
       @half_closed = {} # fd => true once the client has sent its last byte
       @refused = {}      # fd => true once a request on it was refused before its end
@@ -747,6 +748,41 @@ class Road
       def write(fd, str) = @server.write_nonblock(@net, fd, str)
     end
 
+    # The descriptors of WebSocket and SSE connections closed since the event loop last
+    # looked, so finding them costs nothing for those that stay open. A connection adds
+    # its own from whichever thread closed it, after queueing its last bytes. An entry is
+    # only a hint: by the time the loop takes it, the descriptor may be another client's.
+    class ClosedFds
+      NONE = [].freeze
+
+      def initialize(server)
+        @server = server
+        @lock = Road::Lock.new
+        @fds = []
+      end
+
+      # @rbs fd: Integer
+      def add(fd)
+        first = @lock.synchronize do
+          was_empty = @fds.empty?
+          @fds << fd
+          was_empty
+        end
+        @server.wake_to_reap if first
+        nil
+      end
+
+      # Those added since the last call, oldest first.
+      def take
+        @lock.synchronize do
+          next NONE if @fds.empty?
+          taken = @fds
+          @fds = []
+          taken
+        end
+      end
+    end
+
     # A complete parsed HTTP request ready to dispatch (inline or on a pool thread).
     class ParsedRequest
       attr_reader :method, :target, :headers, :body, :body_path, :close_conn, :version, :close_header
@@ -948,7 +984,7 @@ class Road
       @upgrade = nil
       @upgrade_protocol = nil
       if ok && upgrade
-        socket = WebSocket::Connection.new(ServerWriter.new(self, net), fd, upgrade, protocol)
+        socket = WebSocket::Connection.new(ServerWriter.new(self, net), fd, upgrade, protocol, @closed_fds)
         @websockets[fd] = socket
         socket.open
         socket.receive(rest) if rest && !rest.empty?
@@ -959,7 +995,8 @@ class Road
       @events = nil
       if ok && events
         conn = Road::Events::Connection.new(ServerWriter.new(self, net), fd, events, chunked: @events_chunked,
-                                            keep_alive: @events_keep_alive, last_event_id: @events_last_id)
+                                            keep_alive: @events_keep_alive, last_event_id: @events_last_id,
+                                            closed_fds: @closed_fds)
         @sse[fd] = conn
         conn.open
         conn.close if @stopping && !conn.closed?
@@ -1340,7 +1377,7 @@ class Road
           if chunk
             pending = bufs[fd]
             if @websockets.key?(fd)
-              rest = websocket_bytes(@websockets[fd], chunk)
+              rest = websocket_bytes(fd, @websockets[fd], chunk)
             elsif @sse.key?(fd)
               rest = @sse[fd].closed? && !@writers.key?(fd) ? nil : ""
             elsif @writers.key?(fd)
@@ -1365,7 +1402,7 @@ class Road
           end
         end
         run_ticks(now) if @tick_at > 0 && now >= @tick_at
-        reap_closed(net, bufs, seen) unless @sse.empty? && @websockets.empty?
+        reap_closed(net, bufs, seen)
       end
       finish_stop(net, bufs, seen)
     end
@@ -1408,13 +1445,25 @@ class Road
       end
     end
 
-    # Closes any WebSocket or SSE connection marked closed during a broadcast or tick
-    # once its outbox has finished draining.
+    # Closes the WebSocket and SSE connections marked closed since the last pass, during a
+    # broadcast or tick say. One still sending is left to its outbox, which closes it once
+    # drained (flush_outbox). Closing one may close others, so it looks again until none is left.
     def reap_closed(net, bufs, seen)
-      dead = []
-      @sse.each { |fd, conn| dead << fd if conn.closed? && !@writers.key?(fd) }
-      @websockets.each { |fd, socket| dead << fd if socket.closed? && !@writers.key?(fd) }
-      dead.each { |fd| close_conn(net, bufs, seen, fd) }
+      until (fds = @closed_fds.take).empty?
+        fds.each { |fd| close_conn(net, bufs, seen, fd) if closed_and_sent?(fd) }
+      end
+    end
+
+    # True when fd is a closed WebSocket or SSE connection with nothing left to send.
+    # @rbs fd: Integer
+    def closed_and_sent?(fd) = stream_closed?(fd) && !@writers.key?(fd)
+
+    # @rbs fd: Integer
+    def stream_closed?(fd)
+      socket = @websockets[fd]
+      return socket.closed? if socket
+      sse = @sse[fd]
+      sse ? sse.closed? : false
     end
 
     # A connection may start a tick from any callback: keep the earliest due time.
@@ -1452,10 +1501,12 @@ class Road
       bufs.keys.each { |fd| close_conn(net, bufs, seen, fd) }
     end
 
-    def websocket_bytes(socket, chunk)
+    # nil when the connection must close now.
+    # @rbs fd: Integer
+    def websocket_bytes(fd, socket, chunk)
       socket.receive(chunk)
       note_tick(socket)
-      socket.closed? ? nil : ""
+      closed_and_sent?(fd) ? nil : ""
     rescue StandardError => error
       warn "websocket: #{error.class}: #{error.message}"
       nil
@@ -1483,13 +1534,15 @@ class Road
     end
 
     # True when fd has stalled on a write for @write_timeout seconds, expired as a
-    # WebSocket/SSE stream, or sat idle for @idle_timeout seconds.
+    # WebSocket/SSE stream, or sat idle for @idle_timeout seconds. A closed stream that is
+    # still sending its last frames has only the write limit.
     # @rbs fd: Integer
     # @rbs last: Float
     # @rbs now: Float
     def connection_expired?(fd, last, now)
       writer = @writers[fd]
       return true if writer && now - writer.since >= @write_timeout
+      return false if writer && stream_closed?(fd)
       socket = @websockets[fd]
       return socket.expired?(now, last) if socket
       sse = @sse[fd]
@@ -1635,5 +1688,8 @@ class Road
     end
 
     def wake_loop = nil
+
+    # A connection was closed (ClosedFds). road/threads wakes a loop waiting on another thread.
+    def wake_to_reap = nil
   end
 end

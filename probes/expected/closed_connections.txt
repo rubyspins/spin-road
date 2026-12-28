@@ -1,0 +1,35 @@
+THREADS=0
+  ws by the client's message: close; closed 1
+  ws while opening: close; closed 1
+  ws in a tick: tick, close; closed 1
+  ws by a request: bye, close; closed 1
+  ws twice: bye, close; closed 1
+  sse while opening: close; closed 1
+  sse failing to open: nothing; closed 1
+  sse failing in a tick: nothing; closed 1
+  sse by a request: bye, close; closed 1
+  sse twice: bye, close; closed 1
+  ws descriptor reused: [1, "still here"], closed 1 and 0
+  sse descriptor reused: [1, "still here"], closed 1 and 0
+  bystander: [1, "hello"], closed 0
+  ws with frames queued: 3000000 bytes, close; closed 1
+  sse with frames queued: 3000000 bytes, close; closed 1
+THREADS=4
+  ws by the client's message: close; closed 1
+  ws while opening: close; closed 1
+  ws in a tick: tick, close; closed 1
+  ws by a request: bye, close; closed 1
+  ws twice: bye, close; closed 1
+  sse while opening: close; closed 1
+  sse failing to open: nothing; closed 1
+  sse failing in a tick: nothing; closed 1
+  sse by a request: bye, close; closed 1
+  sse twice: bye, close; closed 1
+  ws by the app's thread: bye, close; closed 1
+  sse by the app's thread: bye, close; closed 1
+  ws by two threads: bye, close; closed 1
+  ws descriptor reused: [1, "still here"], closed 1 and 0
+  sse descriptor reused: [1, "still here"], closed 1 and 0
+  bystander: [1, "hello"], closed 0
+  ws with frames queued: 3000000 bytes, close; closed 1
+  sse with frames queued: 3000000 bytes, close; closed 1

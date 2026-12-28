@@ -56,13 +56,17 @@ class Road
     class Connection
       attr_reader :last_event_id
 
-      def initialize(transport, fd, open_block, chunked: true, keep_alive: DEFAULT_KEEP_ALIVE, last_event_id: nil)
+      # closed_fds: the server's Server::ClosedFds, told once when this connection closes.
+      def initialize(transport, fd, open_block, chunked: true, keep_alive: DEFAULT_KEEP_ALIVE, last_event_id: nil,
+                     closed_fds: nil)
         @transport = transport
+        @closed_fds = closed_fds
         @fd = fd
         @open_block = open_block
         @chunked = chunked
         @last_event_id = last_event_id
         @closed = false
+        @closing = false
         @disconnected = false
         @tick_every = 0.0
         @tick_due = 0.0
@@ -78,7 +82,7 @@ class Road
         @open_block.call(self)
       rescue StandardError => error
         warn "events: #{error.class}: #{error.message}"
-        @closed = true
+        mark_closed
       end
 
       def closed? = @closed
@@ -168,7 +172,7 @@ class Road
             @tick_block&.call(self)
           rescue StandardError => error
             warn "events tick: #{error.class}: #{error.message}"
-            @closed = true
+            mark_closed
             return
           end
         end
@@ -199,22 +203,30 @@ class Road
 
       # Ends the event stream cleanly: writes the final chunk on HTTP/1.1.
       def close
-        return if @closed
-        @closed = true
+        return if @closed || @closing
+        @closing = true
         @transport.write(@fd, "0\r\n\r\n") if @chunked
+        mark_closed
         nil
       end
 
       private
 
+      # After the last bytes are written: a server on another thread hangs up once it sees this.
+      def mark_closed
+        return if @closed
+        @closed = true
+        @closed_fds&.add(@fd)
+      end
+
       def write_frame(frame)
-        return false if @closed
+        return false if @closed || @closing
         wire = @chunked ? Events.encode_chunk(frame) : frame
         written = @transport.write(@fd, wire)
         if written
           @keep_alive_due = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @keep_alive if @keep_alive > 0.0
         else
-          @closed = true
+          mark_closed
         end
         written
       end
