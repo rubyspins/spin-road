@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Parity probe for Road::Assets: path confinement (traversal, dotfiles, percent-escapes,
 # symlinks outside root, excluded .map), MIME types, immutable fingerprinted URLs,
 # revalidatable HTML (ETag + 304 + HEAD), SPA fallback with Accept negotiation, and

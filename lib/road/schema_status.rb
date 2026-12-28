@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road::SchemaStatus: a database's schema version against the one this build expects,
 # for a `db status` command. The version is schema_info.version, where Sequel's
 # IntegerMigrator and Spinoff::Migration keep it. Optional: needs road/sqlite (the

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Probes `road new --frontend NAME` optional-gem adapter loading without requiring Node.
 require "fileutils"
 require "open3"

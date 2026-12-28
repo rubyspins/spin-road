@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Parity probe for HTTP byte ranges (RFC 9110 section 14) on static, send_file,
 # Response#send_path and Road::Assets: 206 Partial Content (closed, open-ended, suffix,
 # clamped end, multi-chunk across 64 KiB boundary), 416 Range Not Satisfiable, malformed

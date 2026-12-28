@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby-only probe for `road test` frontend checks and `road build` / `road-build`
 # staged binary + OUTPUT.assets/ pair with rollback on frontend failure, rollback on
 # compiler failure, --no-assets skip, test-entry auto-skip, and backend-only build

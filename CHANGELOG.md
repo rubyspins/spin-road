@@ -14,6 +14,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
 
+### Changed
+
+- String literals are frozen in every file on CRuby too, as they always are on Spinel.
+
 ## [0.16.2] - 2026-12-28
 
 ### Changed

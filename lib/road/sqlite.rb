@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road::SQLite is Spinoff's SQLite connection (the spin-off gem's spinoff/sqlite.rb),
 # one API on both runtimes: FFI to libsqlite3 natively, the sqlite3 gem on CRuby.
 #

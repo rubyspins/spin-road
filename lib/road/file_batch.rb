@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Writes a set of files all at once or not at all, for the developer generators (CRuby
 # only, never required by an app). New files are created exclusively, so nothing that
 # exists is overwritten; a replaced file must still hold the text it was planned from, so

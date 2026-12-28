@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby-only probe for Road::DevServer supervising an opted-in frontend alongside Road:
 # loopback-only bind enforcement, plain `road server` refusing missing node_modules
 # without installing, occupied port refusal, dual-process readiness, API proxying with

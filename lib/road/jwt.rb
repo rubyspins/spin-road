@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # JSON Web Tokens signed with HS256 (RFC 7519): what apps sharing one sign-in pass around.
 #
 #   require "road/jwt"
