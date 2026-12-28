@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby-only Rack probe for HTTP byte ranges: verifies 200 FileBody (with to_path),
 # 206 RangeFileBody (without to_path, streaming the requested byte slice in chunks),
 # 416 Range Not Satisfiable, If-Range with ETag, and HEAD without a body.

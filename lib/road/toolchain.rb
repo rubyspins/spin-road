@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Resolves the pinned Spinel compiler for road setup, doctor, build, test, spin-up and
 # optional SpinDoctor. CRuby only, never required by an app.
 #

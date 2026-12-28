@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # One field of `road generate resource`: parses FIELD:TYPE[?] specs, validates names and
 # types, and emits Spinoff migration, Spinoff::Model column, validation and HTML form code.
 # Its attributes (name, type, null, default, limit) match Spinoff::ModelColumn so model

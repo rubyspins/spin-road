@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Road::Server: a plain-Ruby HTTP/1.1 keep-alive server for CRuby and Spinel native.
 #
 # One event loop per process, never a Thread, so Spinel links its single-threaded

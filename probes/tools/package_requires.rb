@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # As a Spinel package, Road answers `require "road/NAME"` from road/NAME.rb. Every feature an
 # app can require needs its file there; the developer tools, which run on CRuby only, do not.
 TOOLS = %w[

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # road generate authentication, on CRuby (developer command, never goes into an app): dry run,
 # refusals that change nothing, both forms (with and without the sign-up page), user edits kept,
 # rollback, and the generated tests. bin/cli-check builds the same app natively.

@@ -13,10 +13,17 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Added
 
 - `road generate authentication` adds accounts, with pages to sign up, sign in, sign out and change the password ([guide](docs/authentication.md)). `--no-sign-up` leaves out public sign-up.
+- `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
 
 ### Changed
 
 - `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
+- String literals are frozen in every file on CRuby too, as they always are on Spinel.
+
+## [0.16.2] - 2026-12-28
+
+### Changed
+
 - `Road::Server` finds closed WebSocket and SSE connections without looking at the open ones, with and without `road/threads`. Before, every pass of the event loop asked each open connection whether it was closed.
 
 ### Security
@@ -631,7 +638,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/rubyspins/spin-road/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/rubyspins/spin-road/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/rubyspins/spin-road/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/rubyspins/spin-road/compare/v0.14.2...v0.15.0
