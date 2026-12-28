@@ -19,6 +19,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
 - `Road::Server` finds closed WebSocket and SSE connections without looking at the open ones, with and without `road/threads`. Before, every pass of the event loop asked each open connection whether it was closed.
 
+### Security
+
+- `road generate resource --html` no longer falls back to a session secret that anyone can read in Road's source. Without `SESSION_SECRET` the app now makes a random one at each start. **If you generated an app with an earlier version and run it without `SESSION_SECRET`, set it now:** anyone can forge its session cookies. Then remove the fallback from `app.rb`.
+
 ### Fixed
 
 - A WebSocket or SSE connection closed while its last frames wait for a slow client sends them all. Before, the idle check cut it off within a second, and a WebSocket also when the client sent anything.
