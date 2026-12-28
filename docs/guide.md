@@ -64,22 +64,26 @@ on "/api" do
 end
 ```
 
-Booking is a plain module that takes the database as an argument, so a test calls it with no
-HTTP, and the route maps its answer to a status:
+Booking is a `SpinMove` operation that takes the database as an argument, so a test calls it
+with no HTTP, and the route maps its `Result` to a status. `road new` adds `spin-move` to the
+`Gemfile` with `require: false`; code that uses operations requires `"spin_move"` (and
+`"spin_move/spinoff"` for transactional rollback):
 
 ```ruby
-result = Booking.book(Desk.db, id, guest)    # "booked", "not_found", "full" or "duplicate"
+result = BookSeat.call(Desk.db, id, guest)   # success(booking_id) or failure(:not_found, :full, :duplicate, :confirmation_failed)
 ```
 
 | Outcome | Status |
 |---|---|
-| booked | 201 |
+| booked (`result.success?`) | 201 |
 | empty guest | 422 |
-| unknown workshop | 404 |
-| full, or the guest already booked | 409 |
+| unknown workshop (`:not_found`) | 404 |
+| full, duplicate, or confirmation failed | 409 |
 
-The read and the insert share one `transaction(immediate: true)`, so two requests cannot both
-take the last seat. Work to do after a booking (an email, a webhook) goes in an
+The read, booking insert and confirmation insert share one `SpinMove::Spinoff`
+`transaction(db, immediate: true)`, so two requests cannot both take the last seat and a
+failure result after the first write rolls back both writes so the seat stays available.
+Work to do after a booking (an email, a webhook) goes in an
 [outbox](../examples/outbox/README.md) row in that same transaction, never in the request.
 
 ## 6. Run, restart, deploy

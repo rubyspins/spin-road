@@ -2,6 +2,8 @@
 Encoding.default_external = Encoding::UTF_8 if RUBY_ENGINE != "spinel"
 require "road"
 require "spinoff"
+require "spin_move"
+require "spin_move/spinoff"
 require_relative "db/migrations"
 require_relative "views"
 
@@ -22,29 +24,25 @@ module Desk
   def self.key = ENV.fetch("DESK_KEY", "desk-key")
 end
 
-# What booking decided: a status word and, when booked, the booking's id.
-class Booked
-  attr_reader :status, :id
+# A SpinMove operation: no request, no globals. Runs inside SpinMove::Spinoff.transaction
+# so a failure result rolls back both the booking and confirmation writes and reaches the caller.
+class BookSeat < SpinMove
+  extend SpinMove::Spinoff
 
-  def initialize(status, id)
-    @status = status
-    @id = id
-  end
-end
-
-# A plain operation: no request, no globals. The database comes in as an argument, so
-# a test calls it without HTTP.
-module Booking
-  def self.book(db, workshop_id, guest)
-    db.transaction(immediate: true) do
+  def self.call(db, workshop_id, guest, code: "BK")
+    transaction(db, immediate: true) do
       workshop = db[:workshops].where(id: workshop_id).first
-      next Booked.new("not_found", 0) if workshop.nil?
+      next failure(:not_found) if workshop.nil?
 
       taken = db[:bookings].where(workshop_id:)
-      next Booked.new("duplicate", 0) unless taken.where(guest:).empty?
-      next Booked.new("full", 0) if taken.count >= workshop["seats"]
+      next failure(:duplicate) unless taken.where(guest:).empty?
+      next failure(:full) if taken.count >= workshop["seats"]
 
-      Booked.new("booked", db[:bookings].insert(workshop_id:, guest:))
+      booking_id = db[:bookings].insert(workshop_id:, guest:)
+      next failure(:confirmation_failed) if code.empty?
+
+      db[:confirmations].insert(booking_id:, code: "#{code}-#{booking_id}")
+      success(booking_id)
     end
   end
 end
@@ -80,13 +78,14 @@ class DeskApp < Road
       body = json_body
       guest = body.is_a?(Hash) && body["guest"].is_a?(String) ? body["guest"].strip : ""
       halt 422, { error: "invalid", fields: { guest: "is required" } } if guest.empty?
-      result = Booking.book(Desk.db, id, guest)
-      case result.status
-      when "booked"
+      result = BookSeat.call(Desk.db, id, guest)
+      if result.success?
         status 201
-        { id: result.id, workshop_id: id, guest: }
-      when "not_found" then halt 404, { error: "not_found" }
-      else halt 409, { error: result.status }
+        { id: result.value, workshop_id: id, guest: }
+      elsif result.failure == :not_found
+        halt 404, { error: "not_found" }
+      else
+        halt 409, { error: result.failure.to_s }
       end
     end
   end

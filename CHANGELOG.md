@@ -14,6 +14,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `road generate authentication` adds accounts, with pages to sign up, sign in, sign out and change the password ([guide](docs/authentication.md)). `--no-sign-up` leaves out public sign-up.
 - `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
+- `road new` includes `gem "spin-move", "~> 0.1.0", require: false` (`Road::SPIN_MOVE`) in generated Gemfiles so operations load only when required, and `road build` adds `spin-move`'s lib directory when it is in the bundle.
+- The booking guide (`examples/guide/`, `docs/guide.md`) uses `SpinMove` and `SpinMove::Spinoff` so a failed confirmation rolls back both writes and leaves the seat available.
 
 ### Changed
 

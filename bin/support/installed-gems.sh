@@ -8,15 +8,21 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 # 1. Clean roots and packages.
-mkdir -p "$WORK/src/road" "$WORK/src/spinoff" "$WORK/packages"
+SPIN_MOVE_SOURCE=${SPIN_MOVE_SOURCE:-https://github.com/rubyspins/spin-move.git}
+SPIN_MOVE_REF=${SPIN_MOVE_REF:-v0.1.1}
+mkdir -p "$WORK/src/road" "$WORK/src/spinoff" "$WORK/src/spin-move" "$WORK/packages"
 git -C "$ROAD_ROOT" archive HEAD | tar -x -C "$WORK/src/road"
 # A full clone: SPINOFF_REF may be a tag, a branch or a commit, and bin/package counts
 # the commits.
 git clone --quiet "$SPINOFF_SOURCE" "$WORK/src/spinoff-git" 2> /dev/null
 git -c advice.detachedHead=false -C "$WORK/src/spinoff-git" checkout --quiet --detach "$SPINOFF_REF"
 git -C "$WORK/src/spinoff-git" archive HEAD | tar -x -C "$WORK/src/spinoff"
-echo "road:     $(git -C "$ROAD_ROOT" rev-parse --short=12 HEAD)$(git -C "$ROAD_ROOT" diff --quiet HEAD || echo ' (working tree has uncommitted changes, not included)')"
-echo "spin-off: $SPINOFF_REF $(git -C "$WORK/src/spinoff-git" rev-parse --short=12 HEAD)"
+git clone --quiet "$SPIN_MOVE_SOURCE" "$WORK/src/spin-move-git" 2> /dev/null
+git -c advice.detachedHead=false -C "$WORK/src/spin-move-git" checkout --quiet --detach "$SPIN_MOVE_REF"
+git -C "$WORK/src/spin-move-git" archive HEAD | tar -x -C "$WORK/src/spin-move"
+echo "road:      $(git -C "$ROAD_ROOT" rev-parse --short=12 HEAD)$(git -C "$ROAD_ROOT" diff --quiet HEAD || echo ' (working tree has uncommitted changes, not included)')"
+echo "spin-off:  $SPINOFF_REF $(git -C "$WORK/src/spinoff-git" rev-parse --short=12 HEAD)"
+echo "spin-move: $SPIN_MOVE_REF $(git -C "$WORK/src/spin-move-git" rev-parse --short=12 HEAD)"
 # Each package as its own repository makes it: bin/package stamps a .dev version with
 # its commit. A spin-off release before bin/package existed is built with gem build.
 mkdir -p "$WORK/registry/gems"
@@ -26,18 +32,22 @@ if [ -x "$WORK/src/spinoff-git/bin/package" ]; then
 else
   (cd "$WORK/src/spinoff" && gem build --quiet spinoff.gemspec -o "$WORK/registry/gems/spin-off-$(ruby -e 'load "lib/spinoff/version.rb"; print Spinoff::VERSION').gem" > /dev/null 2>&1)
 fi
+(cd "$WORK/src/spin-move" && gem build --quiet spin-move.gemspec -o "$WORK/registry/gems/spin-move-$(ruby -e 'load "lib/spin_move/version.rb"; print SpinMove::VERSION').gem" > /dev/null 2>&1) || fail "gem build (spin-move)"
 cp "$WORK"/registry/gems/spin-road-*.gem "$WORK/packages/road.gem"
 cp "$WORK"/registry/gems/spin-off-*.gem "$WORK/packages/spin-off.gem"
-# The two packages as a gem server (file://), for Gemfiles that road new writes with --source.
+cp "$WORK"/registry/gems/spin-move-*.gem "$WORK/packages/spin-move.gem"
+# The packages as a gem server (file://), for Gemfiles that road new writes with --source.
 gem generate_index --quiet -d "$WORK/registry" > /dev/null 2>&1 || fail "gem generate_index"
 REGISTRY="file://$WORK/registry"
 ROAD_VERSION=$(gem spec "$WORK/packages/road.gem" version 2>/dev/null | sed -n 's/^version: //p')
 SPINOFF_VERSION=$(gem spec "$WORK/packages/spin-off.gem" version 2>/dev/null | sed -n 's/^version: //p')
+SPIN_MOVE_VERSION=$(gem spec "$WORK/packages/spin-move.gem" version 2>/dev/null | sed -n 's/^version: //p')
 # Bundles name the exact packages: a bare gem "spin-road" would take an installed release over
 # a .dev package.
 ROAD_GEM="gem \"spin-road\", \"$ROAD_VERSION\""
 SPINOFF_GEM="gem \"spin-off\", \"$SPINOFF_VERSION\""
-for gem in road spin-off; do
+SPIN_MOVE_GEM="gem \"spin-move\", \"$SPIN_MOVE_VERSION\", require: false"
+for gem in road spin-off spin-move; do
   files=$(tar -xOf "$WORK/packages/$gem.gem" data.tar.gz | tar -tz | sort)
   version=$(gem spec "$WORK/packages/$gem.gem" version 2>/dev/null | sed -n 's/^version: //p')
   echo "$gem $version: $(echo "$files" | wc -l | tr -d ' ') files, sha256 $(sha "$WORK/packages/$gem.gem")"
@@ -60,7 +70,7 @@ fi
 export GEM_HOME="$WORK/gems"
 GEM_PATH="$GEM_HOME:$(gem env gempath 2>/dev/null)"
 export GEM_PATH
-gem install --local --no-document --quiet "$WORK/packages/road.gem" "$WORK/packages/spin-off.gem" > /dev/null 2>&1
+gem install --local --no-document --quiet "$WORK/packages/road.gem" "$WORK/packages/spin-off.gem" "$WORK/packages/spin-move.gem" > /dev/null 2>&1
 unset BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_APP_CONFIG RUBYOPT RUBYLIB
 
 bundle_for() { # dir, gem lines...

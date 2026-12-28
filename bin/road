@@ -44,8 +44,9 @@ module RoadCommand
   STARTER = File.join(ROOT, "examples", "starter")
   NAME = /\A[a-z][a-z0-9_]{0,39}\z/
   FRONTEND_NAME = /\A[a-z][a-z0-9_-]{0,39}\z/
-  # The spin-off releases this road supports, as a Gemfile writes them.
+  # The spin-off and spin-move releases this road supports, as a Gemfile writes them.
   SPINOFF_REQUIREMENT = Road::SPINOFF.inspect
+  SPIN_MOVE_REQUIREMENT = Road::SPIN_MOVE.inspect
   # Names an app cannot take: they clash with a gem, a constant or a directory of the app.
   RESERVED = %w[road spinoff spin_off rack puma sqlite3 json test app bin db build lib config server
                 object kernel class module string].freeze
@@ -327,8 +328,8 @@ module RoadCommand
 
   def camel(name) = name.split("_").map(&:capitalize).join
 
-  # The starter's names (FILES lists them) become the app's; the Gemfile's road and
-  # spin-off lines are this road's (gem_lines).
+  # The starter's names (FILES lists them) become the app's; the Gemfile's road,
+  # spin-off and spin-move lines are this road's (gem_lines).
   def render(rel, text, name, source = nil, mount_assets: false)
     module_name = camel(name)
     out = text.gsub("InventoryApp", "#{module_name}App").gsub("INVENTORY_DB", "#{name.upcase}_DB")
@@ -343,9 +344,9 @@ module RoadCommand
 
   # The starter's Gemfile with this road's lines where its comment is, whatever the order of its gems.
   def own_gems(text, source)
-    lines = text.lines.grep_v(/^gem "spin-(?:road|off)",/)
+    lines = text.lines.grep_v(/^gem "spin-(?:road|off|move)",/)
     at = lines.index { |line| line.start_with?("# road new writes") }
-    raise "the starter's Gemfile has no line for road new to replace" if at.nil? || lines.size != text.lines.size - 2
+    raise "the starter's Gemfile has no line for road new to replace" if at.nil? || lines.size != text.lines.size - 3
 
     lines[at] = gem_lines(source)
     lines.join
@@ -361,9 +362,10 @@ module RoadCommand
              %(gem "spin-road", "#{Road::VERSION}"\n)
            end
     spinoff = %(gem "spin-off", #{SPINOFF_REQUIREMENT}\n)
-    return "#{road}#{spinoff}" unless source
+    spin_move = %(gem "spin-move", #{SPIN_MOVE_REQUIREMENT}, require: false\n)
+    return "#{road}#{spinoff}#{spin_move}" unless source
 
-    inner = (road + spinoff).lines.map { |line| "  #{line}" }.join
+    inner = (road + spinoff + spin_move).lines.map { |line| "  #{line}" }.join
     %(source #{source.inspect} do\n#{inner}end\n)
   end
 
