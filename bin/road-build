@@ -16,18 +16,24 @@
 # Installed as the spin-road gem, run it as `bundle exec road-build`: `require "road"` then
 # resolves to this gem's lib, and `require "spinoff..."` to the spin-off gem's when the
 # bundle has it. --gem NAME adds another gem of the bundle the app requires, and -I a directory.
+#
+# Gems that bring C code are named in the app's spin.toml (lib/road/spin_manifest.rb).
+# Arguments after -- go to the compiler.
 require "fileutils"
 require "optparse"
 require "pathname"
 require_relative "../lib/road/version"
 require_relative "../lib/road/build"
+require_relative "../lib/road/spin_manifest"
 require_relative "../lib/road/toolchain"
 require_relative "../lib/road/frontend"
 require_relative "../lib/road/setup_command"
 
 ROOT = Pathname(__dir__).parent.expand_path
 REV = Road::SPINEL
-USAGE = "usage: road-build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--offline]"
+USAGE = "usage: road-build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]"
+# Compiler modes that write something other than a program, over the output's path.
+NO_PROGRAM = /\A(?:-c|-S|-o.*|--emit-.*|--dump-ast)\z/
 
 def usage_error(message)
   warn "road-build: #{message}"
@@ -48,11 +54,13 @@ rescue Gem::MissingSpecError
   spinoff = false # no spin-off in this bundle: road/sqlite will not resolve, the rest of Road does
 end
 load_roots = []
+gem_roots = []
+allow_native = false
 parser = OptionParser.new do |o|
   o.banner = USAGE
   o.on("-o", "--output PATH", "the executable to write") { |v| out = Pathname(v).expand_path }
   o.on("--gem NAME", "add a gem of the bundle: its lib directories become search roots") do |v|
-    includes.concat(Gem::Specification.find_by_name(v).full_require_paths)
+    gem_roots.concat(Gem::Specification.find_by_name(v).full_require_paths)
   rescue Gem::MissingSpecError
     abort "no gem #{v} in this bundle"
   end
@@ -62,10 +70,15 @@ parser = OptionParser.new do |o|
   rescue ArgumentError => e
     usage_error(e.message)
   end
-  o.on("--offline", "never install the pinned compiler; fail when it is missing") { offline = true }
+  o.on("--offline", "never install the pinned compiler or fetch dependencies; fail when they are missing") { offline = true }
+  o.on("--allow-native-build", "let gems in spin.toml run their own build steps") { allow_native = true }
   o.on("--no-assets", "skip building frontend assets even when road.frontend.json is present") { build_assets = false }
   o.on("--allow-rack-middleware", "build although config.ru adds Rack middleware the binary will not run") { allow_middleware = true }
 end
+split = ARGV.index("--")
+compiler_flags = split ? ARGV.slice!(split..).drop(1) : []
+refused = compiler_flags.find { |flag| flag.match?(NO_PROGRAM) }
+usage_error("#{refused} makes no program, or not at OUTPUT") if refused
 begin
   parser.parse!
 rescue OptionParser::ParseError => e
@@ -115,6 +128,15 @@ kept = if out.exist? || assets_out&.exist?
          "nothing was written"
        end
 
+# The gems with C code come out of the compiler's budget.
+native = nil
+if (manifest = Road::SpinManifest.find(entry.dirname.to_s))
+  native = Road::SpinManifest.flags(manifest, spin: File.join(toolchain.root, "bin", "spin"), timeout: timeout,
+                                              offline: offline || ENV["ROAD_OFFLINE"] == "1", allow_native: allow_native)
+  retry_hint = native.outcome == :timeout ? ". Retry with a larger budget, for example --timeout #{timeout * 2}" : ""
+  abort "road-build: #{native.message}; #{kept}#{retry_hint}" unless native.ok?
+end
+
 fe_result = nil
 if fe_spec
   fe_result = Road::Frontend.build_assets(fe_spec, assets_tmp.to_s, timeout: timeout)
@@ -127,9 +149,23 @@ if fe_spec
   end
 end
 
-flags = (load_roots + includes).uniq.flat_map { |dir| ["-I", dir] }
-command = [toolchain.binary, "--strict-require", *flags, entry.to_s, "-o", tmp.to_s]
-result = Road::Build.compile_staged(command, tmp.to_s, timeout)
+# Road and Spinoff come from the bundle, which matches the compiler. The manifest is before
+# --gem: Spinel's port of a gem, not the C extension CRuby uses.
+search = ->(dirs) { dirs.uniq.flat_map { |dir| ["-I", dir] } }
+command = [toolchain.binary, "--strict-require", *search.(load_roots + includes), *native&.words, *search.(gem_roots),
+           *compiler_flags, entry.to_s, "-o", tmp.to_s]
+budget = native ? [timeout - native.seconds, 0].max : timeout
+missing = nil # what a require did not find
+messages, stderr = IO.pipe
+copy = Thread.new do
+  messages.each_line do |line|
+    $stderr.write line
+    missing ||= line[/\Aspinel: .*: cannot load such file -- (\S+)/, 1]
+  end
+end
+result = Road::Build.compile_staged(command, tmp.to_s, budget, err: stderr)
+stderr.close
+copy.join
 unless result.ok?
   FileUtils.rm_rf(assets_tmp) if assets_tmp
   case result.outcome
@@ -138,7 +174,11 @@ unless result.ok?
           "A first build on a small host can take minutes: retry with a larger budget, " \
           "for example --timeout #{[timeout * 2, Road::Build::DEFAULT_TIMEOUT].max}"
   when :failed
-    hint = spinoff ? "" : "; this bundle has no spin-off gem, which road/sqlite and spinoff need (gem \"spin-off\", \"#{Road::SPINOFF}\")"
+    hint = if missing && !missing.start_with?("road/", "spinoff")
+             "; for #{missing}, name a gem that brings C code in spin.toml, or pass --gem NAME for another gem of the bundle"
+           elsif !spinoff
+             "; this bundle has no spin-off gem, which road/sqlite and spinoff need (gem \"spin-off\", \"#{Road::SPINOFF}\")"
+           end
     abort "road-build: spinel failed on #{entry} (exit #{result.exit_status}); #{kept}#{hint}"
   end
 end

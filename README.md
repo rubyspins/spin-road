@@ -84,8 +84,8 @@ bundle exec road build server.rb -o build/app
 PORT=8080 build/app
 ```
 
-For apps that depend on gems with C extensions, such as bcrypt, use `spin build`
-with an app `spin.toml`. See [the build guide](docs/road-cli.md#native-builds-with-c-extensions).
+A gem that brings C code, such as bcrypt, is named in the app's `spin.toml`. See
+[the build guide](docs/road-cli.md#gems-that-bring-c-code).
 
 ## Why "Spin Road"?
 
