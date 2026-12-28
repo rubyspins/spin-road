@@ -4,7 +4,7 @@ require "road/testing"
 require "answer"
 
 class AnswerApp < Road
-  get("/answer") { Answer.of(6, 7).to_s }
+  get("/answer") { text Answer.of(6, 7).to_s }
 end
 
 puts Road::Testing::Client.new(AnswerApp).get("/answer").body
