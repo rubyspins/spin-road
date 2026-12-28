@@ -7,6 +7,7 @@
 # Preflights every destination and writes every file atomically through Road::FileBatch.
 # CRuby only, never required by an app.
 require "json"
+require_relative "app_file"
 require_relative "file_batch"
 require_relative "migration_plan"
 require_relative "resource_field"
@@ -20,6 +21,11 @@ class Road
       road spinoff spin_off rack puma sqlite3 json test app bin db build lib config server
       object kernel class module string integer float boolean date datetime time hash array
       views routes models record model
+    ].freeze
+
+    SESSION_LINES = [
+      "  # Set SESSION_SECRET (>= 32 bytes) in production.\n",
+      "  sessions secret: ENV.fetch(\"SESSION_SECRET\", \"development-only-change-SESSION_SECRET-in-production\")\n"
     ].freeze
 
     def self.help(program = "road generate resource")
@@ -139,9 +145,11 @@ class Road
       return refuse(err, problem) if problem
 
       app_text = File.read(app_path, encoding: "UTF-8")
-      app_info, problem = inspect_app(app_text, name:, plural:,
-        model_class:, routes_class:)
+      app, problem = AppFile.read(app_text)
+      problem ||= conflict(app, name:, plural:, model_class:, routes_class:)
       return refuse(err, problem) if problem
+
+      app_info = app.names
 
       model_path = File.join("models", "#{name}.rb")
       routes_path = File.join("routes", "#{plural}.rb")
@@ -200,8 +208,7 @@ class Road
       existing = creates.map(&:first).select { |path| File.exist?(path) }
       return refuse(err, "destination already exists: #{existing.join(", ")}. Remove or rename it before running again") unless existing.empty?
 
-      new_app_text = patch_app(app_text, app_info, name:, plural:,
-        routes_class:, html:)
+      new_app_text = edit_app(app, name:, plural:, routes_class:, html:)
 
       dirs_to_create = needed_dirs.reject { |d| File.directory?(d) }
       report = lambda do |verb_create, verb_update|
@@ -237,96 +244,27 @@ class Road
       status
     end
 
-    # Reads app.rb to locate the app module (holding .db), the Road subclass, its DB env var,
-    # and checks for collisions with the resource being generated.
-    def self.inspect_app(text, name:, plural:, model_class:, routes_class:)
-      return [nil, "app.rb must be UTF-8: fix its encoding"] unless text.valid_encoding?
+    # Why app cannot take this resource, or nil.
+    def self.conflict(app, name:, plural:, model_class:, routes_class:)
+      taken = [app.app_module, app.app_class, "Views"]
+      clash = "clashes with #{app.app_module}/#{app.app_class}/Views: choose another name"
+      return "resource class #{model_class} #{clash}" if taken.include?(model_class)
+      return "routes class #{routes_class} #{clash}" if taken.include?(routes_class)
+      return "app.rb already routes /#{plural}: choose another resource name" if app.routes?("/#{plural}")
+      return unless app.requires?("models/#{name}") || app.requires?("routes/#{plural}")
 
-      app_module = text[/^module ([A-Z][A-Za-z0-9_]*)\b/, 1]
-      unless app_module && text.match?(/^\s*def self\.db\b/)
-        return [nil, "app.rb must define an app module with `def self.db` (as road new writes it)"]
-      end
-
-      app_class = text[/^class ([A-Z][A-Za-z0-9_]*) < Road\b/, 1]
-      return [nil, "app.rb must define `class <Name> < Road` (as road new writes it)"] unless app_class
-      if model_class == app_module || model_class == app_class || model_class == "Views"
-        return [nil, "resource class #{model_class} clashes with #{app_module}/#{app_class}/Views: choose another name"]
-      end
-      if routes_class == app_module || routes_class == app_class || routes_class == "Views"
-        return [nil, "routes class #{routes_class} clashes with #{app_module}/#{app_class}/Views: choose another name"]
-      end
-      if text.match?(%r{^\s*(?:mount|on)\s+["']/#{Regexp.escape(plural)}["']})
-        return [nil, "app.rb already routes /#{plural}: choose another resource name"]
-      end
-      if text.include?(%(require_relative "models/#{name}")) || text.include?(%(require_relative "routes/#{plural}"))
-        return [nil, "app.rb already requires #{name}/#{plural}: remove it or choose another name"]
-      end
-
-      db_env = text[/ENV\.fetch\(\s*["']([A-Z][A-Z0-9_]+)["']/, 1] || "#{app_module.upcase}_DB"
-      [{ app_module:, app_class:, db_env: }, nil]
+      "app.rb already requires #{name}/#{plural}: remove it or choose another name"
     end
 
-    # Inserts literal requires, optional sessions setup and `mount "/<plural>", <RoutesClass>`
-    # into app.rb without disturbing user edits.
-    def self.patch_app(text, app_info, name:, plural:, routes_class:, html:)
-      lines = text.lines
-      app_class_idx = lines.index { |l| l.match?(/^class #{Regexp.escape(app_info[:app_class])} < Road\b/) }
-
-      top_reqs = ['require "spinoff/model"']
-      if html
-        top_reqs << 'require "road/session"'
-        top_reqs << 'require "road/forms"'
-        top_reqs << 'require_relative "views"'
-      end
-      missing_top = top_reqs.reject { |req| lines.any? { |l| l.strip == req } }
-      unless missing_top.empty?
-        first_def = lines.index { |l| l.match?(/^(?:module|class)\s+/) } || app_class_idx
-        last_req = (0...first_def).to_a.reverse.find { |i| lines[i].match?(/^require(?:_relative)?\s+/) }
-        insert_at = last_req ? last_req + 1 : 0
-        lines.insert(insert_at, *missing_top.map { |r| "#{r}\n" })
-      end
-
-      app_class_idx = lines.index { |l| l.match?(/^class #{Regexp.escape(app_info[:app_class])} < Road\b/) }
-      res_reqs = [%(require_relative "models/#{name}"\n), %(require_relative "routes/#{plural}"\n)]
-      # Attach to an existing resource require block right above class, or open one with a blank line.
-      prev = app_class_idx - 1
-      prev -= 1 while prev >= 0 && lines[prev].strip.empty?
-      if prev >= 0 && lines[prev].match?(%r{\Arequire_relative "routes/})
-        lines.insert(prev + 1, *res_reqs)
-      else
-        lines.insert(app_class_idx, *res_reqs, "\n")
-      end
-
-      app_class_idx = lines.index { |l| l.match?(/^class #{Regexp.escape(app_info[:app_class])} < Road\b/) }
-      class_end_idx = ((app_class_idx + 1)...lines.length).find { |i| lines[i].match?(/^end\b/) } || lines.length - 1
-      class_body = lines[app_class_idx..class_end_idx]
-
-      if html && class_body.none? { |l| l.match?(/^\s*(?:sessions|server_sessions)\b/) }
-        session_lines = [
-          "  # Set SESSION_SECRET (>= 32 bytes) in production.\n",
-          "  sessions secret: ENV.fetch(\"SESSION_SECRET\", \"development-only-change-SESSION_SECRET-in-production\")\n",
-          "\n"
-        ]
-        lines.insert(app_class_idx + 1, *session_lines)
-        class_end_idx += session_lines.length
-      end
-
-      not_found_idx = ((app_class_idx + 1)...class_end_idx).find { |i| lines[i].match?(/^\s*not_found\b/) }
-      anchor = not_found_idx || class_end_idx
-      mount_line = %(  mount "/#{plural}", #{routes_class}\n)
-      prev = anchor - 1
-      prev -= 1 while prev > app_class_idx && lines[prev].strip.empty?
-      if prev > app_class_idx && lines[prev].match?(/^\s*mount\s+/)
-        lines.insert(prev + 1, mount_line)
-      else
-        insertion = []
-        insertion << "\n" if prev > app_class_idx && anchor == prev + 1
-        insertion << mount_line
-        insertion << "\n" if not_found_idx && lines[anchor - 1].strip != ""
-        lines.insert(anchor, *insertion)
-      end
-
-      lines.join
+    # Adds the resource to app.rb: requires, sessions for the forms when there are none, and the mount.
+    def self.edit_app(app, name:, plural:, routes_class:, html:)
+      requires = ['require "spinoff/model"']
+      requires.push('require "road/session"', 'require "road/forms"', 'require_relative "views"') if html
+      app.add_top_requires(requires)
+      app.add_class_requires(["models/#{name}", "routes/#{plural}"])
+      app.add_class_lines(SESSION_LINES) if html && !app.sessions?
+      app.add_mount("/#{plural}", routes_class)
+      app.text
     end
 
     def self.compile_views_with(new_views)

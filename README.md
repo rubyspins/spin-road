@@ -14,6 +14,7 @@ to read like Sinatra, cover what Roda apps use, and stay plain enough for an age
 - **The Roda features apps use, without metaprogramming:** routes with typed segments,
   `on`/`mount`, filters, JSON returns, cookies, CSRF,
   [signed sessions with opt-in renewal](docs/sessions.md#signed-cookie-lifetime),
+  [generated accounts and sign-in](docs/authentication.md),
   `default_headers`, CORS, request logs, multipart uploads, static files (from memory and gzipped with
   `cached_static`), precompiled ERB views, WebSockets (with opt-in Action Cable via
   `road/cable`), and a gzipped in-memory page cache that empties when the data changes.

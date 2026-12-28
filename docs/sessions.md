@@ -229,8 +229,8 @@ Don't name them `load` and `save`: Spinel can mix up `load` with
 
 ## Passwords
 
-Road does not store passwords for you, but `road/password` hashes them the same way on
-both runtimes:
+[`road generate authentication`](authentication.md) writes accounts and sign-in for you. To write your own,
+`road/password` hashes passwords the same way on both runtimes:
 
 ```ruby
 require "road/password"
