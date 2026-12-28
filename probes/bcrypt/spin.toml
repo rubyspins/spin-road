@@ -1,0 +1,6 @@
+[package]
+name = "app"
+version = "0.0.1"
+
+[dependencies]
+bcrypt = { git = "https://github.com/rubyspins/spinel-bcrypt.git" }

@@ -136,6 +136,7 @@ not undone: use a transaction.
 |---|---|---|---|
 | `road/cors` (`cors origins:, ...`) | stable | both | [api/cors](../probes/api/cors.rb) |
 | `road/password` (`Road::Password.digest`, `verify`, `refuse`, `needs_rehash?`, `use`, `argon2_available?`: PBKDF2-HMAC-SHA256 default at 600,000 iterations; opt-in Argon2id `$argon2id$v=19$m=19456,t=2,p=1$salt$hash` via OpenSSL 3.2+ `EVP_KDF` / optional CRuby `argon2` gem, strict bounds checked before allocation, per-process `max_concurrent` semaphore) | experimental | both (Argon2id requires OpenSSL 3.2+ natively, or OpenSSL 3.2+ with `fiddle` / `gem "argon2"` on CRuby; builds and PBKDF2 work everywhere) | [api/password](../probes/api/password.rb), [api/argon2](../probes/api/argon2.rb), [rack/argon2](../probes/rack/argon2.rb), [isolation](../probes/isolation.rb) |
+| `road/bcrypt` (`Road::Password.verify` also takes the `$2a$`, `$2b$` and `$2y$` digests of a Rails app, cost 4 to 16; needs the `bcrypt` gem, natively [our port](road-cli.md#gems-that-bring-c-code)) | experimental | both | [bcrypt](../probes/bcrypt/app.rb), [rack/bcrypt](../probes/rack/bcrypt.rb) |
 | `road/jwt` (HS256 only; `encode`, `decode` with `exp`/`nbf`, refuses `alg` other than HS256; `bearer_token`) | stable | both | [api/jwt](../probes/api/jwt.rb), [api/bearer_token](../probes/api/bearer_token.rb) |
 | `road/typed_params` | stable | both | [api/typed_params](../probes/api/typed_params.rb) |
 | `road/nested_params` (`Road::NestedParams.parse`, `Invalid`) | stable | both | [nested_params](../probes/nested_params.rb) |

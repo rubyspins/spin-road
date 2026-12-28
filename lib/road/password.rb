@@ -24,6 +24,8 @@
 #
 #   $argon2id$v=19$m=19456,t=2,p=1$<salt, base64>$<hash, base64>
 #
+# Digests from a Rails app: require "road/bcrypt" too.
+#
 # verify detects either scheme, validates bounds before allocating memory, re-derives
 # and compares in constant time. It answers false, never raises, for malformed, foreign
 # or out-of-bounds strings. Argon2id derivations pass through a per-process semaphore
@@ -149,7 +151,7 @@ class Road
         return false if parsed.nil?
 
         salt, iterations, = parsed
-        Road.secure_compare(format_digest(password, salt, iterations), stored)
+        Road.secure_compare(format_digest(password, salt, iterations), stored) || wrong(password)
       elsif stored.start_with?("$#{ARGON2_SCHEME}$")
         parsed = parse_argon2id(stored)
         return false if parsed.nil?
@@ -157,18 +159,29 @@ class Road
 
         salt, mem, iter, par, expected_key = parsed
         derived = derive_argon2id(password, salt, mem, iter, par, expected_key.bytesize)
-        Road.secure_compare(derived, expected_key)
+        Road.secure_compare(derived, expected_key) || wrong(password)
       else
-        false
+        verify_imported(password, stored)
       end
     end
 
     # The answer when no account has the name someone signs in with: false, after the work of a
     # wrong password, so the time does not tell who has an account.
     def self.refuse(password)
-      digest(password) if usable?(password)
+      return false unless usable?(password)
+
+      digest(password)
+      wrong(password)
+    end
+
+    def self.wrong(password)
+      imported_work(password)
       false
     end
+
+    # road/bcrypt replaces these two: digests from another app, and the work of checking one.
+    def self.verify_imported(_password, _stored) = false
+    def self.imported_work(_password) = nil
 
     # True when stored is invalid, uses a different scheme (e.g. PBKDF2 when Argon2id
     # is selected), or is below the target cost: digest the password again right after
