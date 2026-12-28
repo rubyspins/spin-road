@@ -7,17 +7,17 @@ class JSONBodyApp < Road
   post "/plain" do
     data = json_body
     name = data["name"]
-    {name: name, chars: name.length, encoding: name.encoding.to_s, valid: name.valid_encoding?, same: name == "Олена 雪"}
+    { name:, chars: name.length, encoding: name.encoding.to_s, valid: name.valid_encoding?, same: name == "Олена 雪" }
   end
 
   post "/halt" do
-    data = json_body { halt 400, {error: "invalid JSON"} }
-    {name: data["name"]}
+    data = json_body { halt 400, { error: "invalid JSON" } }
+    { name: data["name"] }
   end
 
   post "/fallback" do
-    data = json_body { {"name" => "nobody"} }
-    {name: data["name"]}
+    data = json_body { { "name" => "nobody" } }
+    { name: data["name"] }
   end
 
   post "/list" do
@@ -26,8 +26,8 @@ class JSONBodyApp < Road
 end
 
 def show_rack(path, body)
-  env = {"REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => "",
-         "CONTENT_LENGTH" => body.bytesize.to_s, "rack.input" => StringIO.new(body.b)}
+  env = { "REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => "",
+         "CONTENT_LENGTH" => body.bytesize.to_s, "rack.input" => StringIO.new(body.b) }
   status, headers, parts = JSONBodyApp.call(env)
   out = +""
   parts.each { |part| out << part }

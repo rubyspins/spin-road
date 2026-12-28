@@ -9,15 +9,22 @@ TMP_DIR = File.expand_path("../build/concurrency-tmp", __dir__)
 SAVE_DIR = File.expand_path("../build/concurrency-saved", __dir__)
 MARK_DIR = File.expand_path("../build/concurrency-marks", __dir__)
 SPAWNED = []
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 def check(label, value) = puts("#{label}: #{value}")
 
 def wait_until(timeout)
   deadline = now + timeout
-  until (res = yield)
+  until yield
     return false if now > deadline
+
     sleep 0.01
   end
   true
@@ -68,7 +75,11 @@ def exchange(raw, timeout: 5)
   out = +"".b
   deadline = now + timeout
   while (left = deadline - now) > 0 && IO.select([sock], nil, nil, left)
-    chunk = sock.readpartial(65536) rescue break
+    chunk = begin
+      sock.readpartial(65_536)
+    rescue StandardError
+      break
+    end
     out << chunk
   end
   out
@@ -83,7 +94,7 @@ def half_closed(data)
   sock.close_write
   sleep 0.3
   out = Timeout.timeout(10) { sock.read }
-  "answers=#{out.scan("HTTP/1.1 200").size} bytes=#{out.gsub(/HTTP\/1\.1 200.*?\r\n\r\n/m, "").bytesize}"
+  "answers=#{out.scan("HTTP/1.1 200").size} bytes=#{out.gsub(%r{HTTP/1\.1 200.*?\r\n\r\n}m, "").bytesize}"
 rescue Timeout::Error
   "no end"
 ensure
@@ -118,6 +129,7 @@ end
 def read_chunk(sock)
   line = sock.gets("\r\n")
   return [:eof, nil] if line.nil?
+
   size = line.strip.to_i(16)
   if size == 0
     crlf = sock.read(2)
@@ -126,6 +138,7 @@ def read_chunk(sock)
   data = sock.read(size)
   crlf = sock.read(2)
   return [:eof, nil] if data.nil? || data.bytesize < size || crlf != "\r\n"
+
   [:data, data]
 end
 
@@ -136,13 +149,12 @@ File.write(File.join(SAVE_DIR, "test.css"), "x{}" * 100)
 pid = start(ARGV)
 warm = get("/assets/test.css")
 check "cache miss", body_of(warm) == "x{}" * 100
-def hit(extra = "")
-  exchange("GET /fast/hit HTTP/1.1\r\nHost: x\r\nCookie: x_access=no; access=yes\r\n#{extra}Connection: close\r\n\r\n")
-end
+def hit(extra = "") = exchange("GET /fast/hit HTTP/1.1\r\nHost: x\r\nCookie: x_access=no; access=yes\r\n#{extra}Connection: close\r\n\r\n")
 one = hit
 check "cached policy", one.include?("x-policy: kept") && one[/x-request-id: (.+)/, 1] != hit[/x-request-id: (.+)/, 1]
-check "pool fallbacks", [get("/fast/hit"), get("/fast/error"), hit("Range: bytes=1-2\r\n"), hit("If-None-Match: *\r\n")].map { |r| body_of(r) }.join(", ")
-
+check "pool fallbacks", [get("/fast/hit"), get("/fast/error"), hit("Range: bytes=1-2\r\n"), hit("If-None-Match: *\r\n")].map { |r|
+  body_of(r)
+}.join(", ")
 
 # 1. One slow request (800 ms) does not block fast requests.
 slow1 = Thread.new { get("/slow/800?mark=s1") }
@@ -174,10 +186,14 @@ overflow = get("/fast/overflow")
 check "full queue answers 503", status_line(overflow)
 check "cache with full pool", body_of(hit)
 css = exchange("GET /assets/test.css?v=1 HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\nConnection: close\r\n\r\n")
-check "static with full pool", css.include?("content-encoding: gzip") && css.include?("vary: accept-encoding") && body_of(css).b.start_with?("\x1f\x8b".b)
+check "static with full pool",
+  css.include?("content-encoding: gzip") && css.include?("vary: accept-encoding") && body_of(css).b.start_with?("\x1f\x8b".b)
 check "miss with full pool", status_line(get("/fast/hit"))
 fill_active.each(&:join)
-fill_queued.each { |s| s.read; s.close }
+fill_queued.each do |s|
+  s.read
+  s.close
+end
 check "recovers after queue drains", "#{status_line(get("/fast/after"))} | #{body_of(get("/fast/after"))}"
 
 # 4. Pipelined response order: slow first, then two fast on one keep-alive connection.
@@ -199,7 +215,11 @@ rescue SystemCallError, IOError
 end
 flood_out = +"".b
 while IO.select([flood], nil, nil, 1.5)
-  chunk = flood.readpartial(4096) rescue break
+  chunk = begin
+    flood.readpartial(4096)
+  rescue StandardError
+    break
+  end
   flood_out << chunk
 end
 flood.close
@@ -280,9 +300,12 @@ Timeout.timeout(5) do
   pub = exchange("POST /say_sse?msg=from-pool HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
   _, pushed = read_chunk(sse)
   sse.close
-  wait_until(3) { body_of(exchange("POST /say_sse?msg=after HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")) == "broadcast=0" }
+  wait_until(3) do
+    body_of(exchange("POST /say_sse?msg=after HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")) == "broadcast=0"
+  end
   after_pub = body_of(exchange("POST /say_sse?msg=after HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
-  check "sse broadcast from pool", "init=#{init_ev == "id: 0\ndata: ready\n\n"} pub=#{body_of(pub)} heard=#{pushed == "id: 7\nevent: note\ndata: from-pool\n\n"} after=#{after_pub}"
+  check "sse broadcast from pool",
+    "init=#{init_ev == "id: 0\ndata: ready\n\n"} pub=#{body_of(pub)} heard=#{pushed == "id: 7\nevent: note\ndata: from-pool\n\n"} after=#{after_pub}"
 end
 
 # 7c. Slow stream runs on a pool thread without blocking fast requests; keep-alive works after.
@@ -301,13 +324,14 @@ Timeout.timeout(5) do
   ka_out = st_sock.read
   st_sock.close
   check "slow stream with pool: fast route unaffected",
-        "ok=#{fast_s}/10 fast=#{elapsed_s < 0.4} parts=#{[p1, p2, p3].join.tr("\n", ",")} end=#{end_k == :end} ka=#{body_of(ka_out) == "fast after_stream"}"
+    "ok=#{fast_s}/10 fast=#{elapsed_s < 0.4} parts=#{[p1, p2, p3].join.tr("\n",
+      ",")} end=#{end_k == :end} ka=#{body_of(ka_out) == "fast after_stream"}"
 end
 
 # 8. Spooled upload alongside a slow request leaves zero temp files.
 data = Random.new(99).bytes(50_000)
 sum = 0
-data.each_byte { |b| sum = (sum + b) % 4294967296 }
+data.each_byte { |b| sum = (sum + b) % 4_294_967_296 }
 boundary = "ConcBoundary"
 mp_body = "--#{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"up.bin\"\r\n" \
           "Content-Type: application/octet-stream\r\n\r\n".b + data + "\r\n--#{boundary}--\r\n".b
@@ -352,9 +376,9 @@ early_404 = exchange("POST /nowhere HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: ch
 early_404_head = early_404.split("\r\n\r\n", 2).first.to_s
 over_413 = exchange("POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n401\r\n")
 check "threaded 100-continue all-at-once and refusals",
-      "all=#{parts_100[0]}|#{parts_100[1].lines.first.chomp}|#{parts_100[2]} " \
-      "miss=#{status_line(early_404)}(close=#{early_404_head.match?(/^connection:[ \t]*close[ \t]*$/i)}) " \
-      "over=#{status_line(over_413)}"
+  "all=#{parts_100[0]}|#{parts_100[1].lines.first.chomp}|#{parts_100[2]} " \
+  "miss=#{status_line(early_404)}(close=#{early_404_head.match?(/^connection:[ \t]*close[ \t]*$/i)}) " \
+  "over=#{status_line(over_413)}"
 
 check "temp files left", Dir.children(TMP_DIR).size
 

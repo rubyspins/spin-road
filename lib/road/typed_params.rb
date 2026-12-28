@@ -16,9 +16,7 @@ class Road
       end
     end
 
-    def initialize(params)
-      @params = params
-    end
+    def initialize(params) = @params = params
 
     def integer(name, default: nil, min: nil, max: nil)
       return default unless @params.key?(name)

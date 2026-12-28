@@ -15,8 +15,8 @@ def upload(port, chunked: false)
   (SIZE / 8192).times { sock.write(piece) }
   yield if block_given?
   "#{sock.read.lines.first.chomp}, all sent"
-rescue SystemCallError => error
-  error.class.name
+rescue SystemCallError => e
+  e.class.name
 ensure
   sock&.close
 end
@@ -28,9 +28,9 @@ def get(port)
   end
 end
 
-["0", "2"].each do |threads|
+%w[0 2].each do |threads|
   port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-  env = {"PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "THREADS" => threads, "IDLE_TIMEOUT" => "1"}
+  env = { "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "THREADS" => threads, "IDLE_TIMEOUT" => "1" }
   pid = Process.spawn(env, *ARGV, out: File::NULL)
   Timeout.timeout(20) do
     begin
@@ -49,12 +49,23 @@ end
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     quiet.write("more")
     sleep 0.1
-    kept = (quiet.write("more") rescue 0) == 4
+    kept = begin
+      quiet.write("more")
+    rescue StandardError
+      0
+    end == 4
     # Once the server has closed, what is sent is answered with a reset.
     begin
-      loop { quiet.write("x"); sleep 0.05; break if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 0.5 }
+      loop do
+        quiet.write("x")
+        sleep 0.05
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) - started > 0.5
+      end
       sleep 2.2
-      3.times { quiet.write("x"); sleep 0.05 }
+      3.times do
+        quiet.write("x")
+        sleep 0.05
+      end
       puts "  a silent client: kept open"
     rescue SystemCallError
       puts "  a silent client: kept a moment #{kept}, then let go"
@@ -62,6 +73,14 @@ end
     puts "  still serving: #{get(port)}"
   end
 ensure
-  Process.kill("TERM", pid) rescue nil
-  Process.wait(pid) rescue nil
+  begin
+    Process.kill("TERM", pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid)
+  rescue StandardError
+    nil
+  end
 end

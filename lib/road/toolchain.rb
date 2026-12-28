@@ -39,9 +39,7 @@ class Road
       end
     end
 
-    def cache_key(revision = Road::SPINEL)
-      "#{platform}-#{arch}-#{revision}"
-    end
+    def cache_key(revision = Road::SPINEL) = "#{platform}-#{arch}-#{revision}"
 
     def cache_root(env: ENV)
       xdg = env["XDG_CACHE_HOME"]
@@ -54,21 +52,23 @@ class Road
       end
     end
 
-    def cache_dir(revision = Road::SPINEL, env: ENV)
-      File.join(cache_root(env: env), cache_key(revision))
-    end
+    def cache_dir(revision = Road::SPINEL, env: ENV) = File.join(cache_root(env:), cache_key(revision))
 
     # Checks dir as a Spinel checkout at revision with a built bin/spinel.
     # Returns [status, actual_revision, binary_path].
     def inspect_checkout(dir, revision = Road::SPINEL)
       return [:missing, nil, nil] unless File.directory?(dir)
+
       head = read_command(["git", "-C", dir, "rev-parse", "HEAD"])
       return [:not_git, nil, nil] if head.nil? || head.empty?
       return [:wrong_revision, head, nil] if head != revision
+
       binary = File.join(dir, "bin", "spinel")
       return [:not_built, head, nil] unless File.file?(binary) && File.executable?(binary)
+
       version = read_command([binary, "--version"])
       return [:not_built, head, nil] unless version && version.include?(revision[0, 8])
+
       [:ok, head, binary]
     end
 
@@ -90,26 +90,27 @@ class Road
                  else
                    "SPINEL_ROOT is set but is not a git checkout (not the pinned #{pin})"
                  end
-        return Resolution.new(status: status, source: :env, root: root, binary: binary,
-                              revision: revision, actual_revision: actual, detail: detail)
+        return Resolution.new(status:, source: :env, root:, binary:,
+          revision:, actual_revision: actual, detail:)
       end
 
-      cached = cache_dir(revision, env: env)
+      cached = cache_dir(revision, env:)
       status, actual, binary = inspect_checkout(cached, revision)
       if status == :ok
-        return Resolution.new(status: :ok, source: :cache, root: cached, binary: binary,
-                              revision: revision, actual_revision: actual,
-                              detail: "cached at #{pin}, bin/spinel built")
+        return Resolution.new(status: :ok, source: :cache, root: cached, binary:,
+          revision:, actual_revision: actual,
+          detail: "cached at #{pin}, bin/spinel built")
       end
 
       Resolution.new(status: :missing, source: :none, root: nil, binary: nil,
-                     revision: revision, actual_revision: nil,
-                     detail: "not installed (run road setup, or set SPINEL_ROOT to a checkout at #{pin})")
+        revision:, actual_revision: nil,
+        detail: "not installed (run road setup, or set SPINEL_ROOT to a checkout at #{pin})")
     end
 
     def on_path(tool, env: ENV)
       env.fetch("PATH", "").split(File::PATH_SEPARATOR).each do |dir|
         next if dir.empty?
+
         path = File.join(dir, tool)
         return path if File.file?(path) && File.executable?(path)
       end
@@ -120,7 +121,7 @@ class Road
     def check_build_tools(env: ENV)
       missing = []
       found = {}
-      cc = %w[cc clang gcc].find { |tool| on_path(tool, env: env) }
+      cc = %w[cc clang gcc].find { |tool| on_path(tool, env:) }
       if cc
         found["C compiler"] = cc
       else
@@ -132,13 +133,13 @@ class Road
         "curl" => "needed by Spinel's `make deps`",
         "tar" => "needed by Spinel's `make deps`"
       }.each do |tool, reason|
-        if on_path(tool, env: env)
+        if on_path(tool, env:)
           found[tool] = tool
         else
           missing << "#{tool} (#{reason})"
         end
       end
-      {found: found, missing: missing}
+      { found:, missing: }
     end
 
     def read_command(cmd)

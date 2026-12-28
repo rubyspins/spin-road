@@ -82,6 +82,7 @@ end
 # The name=value part of the first set-cookie line, or nil.
 def jar_from(cookies)
   return nil if cookies.empty?
+
   cookies[0].split(";")[0]
 end
 
@@ -122,11 +123,11 @@ step("Integer value answers 500", SessionApp, "GET", "/integer", jar)
 step("Symbol key answers 500", SessionApp, "GET", "/symbol", jar)
 step("nil removes a value", SessionApp, "GET", "/unset", jar)
 begin
-  Road.session_json({"n" => 7})
+  Road.session_json({ "n" => 7 })
 rescue ArgumentError => e
   puts "message: #{e.message}"
 end
-jar = step("logout deletes cookie", SessionApp, "GET", "/logout", jar)
+step("logout deletes cookie", SessionApp, "GET", "/logout", jar)
 step("too big answers 500", SessionApp, "GET", "/big", nil)
 
 form_status, form_cookies, form_body = visit(FormApp, "GET", "/form")
@@ -135,15 +136,15 @@ form_jar = jar_from(form_cookies)
 puts "form: #{form_status} | token #{token.length} chars | cookie attrs: #{form_cookies[0].split("; ")[1..].join("; ")}"
 step("post without token", FormApp, "POST", "/save", form_jar)
 step("post with wrong token", FormApp, "POST", "/save", form_jar,
-     "Content-Type: application/x-www-form-urlencoded", "_csrf=#{"A" * token.length}")
+  "Content-Type: application/x-www-form-urlencoded", "_csrf=#{"A" * token.length}")
 status, cookies, out = visit(FormApp, "POST", "/save",
-                             "Cookie: #{form_jar}\r\nContent-Type: application/x-www-form-urlencoded", "_csrf=#{token}")
+  "Cookie: #{form_jar}\r\nContent-Type: application/x-www-form-urlencoded", "_csrf=#{token}")
 puts "post with form token: #{status} | #{out} | new cookie: #{!cookies.empty?}"
 status, _, out = visit(FormApp, "DELETE", "/thing", "Cookie: #{form_jar}\r\nX-CSRF-Token: #{token}")
 puts "delete with header token: #{status} | #{out}"
 step("token without session", FormApp, "POST", "/save", nil, "X-CSRF-Token: #{token}")
 puts "get needs no token: #{visit(FormApp, "GET", "/form")[0]}"
-status, _, out = visit(FormApp, "HEAD", "/form")
+status, = visit(FormApp, "HEAD", "/form")
 puts "head needs no token: #{status}"
 begin
   class NoSessions < Road

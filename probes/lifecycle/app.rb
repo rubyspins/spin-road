@@ -11,9 +11,7 @@ require_relative "../../lib/road"
 require_relative "../../lib/road/server"
 
 class Marks
-  def self.put(name)
-    File.write("#{ENV.fetch("MARK_DIR", "build")}/#{name}", "#{Process.pid}\n")
-  end
+  def self.put(name) = File.write("#{ENV.fetch("MARK_DIR", "build")}/#{name}", "#{Process.pid}\n")
 end
 
 class LifeSocket

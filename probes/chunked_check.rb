@@ -28,7 +28,7 @@ end
 
 def byte_sum(data)
   sum = 0
-  data.each_byte { |b| sum = (sum + b) % 4294967296 }
+  data.each_byte { |b| sum = (sum + b) % 4_294_967_296 }
   sum
 end
 
@@ -49,6 +49,7 @@ def exchange(port, raw, by_byte: false, close_write: true)
       loop do
         part = sock.read_nonblock(4096, exception: false)
         break if part == :wait_readable
+
         if part.nil?
           i = raw.bytesize
           break
@@ -66,17 +67,25 @@ def exchange(port, raw, by_byte: false, close_write: true)
     rescue Errno::EPIPE, Errno::ECONNRESET
     end
   end
-  sock.close_write if close_write rescue nil
+  begin
+    sock.close_write if close_write
+  rescue StandardError
+    nil
+  end
   Timeout.timeout(10) do
     loop do
-      out << sock.readpartial(65536)
+      out << sock.readpartial(65_536)
     rescue EOFError, Errno::ECONNRESET
       break
     end
   end
   out
 ensure
-  sock&.close rescue nil
+  begin
+    sock&.close
+  rescue StandardError
+    nil
+  end
 end
 
 # Summarizes one or more HTTP responses (including 100 Continue) on a single connection.
@@ -86,6 +95,7 @@ def summarize(raw)
   while rest && !rest.empty?
     head, tail = rest.split("\r\n\r\n", 2)
     break if head.nil?
+
     status = head.lines.first.to_s.chomp
     if status.start_with?("HTTP/1.1 100 ")
       parts << status
@@ -112,6 +122,7 @@ def check_both(port, label, raw)
   whole = summarize(exchange(port, raw, by_byte: false))
   by_one = summarize(exchange(port, raw, by_byte: true))
   raise "#{label}: whole=#{whole.inspect} != by_one=#{by_one.inspect}" unless whole == by_one
+
   puts "#{label}: #{whole}"
 end
 
@@ -125,6 +136,7 @@ def check_refusal(port, label, raw, expect_status)
   head_one = raw_one.split("\r\n\r\n", 2).first.to_s
   raise "#{label}: missing connection: close (whole)" unless head_whole.match?(/^connection:[ \t]*close[ \t]*$/i)
   raise "#{label}: missing connection: close (by_one)" unless head_one.match?(/^connection:[ \t]*close[ \t]*$/i)
+
   whole = summarize(raw_whole)
   by_one = summarize(raw_one)
   raise "#{label}: whole=#{whole.inspect} != by_one=#{by_one.inspect}" unless whole == by_one
@@ -132,6 +144,7 @@ def check_refusal(port, label, raw, expect_status)
     raise "#{label}: expected #{expect_status}, got #{whole.inspect}"
   end
   raise "#{label}: second response leaked: #{whole.inspect}" if whole.include?(" | ")
+
   puts "refuse #{label}: #{whole.strip}"
 end
 
@@ -144,19 +157,24 @@ def check_interactive_100(port, label, head, body)
     interim << sock.readpartial(1024) until interim.include?("\r\n\r\n")
   end
   raise "#{label}: expected 100 Continue, got #{interim.inspect}" unless interim == "HTTP/1.1 100 Continue\r\n\r\n"
+
   sock.write(body)
   sock.close_write
   rest = +""
   Timeout.timeout(5) do
     loop do
-      rest << sock.readpartial(65536)
+      rest << sock.readpartial(65_536)
     rescue EOFError
       break
     end
   end
   puts "#{label}: #{summarize(interim + rest)}"
 ensure
-  sock&.close rescue nil
+  begin
+    sock&.close
+  rescue StandardError
+    nil
+  end
 end
 
 Dir.mktmpdir do |tmp|
@@ -260,9 +278,12 @@ Dir.mktmpdir do |tmp|
 
     # Malformed / smuggling refusal table (whole AND 1 byte at a time + trailing SMUGGLED)
     refusals = [
-      ["te + cl", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n5\r\nhello\r\n0\r\n\r\n", "400 Bad Request"],
-      ["cl + te", "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n", "400 Bad Request"],
-      ["repeated te", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", "400 Bad Request"],
+      ["te + cl", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+       "400 Bad Request"],
+      ["cl + te", "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
+       "400 Bad Request"],
+      ["repeated te", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
+       "400 Bad Request"],
       ["repeated cl", "POST /echo HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\nhello", "400 Bad Request"],
       ["te gzip", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: gzip\r\n\r\n0\r\n\r\n", "400 Bad Request"],
       ["te gzip, chunked", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: gzip, chunked\r\n\r\n0\r\n\r\n", "400 Bad Request"],
@@ -286,10 +307,14 @@ Dir.mktmpdir do |tmp|
       ["bare lf after last chunk", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\n", "400 Bad Request"],
       ["bare lf in trailer", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-A: 1\n\r\n", "400 Bad Request"],
       ["bare cr on size", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n5\rhello\r\n0\r\n\r\n", "400 Bad Request"],
-      ["missing final crlf (smuggled trailer)", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n", "400 Bad Request"],
-      ["trailers over MAX_HEAD", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Pad: #{"a" * 8200}\r\n\r\n", "400 Bad Request"],
-      ["chunked over default MAX_BODY", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n#{chunk_encode("a" * 1001, slice: 500)}", "413 Content Too Large"],
-      ["chunked over route max_body", "POST /limited HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n#{chunk_encode("a" * 3001, slice: 1000)}", "413 Content Too Large"],
+      ["missing final crlf (smuggled trailer)", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n",
+       "400 Bad Request"],
+      ["trailers over MAX_HEAD", "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Pad: #{"a" * 8200}\r\n\r\n",
+       "400 Bad Request"],
+      ["chunked over default MAX_BODY",
+       "POST /echo HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n#{chunk_encode("a" * 1001, slice: 500)}", "413 Content Too Large"],
+      ["chunked over route max_body",
+       "POST /limited HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n#{chunk_encode("a" * 3001, slice: 1000)}", "413 Content Too Large"],
       ["chunked over limit before data", "POST /limited HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nbb9\r\n", "413 Content Too Large"]
     ]
     refusals.each { |label, raw, status| check_refusal(port, label, raw, status) }

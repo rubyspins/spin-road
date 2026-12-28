@@ -36,20 +36,23 @@ class Road
     def self.next_tag(text, pos)
       start = text.index("<%", pos)
       return nil if start.nil?
+
       from = start + 2
       kind = nil
       close = nil
       KINDS.each do |k|
         next unless text[from, k.length] == k
+
         close = text.index("%>", from + k.length)
-        if close
-          kind = k
-          from += k.length
-          break
-        end
+        next unless close
+
+        kind = k
+        from += k.length
+        break
       end
       close ||= text.index("%>", from)
       return nil if close.nil?
+
       trim = close > from && text[close - 1] == "-" ? "-" : ""
       Tag.new(start, close + 2, kind, text[from...(close - trim.length)], trim)
     end
@@ -69,7 +72,9 @@ class Road
       pos = 0
       while (m = next_tag(text, pos))
         literal = text[pos...m.first]
-        kind, inner, trim = m.kind, m.inner, m.trim
+        kind = m.kind
+        inner = m.inner
+        trim = m.trim
         after = m.last
         if kind == "%"
           body << literal_line(literal + "<%")
@@ -89,6 +94,7 @@ class Road
         when "#"
           if (decl = inner.match(LOCALS))
             raise ArgumentError, "#{path}: locals declared twice" if params
+
             params = decl[1].strip
           end
         when "=="
@@ -109,8 +115,8 @@ class Road
 
     def self.literal_line(str) = "  __out << #{literal(str)}"
 
-    NAMED = {"\n" => "\\n", "\t" => "\\t", "\r" => "\\r", "\f" => "\\f", "\v" => "\\v", "\b" => "\\b",
-             "\a" => "\\a", "\e" => "\\e", "\"" => "\\\"", "\\" => "\\\\"}.freeze
+    NAMED = { "\n" => "\\n", "\t" => "\\t", "\r" => "\\r", "\f" => "\\f", "\v" => "\\v", "\b" => "\\b",
+             "\a" => "\\a", "\e" => "\\e", "\"" => "\\\"", "\\" => "\\\\" }.freeze
 
     # A double-quoted Ruby literal for str, the same under every locale: what
     # String#inspect writes under UTF-8. inspect itself escapes every non-ASCII character
@@ -136,6 +142,7 @@ class Road
       parts[-1] = parts[-1].delete_prefix("_")
       name = parts.join("_")
       raise ArgumentError, "#{relative}: #{name.inspect} is not a method name" unless name.match?(/\A[a-z_][a-z0-9_]*\z/)
+
       name
     end
 
@@ -153,6 +160,7 @@ class Road
     def self.compile_dir(dir, module_name = "Views")
       files = Dir.glob("**/*.erb", base: dir).sort
       raise ArgumentError, "no .erb files in #{dir}" if files.empty?
+
       sources = {}
       files.each { |relative| sources[relative] = File.read(File.join(dir, relative), encoding: "UTF-8") }
       compile_sources(sources, File.basename(dir), module_name)
@@ -161,10 +169,12 @@ class Road
     # The whole generated file for a relative-path => ERB-source Hash.
     def self.compile_sources(sources, dir_name = "views", module_name = "Views")
       raise ArgumentError, "no .erb files in #{dir_name}" if sources.empty?
+
       seen = {}
       methods = sources.keys.sort.map do |relative|
         name = method_name(relative)
         raise ArgumentError, "#{relative} and #{seen[name]} both make #{module_name}.#{name}" if seen[name]
+
         seen[name] = relative
         method = method_source(name, sources[relative], relative)
         check_syntax(method, relative)

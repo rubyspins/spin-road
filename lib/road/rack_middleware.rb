@@ -24,14 +24,10 @@ class Road
 
     # The config.ru files that apply to an app: the one beside the entry file and the
     # one at the project root. Parents beyond the root are not read.
-    def self.configs(dir)
-      Build.app_dirs(dir).map { |d| File.join(d, "config.ru") }.select { |path| File.exist?(path) }
-    end
+    def self.configs(dir) = Build.app_dirs(dir).map { |d| File.join(d, "config.ru") }.select { |path| File.exist?(path) }
 
     # Every finding in the config.ru files for dir (see configs).
-    def self.scan(dir)
-      configs(dir).flat_map { |path| inspect_file(path) }
-    end
+    def self.scan(dir) = configs(dir).flat_map { |path| inspect_file(path) }
 
     def self.inspect_file(path)
       source = begin
@@ -45,9 +41,8 @@ class Road
         return [Finding.new(path, nil, nil, false, "cannot be parsed here (no prism)")]
       end
       result = Prism.parse(source)
-      unless result.errors.empty?
-        return [Finding.new(path, result.errors.first.location.start_line, nil, false, "does not parse as Ruby")]
-      end
+      return [Finding.new(path, result.errors.first.location.start_line, nil, false, "does not parse as Ruby")] unless result.errors.empty?
+
       found = []
       walk(result.value) { |node| found.concat(classify(path, node)) }
       found
@@ -62,6 +57,7 @@ class Road
 
     def self.classify(path, node)
       return [] unless node.is_a?(Prism::CallNode)
+
       line = node.location.start_line
       args = node.arguments ? node.arguments.arguments : []
       if node.name == :use
@@ -103,6 +99,7 @@ class Road
     def self.warning(dir)
       found = scan(dir)
       return nil if found.empty?
+
       "#{found.map { |f| describe(f, File.expand_path(dir)) }.join("; ")}. #{CONSEQUENCE}"
     end
   end

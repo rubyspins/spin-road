@@ -9,9 +9,7 @@ require_relative "../lib/road/threads"
 require_relative "../lib/road/rate_limit"
 
 class RateLimitServerApp < Road
-  def self.forget_limiter
-    @rate_limiter = nil
-  end
+  def self.forget_limiter = @rate_limiter = nil
 
   # Rounds in which four threads that ask first did not all get the same limiter.
   def self.split_first_uses(rounds)

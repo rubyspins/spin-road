@@ -34,7 +34,7 @@ class Road
       @write_fds = {}
       @deaf = {} # fds whose peer has sent everything: still written to, no longer read
       @writable = []
-      @rbuf = String.new(capacity: 16384, encoding: Encoding::BINARY)
+      @rbuf = String.new(capacity: 16_384, encoding: Encoding::BINARY)
       @write_wait = 5.0
       @wake_r, @wake_w = IO.pipe # SIGTERM writes here, so a select in progress returns
     end
@@ -62,27 +62,22 @@ class Road
       ready = IO.select(read_ios + [@wake_r], write_ios, nil, timeout)
       @writable.clear
       return [] if ready.nil?
-      if ready[0].delete(@wake_r)
-        @wake_r.read_nonblock(64, exception: false)
-      end
+
+      @wake_r.read_nonblock(64, exception: false) if ready[0].delete(@wake_r)
       ready[1].each { |io| @writable << io.fileno } if ready[1]
       ready[0].map(&:fileno)
     end
 
-    def writable = @writable
+    attr_reader :writable
 
     def watch_write(fd)
       io = @ios[fd]
       @write_fds[fd] = io if io
     end
 
-    def unwatch_write(fd)
-      @write_fds.delete(fd)
-    end
+    def unwatch_write(fd) = @write_fds.delete(fd)
 
-    def unwatch_read(fd)
-      @deaf[fd] = true
-    end
+    def unwatch_read(fd) = @deaf[fd] = true
 
     # Writes as many bytes as the socket accepts without blocking. Returns bytes written
     # (>= 0; 0 means try again when writable), or -1 when the peer closed or failed.
@@ -90,6 +85,7 @@ class Road
       io = @ios[fd]
       return -1 if io.nil?
       return 0 if str.empty?
+
       n = io.write_nonblock(str, exception: false)
       n == :wait_writable ? 0 : n
     rescue SystemCallError, IOError
@@ -99,6 +95,7 @@ class Road
     def accept
       sock = @server.accept_nonblock(exception: false)
       return -1 if sock == :wait_readable
+
       @ios[sock.fileno] = sock
       sock.fileno
     rescue Errno::EMFILE, Errno::ENFILE, Errno::ENOBUFS, Errno::ENOMEM
@@ -116,7 +113,7 @@ class Road
     # Reads into one reused String, so a big upload does not allocate one per read; the
     # server copies whatever it keeps past the next read (Server#event_loop).
     def read(fd)
-      @ios[fd].read_nonblock(16384, @rbuf, exception: false).then { |r| r == :wait_readable ? "" : r }
+      @ios[fd].read_nonblock(16_384, @rbuf, exception: false).then { |r| r == :wait_readable ? "" : r }
     rescue SystemCallError, IOError
       nil
     end
@@ -128,6 +125,7 @@ class Road
       stall_at = nil
       while true
         return false if @stop_at && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= @stop_at
+
         n = io.write_nonblock(str, exception: false)
         if n == :wait_writable
           # TERM can arrive inside a write. Wake the select and cap this
@@ -136,13 +134,16 @@ class Road
           stall_at ||= now + @write_wait
           until_at = @stop_at && @stop_at < stall_at ? @stop_at : stall_at
           return false if until_at <= now
+
           ready = IO.select([@wake_r], [io], nil, until_at - now)
           return false unless ready
+
           @wake_r.read_nonblock(64, exception: false) if ready[0].include?(@wake_r)
           next
         end
         stall_at = nil
         return true if n == str.bytesize
+
         str = str.byteslice(n, str.bytesize - n)
       end
     rescue SystemCallError, IOError
@@ -160,7 +161,13 @@ class Road
       @write_fds.delete(fd)
       @deaf.delete(fd)
       io = @ios.delete(fd)
-      io.close rescue nil if io
+      return unless io
+
+      begin
+        io.close
+      rescue StandardError
+        nil
+      end
     end
   end
 
@@ -182,8 +189,16 @@ class Road
       # => [inbox fd, outbox fd]
       def self.pair
         a, b = UNIXSocket.pair(:DGRAM)
-        [a, b].each { |io| io.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 262_144) rescue nil }
-        [a, b].each { |io| io.setsockopt(Socket::SOL_SOCKET, Socket::SO_SNDBUF, 262_144) rescue nil }
+        [a, b].each do |io|
+          io.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 262_144)
+        rescue StandardError
+          nil
+        end
+        [a, b].each do |io|
+          io.setsockopt(Socket::SOL_SOCKET, Socket::SO_SNDBUF, 262_144)
+        rescue StandardError
+          nil
+        end
         IOS[a.fileno] = a
         IOS[b.fileno] = b
         [a.fileno, b.fileno]
@@ -244,6 +259,7 @@ class Road
       def self.drain(fd)
         io = IOS[fd]
         return unless io
+
         loop do
           r = io.read_nonblock(256, exception: false)
           break if r == :wait_readable || r.nil?
@@ -255,7 +271,13 @@ class Road
       def self.close(r_fd, w_fd)
         [r_fd, w_fd].each do |fd|
           io = IOS.delete(fd)
-          io.close rescue nil if io
+          next unless io
+
+          begin
+            io.close
+          rescue StandardError
+            nil
+          end
         end
       end
     end
@@ -551,23 +573,23 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_peer, [:int], :str
     ffi_func :road_read, [:int], :binstr
     ffi_func :road_read_status, [], :int
-    ffi_func :road_write, [:int, :binstr, :long], :int
-    ffi_func :road_try_write, [:int, :binstr, :long], :long
+    ffi_func :road_write, %i[int binstr long], :int
+    ffi_func :road_try_write, %i[int binstr long], :long
     ffi_func :road_close, [:int], :int
     ffi_func :road_finish, [:int], :int
     ffi_func :road_poll_open, [], :int
-    ffi_func :road_poll_add, [:int, :int, :int], :int
-    ffi_func :road_poll_wait, [:int, :int], :int, blocking: true
+    ffi_func :road_poll_add, %i[int int int], :int
+    ffi_func :road_poll_wait, %i[int int], :int, blocking: true
     ffi_func :road_poll_fd, [:int], :int
     ffi_func :road_poll_flags, [:int], :int
-    ffi_func :road_poll_watch, [:int, :int, :int, :int], :int
-    ffi_func :road_poll_del, [:int, :int], :int
+    ffi_func :road_poll_watch, %i[int int int int], :int
+    ffi_func :road_poll_del, %i[int int], :int
     ffi_func :road_set_write_wait, [:int], :int
     ffi_func :road_bus_pair, [], :int
     ffi_func :road_bus_outbox, [], :int
-    ffi_func :road_bus_send, [:int, :binstr, :long], :int
+    ffi_func :road_bus_send, %i[int binstr long], :int
     ffi_func :road_counts_open, [:int], :int
-    ffi_func :road_count_set, [:int, :int], :void
+    ffi_func :road_count_set, %i[int int], :void
     ffi_func :road_counts_fewest, [:int], :int
     ffi_func :road_pipe_open, [], :int
     ffi_func :road_pipe_writer, [], :int
@@ -609,7 +631,7 @@ if RUBY_ENGINE == "spinel"
         @ready
       end
 
-      def writable = @writable
+      attr_reader :writable
 
       def watch_write(fd)
         @writing[fd] = true
@@ -641,16 +663,13 @@ if RUBY_ENGINE == "spinel"
         chunk = RoadNet.road_read(fd)
         status = RoadNet.road_read_status
         return nil if status < 0
+
         status == 0 ? "" : chunk
       end
 
-      def write(fd, str)
-        RoadNet.road_write(fd, str, str.bytesize) == 1
-      end
+      def write(fd, str) = RoadNet.road_write(fd, str, str.bytesize) == 1
 
-      def try_write(fd, str)
-        RoadNet.road_try_write(fd, str, str.bytesize)
-      end
+      def try_write(fd, str) = RoadNet.road_try_write(fd, str, str.bytesize)
 
       # Seconds a write waits for a reader that has stopped reading.
       def write_wait=(seconds)
@@ -675,9 +694,7 @@ if RUBY_ENGINE == "spinel"
         RoadNet.road_close(fd)
       end
 
-      def watch(fd)
-        RoadNet.road_poll_add(@set, fd, 0)
-      end
+      def watch(fd) = RoadNet.road_poll_add(@set, fd, 0)
     end
 
     module Bus

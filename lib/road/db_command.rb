@@ -55,7 +55,7 @@ class Road
       env = env.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"))
       # An argument array (no shell).
       pid = Process.spawn(env, RbConfig.ruby, "-rbundler/setup", "server.rb", "migrate",
-                          chdir: dir, unsetenv_others: true)
+        chdir: dir, unsetenv_others: true)
       begin
         Process.wait(pid)
       rescue Interrupt
@@ -72,14 +72,13 @@ class Road
 
     def self.layout_problem(dir)
       server = File.join(dir, "server.rb")
-      unless File.file?(server)
-        return "no server.rb here: run road db migrate in the directory of an app made by road new"
-      end
+      return "no server.rb here: run road db migrate in the directory of an app made by road new" unless File.file?(server)
       unless File.read(server, encoding: "UTF-8").scrub.match?(MIGRATE)
         return "server.rb has no migrate command: add one as road new's server.rb does " \
                "(cli.command(\"migrate\", ...) calling Spinoff::Migrator.run), then run this again"
       end
       return "no Gemfile beside server.rb: road db migrate runs the app in its own bundle" unless File.file?(File.join(dir, "Gemfile"))
+
       nil
     end
   end

@@ -136,23 +136,19 @@ expect_eq("304 with part etag", [s304, b304], [304, ""])
 # 4. Shifted run (drop m1, append m5): new ETag, valid gzip, expanded HTML matches
 PartsApp.data = 2
 PartsApp.messages = PartsApp.messages.drop(1) + [["m5:1", "<div class=\"msg\" id=\"m5\">Fifth message! " + ("epsilon " * 80) + "</div>"]]
-s_shift, h_shift, gz_shift = fetch(PartsApp, "GET", "/room", "n=5", ALICE + GZIP)
+_, h_shift, gz_shift = fetch(PartsApp, "GET", "/room", "n=5", ALICE + GZIP)
 expect_eq("shifted etag changed", h_shift["etag"] == h1["etag"], false)
 _, hi_shift, plain_shift = fetch(PartsApp, "GET", "/room", "n=6", ALICE)
 expect_eq("shifted etag parity", hi_shift["etag"], h_shift["etag"])
 expected_shift = "<!doctype html><title>Room 2</title><main>" + PartsApp.messages.map { |p| p[1] }.join + "</main>"
 expect_eq("shifted plain matches", plain_shift, expected_shift)
-if RUBY_ENGINE != "spinel"
-  expect_eq("shifted gunzip matches", Zlib.gunzip(gz_shift).force_encoding(Encoding::UTF_8), expected_shift)
-end
+expect_eq("shifted gunzip matches", Zlib.gunzip(gz_shift).force_encoding(Encoding::UTF_8), expected_shift) if RUBY_ENGINE != "spinel"
 
 # 5. Glue between fragments
 sg, hg, gzg = fetch(PartsApp, "GET", "/room-glue", "n=1", ALICE + GZIP)
 _, hgi, plaing = fetch(PartsApp, "GET", "/room-glue", "n=2", ALICE)
 expect_eq("glue etag parity", [sg, hg["etag"]], [200, hgi["etag"]])
-if RUBY_ENGINE != "spinel"
-  expect_eq("glue gunzip matches", Zlib.gunzip(gzg).force_encoding(Encoding::UTF_8), plaing)
-end
+expect_eq("glue gunzip matches", Zlib.gunzip(gzg).force_encoding(Encoding::UTF_8), plaing) if RUBY_ENGINE != "spinel"
 
 # 6. Unfragmented page whole-gzip reuse across unique URLs
 ss1, hs1, gzs1 = fetch(PartsApp, "GET", "/sidebar", "who=alice&n=1", ALICE + GZIP)
@@ -170,12 +166,10 @@ su, _, bu = fetch(UncachedPartsApp, "GET", "/room", "", ALICE + GZIP)
 expect_eq("megabytes 0 expanded", [su, bu.include?(Road::PageParts::TOKEN), bu.include?("Fifth message!")], [200, false, true])
 
 # 8. Marker spoofing immunity
-sp, hp, gzp = fetch(PartsApp, "GET", "/spoof", "n=1", ALICE + GZIP)
+sp, _, gzp = fetch(PartsApp, "GET", "/spoof", "n=1", ALICE + GZIP)
 _, _, plainp = fetch(PartsApp, "GET", "/spoof", "n=2", ALICE)
 expect_eq("spoof literal preserved", [sp, plainp.include?("\x0100000000000000000000000000000000:0\x02")], [200, true])
-if RUBY_ENGINE != "spinel"
-  expect_eq("spoof gunzip matches", Zlib.gunzip(gzp).force_encoding(Encoding::UTF_8), plainp)
-end
+expect_eq("spoof gunzip matches", Zlib.gunzip(gzp).force_encoding(Encoding::UTF_8), plainp) if RUBY_ENGINE != "spinel"
 
 # 9. Entry cap bounds PageCache count and bytes under unique URLs
 20.times { |i| fetch(BoundedPartsApp, "GET", "/room", "n=#{i}", ALICE + GZIP) }

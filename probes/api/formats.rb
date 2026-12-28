@@ -8,14 +8,14 @@ class FormatsApp < Road
   get "/items/:id(int)" do |id|
     case accepts(:html, :json)
     when :html then html "<p>item #{id}</p>"
-    when :json then json({id: id})
+    when :json then json({ id: })
     end
   end
 
   get "/vary-merge" do
     set_header "vary", "Origin"
     case accepts(:json, :text)
-    when :json then json({ok: true})
+    when :json then json({ ok: true })
     when :text then text "ok"
     end
   end
@@ -42,12 +42,12 @@ client = Road::Testing::Client.new(FormatsApp)
   ["extra param specificity", "text/html;level=1;q=0.9, text/html;q=0.4, application/json;q=0.6"],
   ["hostile huge header", (["image/png"] * 70 + ["application/json"]).join(", ")]
 ].each do |label, accept|
-  hdrs = accept ? {"Accept" => accept} : {}
+  hdrs = accept ? { "Accept" => accept } : {}
   res = client.request("GET", "/items/7", headers: hdrs)
   puts "#{label}: #{res.status} ct=#{res.header("content-type")} vary=#{res.header("vary")} body=#{res.body}"
 end
 
-r_merge = client.request("GET", "/vary-merge", headers: {"Accept" => "text/plain"})
+r_merge = client.request("GET", "/vary-merge", headers: { "Accept" => "text/plain" })
 puts "vary merge: #{r_merge.status} vary=#{r_merge.header("vary")} body=#{r_merge.body}"
 
 r_plain = client.get("/plain")

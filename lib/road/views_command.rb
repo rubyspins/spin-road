@@ -50,14 +50,13 @@ class Road
         end
       end
       return usage(program, err, "more than VIEWS_DIR and OUT.rb given") if positional.length > 2
-      unless MODULE_NAME.match?(module_name)
-        return usage(program, err, "--module takes a constant name such as Views (got #{module_name.inspect})")
-      end
+      return usage(program, err, "--module takes a constant name such as Views (got #{module_name.inspect})") unless MODULE_NAME.match?(module_name)
+
       dir = positional[0] || "views"
       dir = dir.chomp("/") unless dir == "/"
       target = positional[1] || "#{dir}.rb"
       unless File.directory?(dir)
-        return refuse(err, program, "no views directory #{dir}#{positional[0] ? "" : " here (pass VIEWS_DIR)"}")
+        return refuse(err, program, "no views directory #{dir}#{" here (pass VIEWS_DIR)" unless positional[0]}")
       end
 
       begin
@@ -70,11 +69,11 @@ class Road
     end
 
     def self.check_file(target, source, again, out, err, program)
-      unless File.file?(target)
-        return refuse(err, program, "#{target} does not exist: run #{again}")
-      end
+      return refuse(err, program, "#{target} does not exist: run #{again}") unless File.file?(target)
+
       current = File.binread(target).force_encoding("UTF-8")
       return refuse(err, program, "#{target} is stale (invalid UTF-8): run #{again}") unless current.valid_encoding?
+
       if current == source
         out.puts "#{target} is current"
         return 0
@@ -88,6 +87,7 @@ class Road
     def self.write_file(dir, target, source, out, err, program)
       parent = File.dirname(target)
       return refuse(err, program, "no directory #{parent} for #{target}") unless File.directory?(parent)
+
       staged = File.join(parent, ".#{File.basename(target)}.#{Process.pid}.tmp")
       created = false
       begin

@@ -33,7 +33,10 @@ puts "heard #{listener.heard.last.inspect}"
 # Two senders' pieces mixed together.
 one = sender.split("1room\nevent\nid\n".b + ("a" * 5000).b)
 two = sender.split("0room\n".b + ("b" * 5000).b)
-one.zip(two).each { |a, b| receiver.receive(a); receiver.receive(b) }
+one.zip(two).each do |a, b|
+  receiver.receive(a)
+  receiver.receive(b)
+end
 puts "mixed: #{listener.heard.last(2).inspect}"
 
 # A lost piece loses its message only, and does not stay forever.

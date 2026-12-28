@@ -1,3 +1,4 @@
+# shellcheck shell=bash disable=SC2034 # its variables are for the scripts that source it
 # Shared by bin/installed-pair and bin/starter-check (sourced, not run). Expects
 # ROAD_ROOT, SPINOFF_SOURCE, SPINOFF_REF and WORK. Builds the spin-road gem from a clean
 # export of ROAD_ROOT's HEAD and spin-off from SPINOFF_REF, installs only those two
@@ -57,7 +58,8 @@ fi
 # 2. A scratch gem home holding only the two packages; everything else comes from the
 #    gems already installed, read-only.
 export GEM_HOME="$WORK/gems"
-export GEM_PATH="$GEM_HOME:$(gem env gempath 2>/dev/null)"
+GEM_PATH="$GEM_HOME:$(gem env gempath 2>/dev/null)"
+export GEM_PATH
 gem install --local --no-document --quiet "$WORK/packages/road.gem" "$WORK/packages/spin-off.gem" > /dev/null 2>&1
 unset BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_APP_CONFIG RUBYOPT RUBYLIB
 

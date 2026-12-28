@@ -17,11 +17,11 @@ class ReqApp < Road
   post "/json" do
     data = json_body
     status 201
-    json({"title" => data["title"], "tags" => data["tags"], "n" => data["n"], "nested" => data["nested"]})
+    json({ "title" => data["title"], "tags" => data["tags"], "n" => data["n"], "nested" => data["nested"] })
   end
 
   get "/json/list" do
-    json [1, "two", nil, true, {"x" => 1.5}]
+    json [1, "two", nil, true, { "x" => 1.5 }]
   end
 
   get "/json/text" do
@@ -56,7 +56,8 @@ show ReqApp, "params: path wins over query", "GET", "/params/7?id=9&q=x&page=2"
 show ReqApp, "params: form needs urlencoded", "POST", "/params/7?q=query&a=1", "Content-Type: text/plain", "a=2&b=3"
 show ReqApp, "params: form beats query", "POST", "/params/7?q=query&a=1", FORM, "a=2&b=3&id=99"
 show ReqApp, "params: content type with charset", "POST", "/params/1", "Content-Type: Application/X-WWW-Form-Urlencoded; charset=UTF-8", "a=caf%C3%A9"
-show ReqApp, "json body", "POST", "/json", "Content-Type: application/json", "{\"title\":\"Ü <b>\",\"tags\":[\"a\",\"b\"],\"n\":3,\"nested\":{\"k\":null}}"
+show ReqApp, "json body", "POST", "/json", "Content-Type: application/json",
+  "{\"title\":\"Ü <b>\",\"tags\":[\"a\",\"b\"],\"n\":3,\"nested\":{\"k\":null}}"
 show ReqApp, "json malformed", "POST", "/json", "Content-Type: application/json", "{\"title\":"
 show ReqApp, "json empty", "POST", "/json"
 show ReqApp, "json array", "GET", "/json/list"
@@ -76,10 +77,10 @@ def show_rack(label, env)
   puts "rack #{label}: #{status} [#{headers["set-cookie"].to_s.split("\n").join(" + ")}] #{body}"
 end
 
-show_rack("cookies", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/cookies", "QUERY_STRING" => "", "HTTP_COOKIE" => "sid=r1"})
-show_rack("set cookies", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/login", "QUERY_STRING" => ""})
-show_rack("form params", {"REQUEST_METHOD" => "POST", "PATH_INFO" => "/params/5", "QUERY_STRING" => "z=1",
-                          "CONTENT_TYPE" => "application/x-www-form-urlencoded", "rack.input" => StringIO.new("y=2")})
+show_rack("cookies", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/cookies", "QUERY_STRING" => "", "HTTP_COOKIE" => "sid=r1" })
+show_rack("set cookies", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/login", "QUERY_STRING" => "" })
+show_rack("form params", { "REQUEST_METHOD" => "POST", "PATH_INFO" => "/params/5", "QUERY_STRING" => "z=1",
+                          "CONTENT_TYPE" => "application/x-www-form-urlencoded", "rack.input" => StringIO.new("y=2") })
 puts "escape: #{Road.escape("plain-1.2_~")} #{Road.escape("a b;é")}"
 
 # Road.query_component: one key or value, and back through the query a route parses.
@@ -92,7 +93,7 @@ end
 frozen = "frozen value".freeze
 puts "  frozen: #{Road.query_component(frozen)} (input still #{frozen.inspect})"
 show ReqApp, "query_component through a request", "GET",
-     "/params/3?q=#{Road.query_component("a+b &雪")}&#{Road.query_component("key with space")}=#{Road.query_component("Київ/将棋")}"
+  "/params/3?q=#{Road.query_component("a+b &雪")}&#{Road.query_component("key with space")}=#{Road.query_component("Київ/将棋")}"
 
 # A body the server spooled to disk arrives as a path and "": body, json and form read it.
 SPOOLED = "build/request-spooled.bin"

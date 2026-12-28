@@ -37,6 +37,7 @@ class Road
     def self.network(address)
       ip = Road.plain_ip(address.downcase)
       return ip unless ip.include?(":")
+
       left, right = ip.split("::", 2)
       groups = left.to_s.split(":")
       unless right.nil?
@@ -61,18 +62,15 @@ class Road
     attr_reader :max_keys
 
     def initialize(max_keys: DEFAULT_MAX_KEYS, clock: nil)
-      unless max_keys.is_a?(Integer) && max_keys >= 1
-        raise ArgumentError, "max_keys must be a positive Integer (got #{max_keys.inspect})"
-      end
+      raise ArgumentError, "max_keys must be a positive Integer (got #{max_keys.inspect})" unless max_keys.is_a?(Integer) && max_keys >= 1
+
       @max_keys = max_keys
       @clock = clock
       @lock = Road::Lock.new
       @entries = {} # "name\0key" => Entry
     end
 
-    def size
-      @lock.synchronize { @entries.length }
-    end
+    def size = @lock.synchronize { @entries.length }
 
     def clear
       @lock.synchronize { @entries.clear }
@@ -82,12 +80,8 @@ class Road
     # Records one hit for (name, key) under a fixed window of `within` seconds with
     # limit `to`. Returns 0 when allowed, or retry_after (Integer >= 1) when over limit.
     def check(name, key, to:, within:)
-      unless name.is_a?(String) && !name.empty?
-        raise ArgumentError, "rate_limit name must be a non-empty String (got #{name.inspect})"
-      end
-      unless to.is_a?(Integer) && to >= 1
-        raise ArgumentError, "rate_limit to: must be a positive Integer (got #{to.inspect})"
-      end
+      raise ArgumentError, "rate_limit name must be a non-empty String (got #{name.inspect})" unless name.is_a?(String) && !name.empty?
+      raise ArgumentError, "rate_limit to: must be a positive Integer (got #{to.inspect})" unless to.is_a?(Integer) && to >= 1
       unless within.is_a?(Numeric) && within > 0
         raise ArgumentError, "rate_limit within: must be a positive number of seconds (got #{within.inspect})"
       end
@@ -158,14 +152,10 @@ class Road
   class << self
     # Locked: threads that make the first requests at once must share one limiter, or the
     # hits counted by the others are lost.
-    def rate_limiter
-      RATE_LIMITER_LOCK.synchronize { @rate_limiter ||= RateLimiter.new }
-    end
+    def rate_limiter = RATE_LIMITER_LOCK.synchronize { @rate_limiter ||= RateLimiter.new }
 
     # Configures the per-app in-memory rate limiter (max_keys: and optional clock: for tests).
-    def rate_limits(max_keys: RateLimiter::DEFAULT_MAX_KEYS, clock: nil)
-      @rate_limiter = RateLimiter.new(max_keys: max_keys, clock: clock)
-    end
+    def rate_limits(max_keys: RateLimiter::DEFAULT_MAX_KEYS, clock: nil) = @rate_limiter = RateLimiter.new(max_keys:, clock:)
 
     # Enforces a fixed-window rate limit for `name` (to: requests within: seconds,
     # keyed by client_ip, an IPv6 one by its /64, unless by: is given). When over the limit, sets Retry-After
@@ -173,8 +163,9 @@ class Road
     # (returning false if the block does not halt). Returns true when allowed.
     def rate_limit(name, to:, within:, by: nil)
       key = by.nil? ? RateLimiter.network(client_ip) : by.to_s
-      retry_after = rate_limiter.check(name.to_s, key, to: to, within: within)
+      retry_after = rate_limiter.check(name.to_s, key, to:, within:)
       return true if retry_after == 0
+
       if block_given?
         yield retry_after
         return false

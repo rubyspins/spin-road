@@ -9,7 +9,7 @@ require_relative "../../lib/road/session"
 require_relative "../../lib/road/websocket"
 
 SECRET = "observer-probe-secret-0123456789abcdef"
-UNSAFE = ["POST", "PUT", "PATCH", "DELETE"].freeze
+UNSAFE = %w[POST PUT PATCH DELETE].freeze
 TICKS = [0.0]
 
 # Minimal contract-v1 observer: tracks span balance and emits deterministic lines.
@@ -35,9 +35,7 @@ class TraceObserver
 
   def open_count = @stack.length
 
-  def hello(host, capabilities)
-    @events << "#{@name}:hello #{host}:#{capabilities}"
-  end
+  def hello(host, capabilities) = @events << "#{@name}:hello #{host}:#{capabilities}"
 
   def request_start(method, route)
     @requests_started += 1
@@ -89,9 +87,7 @@ class RecursiveObserver
     @inner_responses = []
   end
 
-  def hello(host, capabilities)
-    @events << "rec:hello #{host}:#{capabilities}"
-  end
+  def hello(host, capabilities) = @events << "rec:hello #{host}:#{capabilities}"
 
   def request_start(method, route)
     @events << "rec:req.start #{method} #{route}"
@@ -103,13 +99,9 @@ class RecursiveObserver
     @inner_responses << @app.serve("GET", "/ping", "", "", "", +"")
   end
 
-  def phase_start(name)
-    @events << "rec:phase.start #{name}"
-  end
+  def phase_start(name) = @events << "rec:phase.start #{name}"
 
-  def phase_finish(outcome)
-    @events << "rec:phase.finish #{outcome}"
-  end
+  def phase_finish(outcome) = @events << "rec:phase.finish #{outcome}"
 end
 
 class DummyWsHandler
@@ -148,7 +140,7 @@ class ObsApp < Road
   end
 
   before "/api" do
-    halt 401, {error: "unauthorized"} if UNSAFE.include?(request_method) && session["user"].nil?
+    halt 401, { error: "unauthorized" } if UNSAFE.include?(request_method) && session["user"].nil?
   end
 
   csrf_protection
@@ -158,11 +150,11 @@ class ObsApp < Road
   end
 
   not_found do
-    {error: "not_found"}
+    { error: "not_found" }
   end
 
   error do |_e|
-    {error: "failed"}
+    { error: "failed" }
   end
 
   get "/ping" do
@@ -187,7 +179,7 @@ class ObsApp < Road
 
   post "/api/items" do
     status 201
-    {ok: true}
+    { ok: true }
   end
 
   post "/halt" do
@@ -224,6 +216,7 @@ end
 def session_cookie(raw)
   raw.split("\r\n").each do |line|
     next unless line.start_with?("set-cookie: road.session=")
+
     return line[12, line.length - 12].split(";")[0]
   end
   ""
@@ -231,9 +224,7 @@ end
 
 def body_of(raw) = raw[raw.index("\r\n\r\n") + 4, raw.bytesize]
 
-def ws_headers
-  "upgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
-end
+def ws_headers = "upgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-version: 13\r\nsec-websocket-key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
 
 $failures = 0
 def check(label, actual, expected)
@@ -309,8 +300,8 @@ CASES.each_with_index do |c, idx|
   observed_responses << raw
   check "response matches baseline (#{label})", raw == baseline[idx], true
   check "balanced single request (#{label})",
-        [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans],
-        [1, 1, 0, 0]
+    [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans],
+    [1, 1, 0, 0]
   puts "trace #{label}: #{sink.events.join(" | ")}"
   sink.events.each { |ev| all_events << ev }
 end
@@ -327,7 +318,7 @@ sink.clear
 bg = ObsApp.phase("ws.message") { "delivered" }
 check "background phase return value", bg, "delivered"
 check "background phase separate root trace", sink.events,
-      ["s1:phase.start[d=0] ws.message", "s1:phase.finish[d=0] ok"]
+  ["s1:phase.start[d=0] ws.message", "s1:phase.finish[d=0] ok"]
 
 # 4. Mid-request observer swap and detach.
 sink_b = TraceObserver.new("s2")
@@ -336,7 +327,7 @@ SWAP_TARGETS[0] = sink_b
 raw_swap = ObsApp.serve("GET", "/swap", "", "", "", +"")
 check "swap response", body_of(raw_swap), "swapped"
 check "old sink finishes in-flight request",
-      [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans], [1, 1, 0, 0]
+  [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans], [1, 1, 0, 0]
 check "new sink only saw hello during swap", sink_b.events, ["s2:hello road:request,phase"]
 
 sink.clear
@@ -344,14 +335,14 @@ sink_b.clear
 ObsApp.serve("GET", "/ping", "", "", "", +"")
 check "old sink sees nothing after swap", sink.events, []
 check "new sink sees next request",
-      [sink_b.requests_started, sink_b.requests_finished, sink_b.open_count, sink_b.orphans], [1, 1, 0, 0]
+  [sink_b.requests_started, sink_b.requests_finished, sink_b.open_count, sink_b.orphans], [1, 1, 0, 0]
 
 # Detach mid-request.
 sink_b.clear
 SWAP_TARGETS[0] = nil
 ObsApp.serve("GET", "/swap", "", "", "", +"")
 check "detached sink finishes in-flight request",
-      [sink_b.requests_started, sink_b.requests_finished, sink_b.open_count, sink_b.orphans], [1, 1, 0, 0]
+  [sink_b.requests_started, sink_b.requests_finished, sink_b.open_count, sink_b.orphans], [1, 1, 0, 0]
 check "observer is nil after detach", ObsApp.observer, nil
 sink_b.clear
 ObsApp.serve("GET", "/ping", "", "", "", +"")
@@ -365,7 +356,7 @@ sink.clear
 nested_raw = ObsApp.serve("GET", "/call-inner", "", "", "", +"")
 check "nested serve response", body_of(nested_raw), "outer:inner-88"
 check "nested serve balanced",
-      [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans], [1, 1, 0, 0]
+  [sink.requests_started, sink.requests_finished, sink.open_count, sink.orphans], [1, 1, 0, 0]
 puts "trace nested: #{sink.events.join(" | ")}"
 check "nested serve no concrete id", sink.events.join("\n").include?("88"), false
 InnerApp.observer = nil
@@ -396,7 +387,7 @@ rec_outer = ObsApp.serve("GET", "/posts/42", "", signed, "", +"")
 check "recursive observer outer response intact", rec_outer == rec_baseline_outer, true
 check "recursive observer inner calls ran", rec.inner_responses.length, 2
 check "recursive observer inner responses intact",
-      rec.inner_responses.all? { |r| r == rec_baseline_inner }, true
+  rec.inner_responses.all? { |r| r == rec_baseline_inner }, true
 puts "trace recursive: #{rec.events.join(" | ")}"
 
 ObsApp.observer = nil

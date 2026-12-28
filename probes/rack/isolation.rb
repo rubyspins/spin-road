@@ -67,7 +67,7 @@ end
 
 def env(target, cookie = nil)
   path, query = target.split("?", 2)
-  e = {"REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => query || ""}
+  e = { "REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => query || "" }
   e["HTTP_COOKIE"] = cookie if cookie
   e
 end
@@ -103,9 +103,7 @@ def check(label, actual, expected)
   end
 end
 
-def session_cookie(headers)
-  Array(headers["set-cookie"]).join("\n").split("\n").find { |c| c.start_with?("accounts.session=") }
-end
+def session_cookie(headers) = Array(headers["set-cookie"]).join("\n").split("\n").find { |c| c.start_with?("accounts.session=") }
 
 # Route failures log a line each to $stderr; the checks assert them instead.
 require "stringio"
@@ -126,7 +124,7 @@ ra = finish(a, gate)
 check "parked request: body", ra[2], "user ada path=/users/ada q=x session=ada"
 check "parked request: headers", [ra[1]["x-app"], ra[1]["x-user"], ra[1]["x-item"]], ["accounts", "ada", nil]
 check "parked request: own cookies", Array(ra[1]["set-cookie"]).join("\n").lines.map { |l| l.split(";").first.split("=").first },
-      ["seen", "accounts.session"]
+  ["seen", "accounts.session"]
 
 # 2. Same app, same route, different captures and sessions.
 a, gate = parked(Accounts, "/users/grace?tag=g", "same")
@@ -163,7 +161,7 @@ check "request beside parked error", ok[2], "item 9 path=/items/9"
 # 5. A nested call inside a route, alone and while another request is parked.
 n = hit(Accounts, "/nested")
 check "nested call: outer keeps its context", [n[2], n[1]["x-inner"], n[1]["x-app"]],
-      ["outer path=/nested inner=item 7 path=/items/7", "7", "accounts"]
+  ["outer path=/nested inner=item 7 path=/items/7", "7", "accounts"]
 a, gate = parked(Catalog, "/items/3", "nest")
 n = hit(Accounts, "/nested")
 ra = finish(a, gate)
@@ -174,7 +172,7 @@ check "parked request after nested call", [ra[2], ra[1]["x-app"], ra[1]["x-inner
 threads = (1..8).map { |i| parked(Accounts, "/users/u#{i}?tag=t#{i}", "many#{i}") }
 results = threads.reverse.map { |t, g| finish(t, g) }.reverse
 check "eight overlapping requests", results.map { |r| r[2] },
-      (1..8).map { |i| "user u#{i} path=/users/u#{i} q=t#{i} session=u#{i}" }
+  (1..8).map { |i| "user u#{i} path=/users/u#{i} q=t#{i} session=u#{i}" }
 
 # 7. A later request on the main thread sees nothing left over.
 later = hit(Accounts, "/users/zed")

@@ -47,7 +47,7 @@ class Road
     MAX_ENTRIES = 4096
     ENTRY_OVERHEAD = 1024
     MAX_HEADER_SETS = 64
-    KEPT_HEADERS = ["content-type", "cache-control", "vary", "content-language"].freeze
+    KEPT_HEADERS = %w[content-type cache-control vary content-language].freeze
 
     class Entry
       attr_reader :body, :headers, :etag, :size
@@ -65,6 +65,7 @@ class Road
     def initialize(megabytes, version, entries = MAX_ENTRIES)
       raise ArgumentError, "page_cache megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
       raise ArgumentError, "page_cache entries must be a positive Integer" unless entries.is_a?(Integer) && entries > 0
+
       @budget = megabytes * 1_048_576
       @max_entries = entries
       @version = version
@@ -98,6 +99,7 @@ class Road
     def version
       now = @version.call
       raise TypeError, "page_cache version must be an Integer" unless now.is_a?(Integer)
+
       now
     end
 
@@ -119,6 +121,7 @@ class Road
         settle(after)
         return false if before != after || @entries.key?(key)
         return false if key.bytesize > MAX_KEY_BYTES || size > MAX_ENTRY_BYTES || size > @budget
+
         while !@entries.empty? && (@entries.length >= @max_entries || @bytes + size > @budget)
           oldest, dropped = @entries.shift
           @bytes -= dropped.size + oldest.bytesize + ENTRY_OVERHEAD
@@ -164,7 +167,7 @@ class Road
     # which on a loop miss is thrown away. cached_page_key builds the same bytes.
     def self.key_for(request, gzip, vary)
       head = request.headers
-      key = +"#{request.path}\n#{request.query_string}\n#{head["cookie"]}\n" \
+      key = "#{request.path}\n#{request.query_string}\n#{head["cookie"]}\n" \
              "#{head["accept"]}\n#{head["host"]}\n" \
              "#{head["x-forwarded-proto"]}\n#{gzip ? "gzip" : "identity"}"
       vary.each { |name| key << "\n" << head[name].to_s }
@@ -182,6 +185,7 @@ class Road
         @seen = -1
       end
       return if version == @seen
+
       @entries = {}
       @bytes = 0
       @seen = version
@@ -197,6 +201,7 @@ class Road
     # Integer that changes whenever any cached page may change; see the top of this file.
     def page_cache(megabytes: 64, entries: PageCache::MAX_ENTRIES, &version)
       raise ArgumentError, "page_cache needs a block that returns the data version" if version.nil?
+
       router.page_cache = PageCache.new(megabytes, version, entries)
       nil
     end
@@ -267,6 +272,7 @@ class Road
         PageCache::KEPT_HEADERS.each do |name|
           value = response.headers[name]
           next if value.nil?
+
           kept << [name, value]
           size += name.bytesize + value.bytesize
         end

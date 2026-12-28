@@ -9,17 +9,15 @@ port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 trigger = File.expand_path("build/broadcast-trigger-#{Process.pid}")
 File.delete(trigger) if File.exist?(trigger)
 pid = Process.spawn({ "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "2", "TRIGGER" => trigger },
-                    *ARGV, out: File::NULL)
+  *ARGV, out: File::NULL)
 sockets = []
 
 def connect(port)
   Timeout.timeout(5) do
     loop do
-      begin
-        break TCPSocket.new("127.0.0.1", port)
-      rescue Errno::ECONNREFUSED
-        sleep 0.025
-      end
+      break TCPSocket.new("127.0.0.1", port)
+    rescue Errno::ECONNREFUSED
+      sleep 0.025
     end
   end
 end
@@ -65,7 +63,7 @@ begin
     end
     puts "#{sockets.size} sockets open"
     reached = http(port, "POST /say?text=hello")
-    puts "broadcast answered #{reached =~ /"reached_here":\d+/ ? "with a count" : reached}"
+    puts "broadcast answered #{/"reached_here":\d+/.match?(reached) ? "with a count" : reached}"
     heard = sockets.count { |sock| text(sock) == "hello" }
     puts "#{heard == sockets.size ? "every" : "only #{heard} of"} socket heard it"
     File.write(trigger, "")
@@ -84,15 +82,22 @@ begin
     hook = connect(port)
     upgrade(hook, "/hook")
     raise "no hook ready" unless text(hook) == "hook-ready"
+
     http(port, "POST /say_hook?text=boom")
     m1 = text(hook)
     m2 = text(hook)
-    raise "unexpected hook frames: #{m1.inspect} / #{m2[0, 12].inspect} (#{m2.bytesize})" unless m1 == "a:boom" && m2.start_with?("b:boom:") && m2.bytesize > 2100
+    unless m1 == "a:boom" && m2.start_with?("b:boom:") && m2.bytesize > 2100
+      raise "unexpected hook frames: #{m1.inspect} / #{m2[0,
+        12].inspect} (#{m2.bytesize})"
+    end
+
     send_text(hook, "drop-a")
     raise "no drop ack" unless text(hook) == "dropped-a"
+
     http(port, "POST /say_hook?text=next")
     m3 = text(hook)
     raise "unexpected after drop-a: #{m3[0, 12].inspect}" unless m3.start_with?("b:next:") && m3.bytesize > 2100
+
     puts "broadcast hook delivered large rendered frame, survived error, and dropped one handle"
     hook.close
 

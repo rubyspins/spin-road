@@ -88,13 +88,12 @@ class Road
 
   # Sessions in this process's memory: lost on restart, not shared between workers.
   class MemorySessions
-    def initialize
-      @rows = {}
-    end
+    def initialize = @rows = {}
 
     def session_read(digest, now)
       row = @rows[digest]
       return nil if row.nil? || row[2].to_i <= now
+
       SessionRecord.new(row[0].to_s, row[1].to_s)
     end
 
@@ -106,6 +105,7 @@ class Road
     def session_update(digest, data, now)
       row = @rows[digest]
       return false if row.nil? || row[2].to_i <= now
+
       @rows[digest] = [row[0], data, row[2]]
       true
     end
@@ -117,6 +117,7 @@ class Road
 
     def session_revoke(account)
       return 0 if account.empty? # "" is every anonymous session, never an account
+
       gone = @rows.keys.select { |digest| @rows[digest][0] == account }
       gone.each { |digest| @rows.delete(digest) }
       gone.length
@@ -137,6 +138,7 @@ class Road
 
     def initialize(backend, cookie, max_age, secure, domain, path, retire, clock, sweep_every = 100)
       raise ArgumentError, "max_age must be a positive number of seconds" unless max_age.is_a?(Integer) && max_age > 0
+
       @backend = backend
       @cookie = cookie
       @max_age = max_age
@@ -176,13 +178,14 @@ class Road
       session = ctx.session
       json = Road.session_json(session)
       return if json == ctx.session_json
+
       id = ctx.session_id
       if id.empty?
         if session.empty?
           drop_csrf_cookie(ctx)
         elsif session.length == 1 && session.key?(CSRF_FIELD)
           ctx.res.set_cookie(@csrf_cookie, session[CSRF_FIELD], path: @path, domain: @domain, max_age: @max_age,
-                                                                 secure: @secure)
+            secure: @secure)
           ctx.session_json = json
         else
           start(ctx, "", json)
@@ -201,6 +204,7 @@ class Road
       unless account.is_a?(String) && !account.empty? && account.bytesize <= 255
         raise ArgumentError, "the account must be a non-empty String of up to 255 bytes"
       end
+
       session = ctx.session
       session.delete(CSRF_FIELD)
       old = ctx.session_id
@@ -250,6 +254,7 @@ class Road
 
     def drop_csrf_cookie(ctx)
       return unless ctx.req.cookie(@csrf_cookie)
+
       ctx.res.delete_cookie(@csrf_cookie, path: @path, domain: @domain, secure: @secure)
     end
 
@@ -296,6 +301,7 @@ class Road
     def server_store
       store = CURRENT.store
       raise ArgumentError, "server sessions are off: call server_sessions(backend) in the app" unless store.is_a?(ServerSessions)
+
       store
     end
   end

@@ -61,16 +61,22 @@ Dir.mktmpdir("road-frontend-unit") do |base|
   File.write(File.join(app, "road.frontend.json"), Road::Frontend.default_manifest(adapter: "demo"))
   File.write(File.join(fe, "package.json"), JSON.generate({
     "name" => "bookstore-frontend",
-    "engines" => {"node" => ">=22.12.0", "pnpm" => ">=10.0.0"},
-    "scripts" => {"dev" => "vite", "typecheck" => "tsc", "test" => "vitest run", "build" => "vite build"}
+    "engines" => { "node" => ">=22.12.0", "pnpm" => ">=10.0.0" },
+    "scripts" => { "dev" => "vite", "typecheck" => "tsc", "test" => "vitest run", "build" => "vite build" }
   }))
 
   spec, err = Road::Frontend.load(app)
   puts "valid: err=#{err.nil?} dir=#{spec.dir} pm=#{spec.package_manager} lock=#{spec.lockfile_present?} installed=#{spec.installed?}"
 
-  empty_env = {"PATH" => ""}
+  empty_env = { "PATH" => "" }
   missing = Road::Frontend.check_prerequisites(spec, env: empty_env, require_installed: true)
-  puts "missing_all: count=#{missing.length} node=#{missing.any? { |m| m.include?("Node.js") }} pm=#{missing.any? { |m| m.include?("pnpm") }} lock=#{missing.any? { |m| m.include?("lockfile") }} deps=#{missing.any? { |m| m.include?("not installed") }}"
+  puts "missing_all: count=#{missing.length} node=#{missing.any? { |m| m.include?("Node.js") }} pm=#{missing.any? do |m|
+    m.include?("pnpm")
+  end} lock=#{missing.any? do |m|
+              m.include?("lockfile")
+            end} deps=#{missing.any? do |m|
+                        m.include?("not installed")
+                      end}"
 
   # Create fake node + pnpm tools on PATH and a lockfile
   fake_bin = File.join(tmp, "fake_bin")
@@ -103,11 +109,11 @@ Dir.mktmpdir("road-frontend-unit") do |base|
   File.chmod(0o755, File.join(fake_bin, "node"))
   File.chmod(0o755, File.join(fake_bin, "pnpm"))
   File.write(File.join(fe, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
-  fake_env = {"PATH" => "#{fake_bin}:/bin:/usr/bin"}
+  fake_env = { "PATH" => "#{fake_bin}:/bin:/usr/bin" }
 
   out = StringIO.new
   err_io = StringIO.new
-  code1 = Road::Frontend.prepare(spec, out: out, err: err_io, env: fake_env)
+  code1 = Road::Frontend.prepare(spec, out:, err: err_io, env: fake_env)
   puts "prepare_cold: code=#{code1} installed=#{spec.installed?} msg=#{out.string.strip}"
 
   out2 = StringIO.new
@@ -129,8 +135,8 @@ Dir.mktmpdir("road-frontend-unit") do |base|
   staged = File.join(tmp, "staged_assets")
   bres = Road::Frontend.build_assets(spec, staged, env: fake_env)
   kept = Dir.glob("**/*", File::FNM_DOTMATCH, base: staged)
-            .reject { |p| p == "." || p == ".." || p.end_with?("/.", "/..") }
-            .sort
+    .reject { |p| p == "." || p == ".." || p.end_with?("/.", "/..") }
+    .sort
   puts "build: ok=#{bres.ok?} files=#{bres.files} kept=#{kept.join(",")}"
 
   # 4. Adapter hook delegation

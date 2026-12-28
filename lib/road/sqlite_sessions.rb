@@ -44,6 +44,7 @@ class Road
       raise ArgumentError, "busy_timeout must be a non-negative Integer" unless busy_timeout.is_a?(Integer) && busy_timeout >= 0
       raise ArgumentError, "Road::SQLiteSessions needs a path, or a block that returns one" if path.nil? && resolve.nil?
       raise ArgumentError, "Road::SQLiteSessions takes a path or a block, not both" if !path.nil? && !resolve.nil?
+
       @path = path.to_s
       @resolve = resolve
       @busy_timeout = busy_timeout
@@ -70,7 +71,7 @@ class Road
     def session_create(digest, account, data, expires_at, now)
       @operations += 1
       db.write("INSERT INTO road_sessions (id_digest, account, data, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
-               [digest, account, data, expires_at, now])
+        [digest, account, data, expires_at, now])
       nil
     end
 
@@ -87,6 +88,7 @@ class Road
 
     def session_revoke(account)
       return 0 if account.empty?
+
       @operations += 1
       db.write("DELETE FROM road_sessions WHERE account = ?", [account])
     end
@@ -118,8 +120,10 @@ class Road
     def path
       resolve = @resolve
       return @path if resolve.nil? || (!@dbs.empty? && @pid == Process.pid)
+
       found = resolve.call.to_s
       raise ArgumentError, "the Road::SQLiteSessions block returned no path" if found.empty?
+
       found
     end
 
@@ -135,6 +139,7 @@ class Road
         end
         current = @dbs[tid]
         return current if current
+
         Road.finished_threads(@dbs.keys).each { |id| @dbs.delete(id)&.close }
         @path = path if @resolve && @dbs.empty?
         @dbs[tid] = Spinoff.sqlite(@path, journal_mode: "wal", synchronous: "normal", busy_timeout: @busy_timeout)

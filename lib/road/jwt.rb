@@ -37,17 +37,21 @@ class Road
       parts = token.to_s.split(".", -1)
       raise Error, "not a JWT" unless parts.size == 3
       raise Error, "unexpected alg" unless object(parts[0])["alg"] == "HS256"
+
       signature = Road.unbase64url(parts[2])
       expected = sign("#{parts[0]}.#{parts[1]}", secret)
       raise Error, "bad signature" unless signature && Road.secure_compare(signature, expected)
+
       payload = object(parts[1])
       raise Error, "expired" if payload.key?("exp") && seconds(payload["exp"]) <= now
       raise Error, "not valid yet" if payload.key?("nbf") && seconds(payload["nbf"]) > now
+
       payload
     end
 
     def self.sign(text, secret)
       raise ArgumentError, "a JWT needs a secret" if secret.to_s.empty?
+
       OpenSSL::HMAC.digest("SHA256", secret, text)
     end
 
@@ -64,6 +68,7 @@ class Road
       text = Road.unbase64url(segment)
       value = text ? JSON.parse(text.force_encoding(Encoding::UTF_8)) : nil
       raise Error, "malformed JWT" unless value.is_a?(Hash)
+
       value
     rescue JSON::ParserError
       raise Error, "malformed JWT"

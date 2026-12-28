@@ -22,6 +22,7 @@ def road(app, label, *args, env: {})
   puts "#{label}: exit #{status.exitstatus}"
   (out + err).gsub($tmp, "<tmp>").each_line do |line|
     next if line.match?(/^\s+from /) # a backtrace's paths vary by machine
+
     # Ruby 3.3 labels frames `rescue in exec', 3.4 'Spinoff::SQLite#exec': keep the message.
     puts "  #{line.rstrip.gsub(%r{/\S+/(gems|lib/ruby)/\S+?:\d+:in [`'][^']*': }, "<gem>: ")}"
   end
@@ -49,7 +50,7 @@ Dir.mktmpdir do |base|
   road app, "unknown subcommand", "db", "rollback"
   road app, "migrate", "db", "migrate"
   road app, "again: nothing to apply", "db", "migrate"
-  road app, "another database", "db", "migrate", env: {"INVENTORY_DB" => "other db.sqlite3"}
+  road app, "another database", "db", "migrate", env: { "INVENTORY_DB" => "other db.sqlite3" }
   puts "  other db.sqlite3 exists: #{File.exist?(File.join(app, "other db.sqlite3"))}"
 
   File.write(File.join(app, "db/migrations/002_broken.rb"), <<~RUBY)

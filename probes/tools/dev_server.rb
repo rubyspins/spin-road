@@ -25,9 +25,7 @@ end
 def read_until(io, pattern, timeout: 8)
   buf = +""
   Timeout.timeout(timeout) do
-    until buf.include?(pattern)
-      buf << io.readpartial(4096)
-    end
+    buf << io.readpartial(4096) until buf.include?(pattern)
   end
   buf
 end
@@ -56,8 +54,10 @@ Dir.mktmpdir do |dir|
   Dir.mkdir(File.join(dir, "locales"))
   File.write(File.join(dir, "views/home.erb"), "<%# locals: (msg:) %><p><%= msg %></p>\n")
   File.write(File.join(dir, "locales/en.json"), '{"hello":"hi-1"}')
-  raise "views precompile" unless Road::ViewsCommand.run([File.join(dir, "views"), File.join(dir, "views.rb")], "road views", StringIO.new, StringIO.new) == 0
-  raise "i18n precompile" unless Road::I18nCommand.run([File.join(dir, "locales"), File.join(dir, "locales.rb")], "road i18n", StringIO.new, StringIO.new) == 0
+  raise "views precompile" unless Road::ViewsCommand.run([File.join(dir, "views"), File.join(dir, "views.rb")], "road views", StringIO.new,
+    StringIO.new) == 0
+  raise "i18n precompile" unless Road::I18nCommand.run([File.join(dir, "locales"), File.join(dir, "locales.rb")], "road i18n", StringIO.new,
+    StringIO.new) == 0
 
   File.write(File.join(dir, "app.rb"), <<~RUBY)
     require "#{ROAD_LIB}/road"
@@ -79,7 +79,7 @@ Dir.mktmpdir do |dir|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   pid = Process.spawn(RbConfig.ruby, ROAD_BIN, "server", "--port", port.to_s, "--poll", "0.05",
-                      chdir: dir, out: out_w, err: err_w, pgroup: true)
+    chdir: dir, out: out_w, err: err_w, pgroup: true)
   out_w.close
   err_w.close
   begin
@@ -143,8 +143,16 @@ Dir.mktmpdir do |dir|
     puts "shutdown: exit=#{status.exitstatus} port_closed=#{port_closed}"
   ensure
     if pid
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close

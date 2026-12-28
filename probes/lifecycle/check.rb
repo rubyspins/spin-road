@@ -18,14 +18,20 @@ PORT = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 SPAWNED = []
 # Whatever happens to the checks, no server they started outlives them: each runs in a
 # process group of its own, workers included.
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 DEADLINE = 2.0
 MARKS = File.join(ROOT, "build/lifecycle-marks")
 TMP_DIR = File.join(ROOT, "build/lifecycle-tmp")
 RUNTIME = File.basename(ARGV[0].to_s).start_with?("ruby") ? "ruby" : "native"
 TIMINGS = File.join(ROOT, "build/lifecycle-timings-#{RUNTIME}.txt")
-BASE_ENV = {"PORT" => PORT.to_s, "IDLE_TIMEOUT" => "5", "SPOOL_AT" => "4096", "MAX_BODY" => (64 * 1024 * 1024).to_s,
-            "SHUTDOWN_TIMEOUT" => DEADLINE.to_s, "TMPDIR" => TMP_DIR, "MARK_DIR" => MARKS}.freeze
+BASE_ENV = { "PORT" => PORT.to_s, "IDLE_TIMEOUT" => "5", "SPOOL_AT" => "4096", "MAX_BODY" => (64 * 1024 * 1024).to_s,
+            "SHUTDOWN_TIMEOUT" => DEADLINE.to_s, "TMPDIR" => TMP_DIR, "MARK_DIR" => MARKS }.freeze
 BIG = 24 * 1024 * 1024
 WRITE_STALL = 5.0 # Road::Server waits this long for a reader that stopped reading
 
@@ -37,6 +43,7 @@ def wait_until(timeout)
   deadline = now + timeout
   until (result = yield)
     return nil if now > deadline
+
     sleep 0.01
   end
   result
@@ -48,14 +55,20 @@ def temp_files = Dir.children(TMP_DIR).size
 # [pid, ppid] for every process: /proc on Linux (slim images have no ps), ps elsewhere.
 def process_table
   return `ps -A -o pid= -o ppid=`.lines.map { |l| l.split.map(&:to_i) } unless File.directory?("/proc/self")
+
   Dir.children("/proc").grep(/\A\d+\z/).filter_map do |p|
-    stat = File.read("/proc/#{p}/stat") rescue next
+    stat = begin
+      File.read("/proc/#{p}/stat")
+    rescue StandardError
+      next
+    end
     [p.to_i, stat[stat.rindex(")") + 2..].split[1].to_i]
   end
 end
 
 def descriptors(pid)
   return Dir.children("/proc/#{pid}/fd").size if File.directory?("/proc/self")
+
   `lsof -p #{pid} 2>/dev/null`.lines.size - 1
 end
 
@@ -65,7 +78,10 @@ def settled_descriptors(pids)
   count = since = nil
   wait_until(5) do
     seen = pids.sum { |p| descriptors(p) }
-    count, since = seen, now if seen != count
+    if seen != count
+      count = seen
+      since = now
+    end
     now - since >= 0.2
   end
   count
@@ -92,7 +108,7 @@ end
 
 def start(command, workers, env = {})
   pid = Process.spawn(BASE_ENV.merge("WORKERS" => workers.to_s).merge(env), *command, out: File::NULL, err: File::NULL,
-                      pgroup: true)
+    pgroup: true)
   SPAWNED << pid
   ok = wait_until(10) do
     abort "server exited at start" if Process.wait(pid, Process::WNOHANG)
@@ -102,7 +118,13 @@ def start(command, workers, env = {})
     false
   end
   abort "server did not start" unless ok
-  wait_until(5) { descendants(pid).size >= (workers > 1 || env["JOBS"] == "1" ? workers + (env["JOBS"] == "1" ? 1 : 0) : 0) }
+  wait_until(5) do
+    descendants(pid).size >= (if workers > 1 || env["JOBS"] == "1"
+                                workers + (env["JOBS"] == "1" ? 1 : 0)
+                              else
+                                0
+                              end)
+  end
   pid
 end
 
@@ -145,7 +167,11 @@ def read_until(sock, needle, timeout)
   out = "".b
   deadline = now + timeout
   until out.include?(needle) || (left = deadline - now) <= 0 || !IO.select([sock], nil, nil, left)
-    out << (sock.readpartial(4096) rescue break)
+    out << begin
+      sock.readpartial(4096)
+    rescue StandardError
+      break
+    end
   end
   out
 end
@@ -155,7 +181,7 @@ def body_of(out) = out.split("\r\n\r\n".b, 2)[1].to_s
 
 def get(path, close: true)
   sock = TCPSocket.new("127.0.0.1", PORT)
-  sock.write("GET #{path} HTTP/1.1\r\nHost: x\r\n#{close ? "Connection: close\r\n" : ""}\r\n")
+  sock.write("GET #{path} HTTP/1.1\r\nHost: x\r\n#{"Connection: close\r\n" if close}\r\n")
   close ? read_all(sock, 5) : sock
 ensure
   sock&.close if close
@@ -185,7 +211,11 @@ def shutdown_checks(command, workers)
   # An idle keep-alive connection is closed, and the server exits at once.
   pid = start(command, workers)
   sock = get("/hello/keep", close: false)
-  first = sock.readpartial(4096) rescue ""
+  first = begin
+    sock.readpartial(4096)
+  rescue StandardError
+    ""
+  end
   line = stop(pid, "#{w} idle keep-alive")
   rest = read_all(sock, 1)
   sock.close
@@ -223,11 +253,16 @@ def shutdown_checks(command, workers)
   spooled = wait_until(5) { temp_files > 0 }
   Process.kill("TERM", pid)
   sleep 0.3 # the rest arrives well inside the deadline
-  sock.write(request.byteslice(150_000, request.bytesize)) rescue nil
+  begin
+    sock.write(request.byteslice(150_000, request.bytesize))
+  rescue StandardError
+    nil
+  end
   out = read_all(sock, DEADLINE + 2)
   sock.close
   line = stop_after_term(pid, "#{w} upload finished in time")
-  check "#{w} upload finished during shutdown", "spooled=#{!spooled.nil?} | #{status_line(out)} | #{body_of(out)} | temp files=#{temp_files} | #{line}"
+  check "#{w} upload finished during shutdown",
+    "spooled=#{!spooled.nil?} | #{status_line(out)} | #{body_of(out)} | temp files=#{temp_files} | #{line}"
 
   # One that stalls is cancelled at the deadline: no response, no handler, no temp file.
   FileUtils.rm_f(Dir[File.join(MARKS, "upload-handled-*")])
@@ -238,13 +273,14 @@ def shutdown_checks(command, workers)
   line = stop(pid, "#{w} upload stalled")
   out = read_all(sock, 1)
   sock.close
-  check "#{w} upload stalled at SIGTERM", "spooled=#{!spooled.nil?} | response=#{status_line(out)} | handled=#{!marks("upload-handled").empty?} | temp files=#{temp_files} | #{line}"
+  check "#{w} upload stalled at SIGTERM",
+    "spooled=#{!spooled.nil?} | response=#{status_line(out)} | handled=#{!marks("upload-handled").empty?} | temp files=#{temp_files} | #{line}"
 
   # A download being read completes; Content-Length tells a cut one from a whole one.
   pid = start(command, workers)
   sock = TCPSocket.new("127.0.0.1", PORT)
   sock.write("GET /files/big.bin HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
-  first = sock.readpartial(65536)
+  first = sock.readpartial(65_536)
   Process.kill("TERM", pid)
   out = first + read_all(sock, DEADLINE + 3)
   sock.close
@@ -256,9 +292,9 @@ def shutdown_checks(command, workers)
   # and the client sees fewer bytes than Content-Length.
   pid = start(command, workers)
   sock = TCPSocket.new("127.0.0.1", PORT)
-  sock.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 65536)
+  sock.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 65_536)
   sock.write("GET /files/big.bin HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
-  first = sock.readpartial(65536)
+  first = sock.readpartial(65_536)
   # With one worker there is no parent to kill it: a write already waiting for the reader
   # when SIGTERM comes waits up to its 5 s stall limit.
   line = stop(pid, "#{w} download stalled", workers == 1 ? WRITE_STALL + 1.5 : DEADLINE + 1.5)
@@ -354,7 +390,8 @@ def jobs(command)
   started = marks("job-start").size
   ended = marks("job-end").size
   sleep 0.5
-  check "job running at SIGTERM", "running=#{!running.nil?} | finished=#{started == ended} | new runs after=#{marks("job-start").size - started} | #{line}"
+  check "job running at SIGTERM",
+    "running=#{!running.nil?} | finished=#{started == ended} | new runs after=#{marks("job-start").size - started} | #{line}"
 end
 
 # Repeated start/stop cycles: the same number of processes and descriptors each time,
@@ -370,7 +407,8 @@ def cycles(command)
     [kids.size, fds]
   end
   timing "#{RUNTIME} cycles processes,descriptors: #{counts.map { |k, f| "#{k},#{f}" }.join(" ")}"
-  check "4 start/stop cycles", "same processes=#{counts.map(&:first).uniq.size == 1} same descriptors=#{counts.map(&:last).uniq.size == 1} temp files=#{temp_files}"
+  check "4 start/stop cycles",
+    "same processes=#{counts.map(&:first).uniq.size == 1} same descriptors=#{counts.map(&:last).uniq.size == 1} temp files=#{temp_files}"
 end
 
 abort "usage: check.rb COMMAND..." if ARGV.empty?

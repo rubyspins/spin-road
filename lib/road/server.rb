@@ -56,14 +56,14 @@ class Road
     EXPECTATION_FAILED = "HTTP/1.1 417 Expectation Failed\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
     SERVICE_UNAVAILABLE = "HTTP/1.1 503 Service Unavailable\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
     MAX_HEAD = 8192
-    MAX_BODY = 65536
+    MAX_BODY = 65_536
     MAX_PIPELINE_BUF = 1024 * 1024 # cap unread pipelined bytes while a response or request is in flight
     BACKLOG = 1024     # the kernel caps it (somaxconn: 128 on macOS, 4096 on recent Linux)
     ACCEPT_BATCH = 256 # connections accepted per wake before serving ready sockets
     ACCEPT_PATIENCE = 0.003 # seconds a worker leaves a new connection to one that has fewer
     ACCEPT_PAUSE = 0.0001   # and how long it sleeps between looks when it has nothing else to do
-    FILES_PAUSE = 0.01     # the same, when no open file is left for a new connection
-    EVEN_WORKERS = 16  # up to this many workers share connections evenly (accept_quota)
+    FILES_PAUSE = 0.01 # the same, when no open file is left for a new connection
+    EVEN_WORKERS = 16 # up to this many workers share connections evenly (accept_quota)
     CONNECTION_CLOSE = /^connection:[^\r\n]*close/i
 
     # Parsed framing metadata from a request's headers.
@@ -85,6 +85,7 @@ class Road
     #: (Integer) -> bool
     def self.tchar?(b)
       return true if (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122)
+
       b == 33 || b == 35 || b == 36 || b == 37 || b == 38 || b == 39 || b == 42 ||
         b == 43 || b == 45 || b == 46 || b == 94 || b == 95 || b == 96 || b == 124 || b == 126
     end
@@ -95,6 +96,7 @@ class Road
       pos = 0
       while (lf = str.index("\n", pos))
         return true if lf == 0 || str.getbyte(lf - 1) != 13
+
         pos = lf + 1
       end
       false
@@ -106,9 +108,11 @@ class Road
     def self.valid_field_line?(line)
       colon = line.index(":")
       return false if colon.nil? || colon == 0
+
       i = 0
       while i < colon
         return false unless tchar?(line.getbyte(i))
+
         i += 1
       end
       i = colon + 1
@@ -116,6 +120,7 @@ class Road
       while i < len
         b = line.getbyte(i)
         return false if (b < 32 && b != 9) || b == 127
+
         i += 1
       end
       true
@@ -126,7 +131,7 @@ class Road
     if RUBY_ENGINE != "spinel"
       # CONTROL is every byte valid_field_line? refuses in a value, except CR and LF.
       CONTROL = "\x00-\x08\x0b\x0c\x0e-\x1f\x7f".b.freeze
-      FRAMING_FIELDS = ["content-length", "transfer-encoding", "expect"].freeze
+      FRAMING_FIELDS = %w[content-length transfer-encoding expect].freeze
       NO_BODY_FRAMING = Framing.new(false, 0, false, nil).freeze
       FIELD_NAMES = {} # names as clients spell them, already checked byte by byte
       FIELD_NAMES_LIMIT = 256
@@ -136,14 +141,18 @@ class Road
       # each byte in Ruby. False only means: take that pass. Compiled, the pass is fast.
       def self.plain_head?(headers)
         return false if headers.empty? || headers.count(CONTROL) > 0
+
         lines = headers.split("\r\n", -1)
         return false if headers.count("\r\n") != (lines.length - 1) * 2 # a CR or LF on its own
+
         lines.each do |line|
           colon = line.index(":")
           return false if colon.nil?
+
           name = line.byteslice(0, colon)
           next if FIELD_NAMES.key?(name)
           return false if FRAMING_FIELDS.include?(name.downcase) || !valid_field_line?(line)
+
           FIELD_NAMES[name] = true if FIELD_NAMES.length < FIELD_NAMES_LIMIT && name.bytesize <= 64
         end
         true
@@ -166,19 +175,23 @@ class Road
         headers.split("\r\n", -1).each do |line|
           return Framing.new(false, 0, false, :bad) if line.include?("\r") || line.include?("\n")
           return Framing.new(false, 0, false, :bad) unless valid_field_line?(line)
+
           colon = line.index(":")
           name = line.byteslice(0, colon).downcase
           val = line.byteslice(colon + 1, line.bytesize - colon - 1)
           if name == "content-length"
             return Framing.new(false, 0, false, :bad) if seen_cl || seen_te
+
             seen_cl = true
             digits = val[/\A[ \t]*(\d+)[ \t]*\z/, 1]
             return Framing.new(false, 0, false, :bad) if digits.nil? || digits.bytesize > 18
+
             length = digits.to_i
           elsif name == "transfer-encoding"
             return Framing.new(false, 0, false, :bad) if seen_te || seen_cl
             return Framing.new(false, 0, false, :bad) unless version == "HTTP/1.1"
             return Framing.new(false, 0, false, :bad) unless val.match?(/\A[ \t]*chunked[ \t]*\z/i)
+
             seen_te = true
             chunked = true
           elsif name == "expect"
@@ -191,21 +204,22 @@ class Road
         end
       end
       return Framing.new(false, 0, false, :expect) if expect_bad
+
       Framing.new(chunked, length, expect_continue, nil)
     end
 
     #: (String) -> bool
-    def self.close_requested?(headers)
-      headers.match?(CONNECTION_CLOSE)
-    end
+    def self.close_requested?(headers) = headers.match?(CONNECTION_CLOSE)
 
     # Returns response with "connection: close" added to its headers when absent.
     #: (String) -> String
     def self.with_close_header(response)
       sep = response.index("\r\n\r\n")
       return response if sep.nil?
+
       head = response.byteslice(0, sep)
       return response if head.match?(/^connection:/i)
+
       head + "\r\nconnection: close" + response.byteslice(sep, response.bytesize - sep)
     end
 
@@ -220,21 +234,20 @@ class Road
     # SHUTDOWN_TIMEOUT, THREADS, QUEUE_LIMIT and WRITE_TIMEOUT in ENV.
     def self.from_env(handler)
       new(handler, ENV.fetch("BIND", "127.0.0.1"), ENV.fetch("PORT", "4592").to_i,
-          ENV.fetch("WORKERS", "1").to_i, ENV.fetch("IDLE_TIMEOUT", "10").to_f,
-          ENV.fetch("MAX_BODY", MAX_BODY.to_s).to_i, Road::SPOOL_AT,
-          ENV.fetch("SHUTDOWN_TIMEOUT", SHUTDOWN_TIMEOUT.to_s).to_f,
-          ENV.fetch("THREADS", "0").to_i, ENV.fetch("QUEUE_LIMIT", "0").to_i,
-          ENV.fetch("WRITE_TIMEOUT", WRITE_STALL.to_s).to_f)
+        ENV.fetch("WORKERS", "1").to_i, ENV.fetch("IDLE_TIMEOUT", "10").to_f,
+        ENV.fetch("MAX_BODY", MAX_BODY.to_s).to_i, Road::SPOOL_AT,
+        ENV.fetch("SHUTDOWN_TIMEOUT", SHUTDOWN_TIMEOUT.to_s).to_f,
+        ENV.fetch("THREADS", "0").to_i, ENV.fetch("QUEUE_LIMIT", "0").to_i,
+        ENV.fetch("WRITE_TIMEOUT", WRITE_STALL.to_s).to_f)
     end
 
     def initialize(handler, host, port, workers, idle_timeout = 10.0, max_body = MAX_BODY, spool_at = Road::SPOOL_AT,
                    shutdown_timeout = SHUTDOWN_TIMEOUT, threads = 0, queue_limit = 0, write_timeout = WRITE_STALL)
       raise ArgumentError, "THREADS must be a non-negative Integer" unless threads.is_a?(Integer) && threads >= 0
-      if threads > 0 && !Server.threaded_supported?
-        raise ArgumentError, "THREADS=#{threads} requires `require \"road/threads\"`"
-      end
+      raise ArgumentError, "THREADS=#{threads} requires `require \"road/threads\"`" if threads > 0 && !Server.threaded_supported?
       # Another handler may keep a response's file on itself, where threads would mix them up.
       raise ArgumentError, "THREADS=#{threads} needs an app's handler (App.handler)" if threads > 0 && !handler.is_a?(Road::Router)
+
       @handler = handler
       @want_peer = handler.is_a?(Road::Router) && handler.wants_remote_addr?
       handler.server_max_body = max_body if handler.is_a?(Road::Router)
@@ -249,7 +262,15 @@ class Road
       plimit = MAX_PIPELINE_BUF if plimit > MAX_PIPELINE_BUF
       @pipeline_limit = plimit
       @threads = threads
-      @queue_limit = queue_limit > 0 ? queue_limit : (threads > 0 ? (threads * 32 > 256 ? threads * 32 : 256) : 0)
+      @queue_limit = if queue_limit > 0
+                       queue_limit
+                     else
+                       (if threads > 0
+                          threads * 32 > 256 ? threads * 32 : 256
+                        else
+                          0
+                        end)
+                     end
       @jobs = []
       @cached_gets = []
       @peers = {} # fd => client IP (or "" when unknown), cached for the connection's life
@@ -289,7 +310,7 @@ class Road
       @out_of_files = false # said once
       @broken_lookups = {} # cached_get prefixes whose lookup raised, already reported
       @accept_since = 0.0 # when this worker first left a waiting connection to another
-      @counts = nil     # WorkerCounts, when forked workers share connections evenly
+      @counts = nil # WorkerCounts, when forked workers share connections evenly
       @worker_index = 0
       @counted = 0
     end
@@ -323,6 +344,7 @@ class Road
     # kept pages this way.
     def cached_get(prefix, &lookup)
       raise ArgumentError, "cached_get needs a lookup" unless lookup
+
       @cached_gets << CachedGet.new(prefix, lookup)
       self
     end
@@ -370,7 +392,7 @@ class Road
       def run
         @block.call
       rescue StandardError => e
-        $stderr.puts "job every #{@seconds}s: #{e.message} (#{e.class})"
+        warn "job every #{@seconds}s: #{e.message} (#{e.class})"
       ensure
         @due = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @seconds
       end
@@ -406,7 +428,11 @@ class Road
       def close = @io.close
 
       def discard
-        @io.close rescue nil
+        begin
+          @io.close
+        rescue StandardError
+          nil
+        end
         File.delete(@path) if File.exist?(@path)
       end
     end
@@ -425,15 +451,18 @@ class Road
       def self.parse_size_line(line)
         len = line.bytesize
         return -1 if len == 0
+
         semi = line.index(";")
         if semi
           return -1 unless valid_chunk_ext?(line, semi)
+
           end_hex = semi
           end_hex -= 1 while end_hex > 0 && ((b = line.getbyte(end_hex - 1)) == 32 || b == 9)
         else
           end_hex = len
         end
         return -1 if end_hex == 0 || end_hex > MAX_HEX_DIGITS
+
         val = 0
         i = 0
         while i < end_hex
@@ -459,17 +488,20 @@ class Road
         while pos < len
           pos += 1 while pos < len && ((b = line.getbyte(pos)) == 32 || b == 9)
           return false if pos >= len || line.getbyte(pos) != 59 # ";"
+
           pos += 1
           pos += 1 while pos < len && ((b = line.getbyte(pos)) == 32 || b == 9)
           name_start = pos
           pos += 1 while pos < len && Server.tchar?(line.getbyte(pos))
           return false if pos == name_start
+
           after_name = pos
           pos += 1 while pos < len && ((b = line.getbyte(pos)) == 32 || b == 9)
           if pos < len && line.getbyte(pos) == 61 # "="
             pos += 1
             pos += 1 while pos < len && ((b = line.getbyte(pos)) == 32 || b == 9)
             return false if pos >= len
+
             if line.getbyte(pos) == 34 # '"'
               pos += 1
               closed = false
@@ -481,8 +513,10 @@ class Road
                   break
                 elsif b == 92 # "\\"
                   return false if pos >= len
+
                   eb = line.getbyte(pos)
                   return false unless eb == 9 || (eb >= 32 && eb <= 126) || eb >= 128
+
                   pos += 1
                 else
                   return false unless b == 9 || (b >= 32 && b <= 126) || b >= 128
@@ -536,16 +570,19 @@ class Road
             nxt = read_line_step(bytes, pos, len, MAX_CHUNK_LINE)
             return "" if nxt == -1
             return fail_with(BAD_REQUEST) if nxt == -2
+
             pos = nxt
             size = ChunkedBody.parse_size_line(@line)
             @line.clear
             return fail_with(BAD_REQUEST) if size < 0
+
             if size == 0
               @state = 4
               @pending_cr = false
               @trailer_bytes = 0
             else
               return fail_with(BODY_TOO_LARGE) if size > @limit - @total
+
               @chunk_left = size
               @state = 1
             end
@@ -560,10 +597,12 @@ class Road
             @state = 2 if @chunk_left == 0
           elsif @state == 2
             return fail_with(BAD_REQUEST) unless bytes.getbyte(pos) == 13
+
             pos += 1
             @state = 3
           elsif @state == 3
             return fail_with(BAD_REQUEST) unless bytes.getbyte(pos) == 10
+
             pos += 1
             @state = 0
             @line.clear
@@ -573,6 +612,7 @@ class Road
             nxt = read_line_step(bytes, pos, len, budget)
             return "" if nxt == -1
             return fail_with(BAD_REQUEST) if nxt == -2
+
             pos = nxt
             if @line.empty?
               @state = 5
@@ -580,26 +620,32 @@ class Road
               @trailer_bytes += @line.bytesize + 2
               return fail_with(BAD_REQUEST) if @trailer_bytes > MAX_HEAD
               return fail_with(BAD_REQUEST) unless Server.valid_field_line?(@line)
+
               @line.clear
             end
           end
         end
         return "" if @state != 5 || pos >= len
+
         bytes.byteslice(pos, len - pos)
       end
 
       def close
         io = @io
-        if io
-          io.close
-          @io = nil
-        end
+        return unless io
+
+        io.close
+        @io = nil
       end
 
       def discard
         io = @io
         if io
-          io.close rescue nil
+          begin
+            io.close
+          rescue StandardError
+            nil
+          end
           @io = nil
         end
         path = @path
@@ -635,6 +681,7 @@ class Road
       def read_line_step(bytes, pos, len, max_len)
         if @pending_cr
           return -2 unless bytes.getbyte(pos) == 10
+
           @pending_cr = false
           return pos + 1
         end
@@ -643,18 +690,22 @@ class Road
         if cr.nil? && lf.nil?
           add = len - pos
           return -2 if @line.bytesize + add > max_len
+
           @line << (pos == 0 ? bytes : bytes.byteslice(pos, add))
           return -1
         end
         return -2 if lf && (cr.nil? || lf < cr)
+
         add = cr - pos
         return -2 if @line.bytesize + add > max_len
+
         @line << bytes.byteslice(pos, add) if add > 0
         if cr + 1 == len
           @pending_cr = true
           return -1
         end
         return -2 unless bytes.getbyte(cr + 1) == 10
+
         cr + 2
       end
     end
@@ -681,6 +732,7 @@ class Road
       # of it that went out before this outbox existed.
       def push(bytes, sent = 0)
         return if bytes.bytesize == sent
+
         @offset = sent if @chunks.empty?
         @chunks << bytes
         @buffered += bytes.bytesize - sent
@@ -689,6 +741,7 @@ class Road
       # Queues a WebSocket or SSE frame; false when the reader is too far behind.
       def append(bytes, sent = 0)
         return false if @buffered + bytes.bytesize - sent > MAX_BUFFER
+
         push(bytes, sent)
         true
       end
@@ -700,6 +753,7 @@ class Road
           if @chunks.empty?
             file = @file
             return :done unless file
+
             chunk = file.read
             if chunk.nil?
               @file = nil
@@ -711,10 +765,15 @@ class Road
           left = head.bytesize - @offset
           # A slice at a time: copying all that is left on every write would cost
           # gigabytes for a large response.
-          part = @offset == 0 && left <= SLICE ? head : head.byteslice(@offset, left < SLICE ? left : SLICE)
+          part = if @offset == 0 && left <= SLICE
+                   head
+                 else
+                   head.byteslice(@offset, left < SLICE ? left : SLICE)
+                 end
           n = net.try_write(fd, part)
           return :closed if n < 0
           return :more if n == 0
+
           @since = now
           @buffered -= n
           @offset += n
@@ -782,15 +841,17 @@ class Road
             return reject(fd, out, err)
           end
           return buf unless spool.done?
+
           @spools.delete(fd)
           spool.close
           @parsed = ParsedRequest.new(spool.method, spool.target, spool.headers, spool.body, spool.path,
-                                      Server.close_requested?(spool.headers), spool.version)
+            Server.close_requested?(spool.headers), spool.version)
           return buf
         end
         head_end = buf.index("\r\n\r\n")
         if head_end.nil?
           return reject(fd, out, BAD_REQUEST) if Server.bare_lf?(buf)
+
           return buf.bytesize > MAX_HEAD ? reject(fd, out, HEAD_TOO_LARGE) : buf
         end
         return reject(fd, out, HEAD_TOO_LARGE) if head_end > MAX_HEAD
@@ -798,9 +859,10 @@ class Road
         line_end = buf.index("\r\n")
         request_line = buf.byteslice(0, line_end)
         return reject(fd, out, BAD_REQUEST) if request_line.include?("\n") || request_line.include?("\r")
+
         method, target, version = request_line.split(" ", 3)
         if method.nil? || target.nil? || version.nil? || method.empty? || target.empty? ||
-           !version.match?(/\AHTTP\/\d+\.\d+\z/)
+           !version.match?(%r{\AHTTP/\d+\.\d+\z})
           return reject(fd, out, BAD_REQUEST)
         end
 
@@ -863,6 +925,7 @@ class Road
         buf = parse_one(fd, buf, out)
         req = @parsed
         return buf if req.nil?
+
         @parsed = nil
         unless @cached_gets.empty?
           reply = cached_reply(req, peer_for(@net, fd))
@@ -959,7 +1022,7 @@ class Road
       @events = nil
       if ok && events
         conn = Road::Events::Connection.new(ServerWriter.new(self, net), fd, events, chunked: @events_chunked,
-                                            keep_alive: @events_keep_alive, last_event_id: @events_last_id)
+          keep_alive: @events_keep_alive, last_event_id: @events_last_id)
         @sse[fd] = conn
         conn.open
         conn.close if @stopping && !conn.closed?
@@ -967,10 +1030,10 @@ class Road
         return conn.closed? && !@writers.key?(fd) ? nil : ""
       end
       ok ? rest : nil
-    rescue StandardError => error
-      raise error unless @websockets.key?(fd)
+    rescue StandardError => e
+      raise e unless @websockets.key?(fd)
 
-      warn "websocket: #{error.class}: #{error.message}"
+      warn "websocket: #{e.class}: #{e.message}"
       nil
     end
 
@@ -981,19 +1044,21 @@ class Road
       out = Road::StreamWriter.new(->(bytes) { write_stream_chunk(net, fd, bytes, chunked) })
       block.call(out)
       return true unless chunked
+
       if @stopping
         left = @stop_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
         return false if left <= 0
+
         net.write_wait = left
       end
       net.write(fd, "0\r\n\r\n")
     rescue Road::StreamClosed
       false
-    rescue Road::Halt => error
-      $stderr.puts "stream: halt after headers sent (#{error.message})"
+    rescue Road::Halt => e
+      warn "stream: halt after headers sent (#{e.message})"
       false
-    rescue StandardError => error
-      $stderr.puts "stream: #{error.message} (#{error.class})"
+    rescue StandardError => e
+      warn "stream: #{e.message} (#{e.class})"
       false
     end
 
@@ -1001,6 +1066,7 @@ class Road
       if @stopping
         left = @stop_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
         return false if left <= 0
+
         net.write_wait = left
       end
       if chunked
@@ -1029,6 +1095,7 @@ class Road
     def active_peer
       fd = @active_fd
       return nil if fd < 0
+
       lookup_peer(@net, fd)
     end
 
@@ -1036,6 +1103,7 @@ class Road
     # @rbs return: String?
     def peer_for(net, fd)
       return nil unless @want_peer
+
       lookup_peer(net, fd)
     end
 
@@ -1071,6 +1139,7 @@ class Road
         n = net.try_write(fd, bytes)
         return false if n < 0
         return true if n == bytes.bytesize
+
         writer = Outbox.new(now)
         writer.push(bytes, n)
         writer.close_after = close_after
@@ -1106,14 +1175,17 @@ class Road
     # @rbs str: String
     def write_nonblock(net, fd, str)
       return true if str.empty?
+
       now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       writer = @writers[fd]
       if writer.nil?
         n = net.try_write(fd, str)
         return false if n < 0
         return true if n == str.bytesize
+
         writer = Outbox.new(now)
         return false unless writer.append(str, n)
+
         @writers[fd] = writer
         net.watch_write(fd)
         return true
@@ -1127,17 +1199,23 @@ class Road
     def flush_outbox(net, seen, fd, now)
       writer = @writers[fd]
       return :more unless writer
+
       state = writer.flush(net, fd, now)
       return :close if state == :closed
+
       seen[fd] = writer.since if seen.key?(fd) && writer.since > seen[fd]
       return :more if state == :more
+
       @writers.delete(fd)
       net.unwatch_write(fd)
       return :close if writer.close_after
+
       socket = @websockets[fd]
       return socket.closed? ? :close : :ws_open if socket
+
       sse = @sse[fd]
       return sse.closed? ? :close : :ws_open if sse
+
       :drained
     end
 
@@ -1149,6 +1227,7 @@ class Road
         return
       end
       return unless outcome == :drained
+
       pending = bufs[fd]
       if pending && !pending.empty?
         rest = serve_bytes(net, fd, pending, now)
@@ -1167,6 +1246,7 @@ class Road
     # before closing, as after shutdown(SHUT_WR).
     def half_close(net, fd)
       return if @half_closed.key?(fd)
+
       @half_closed[fd] = true
       net.unwatch_read(fd)
     end
@@ -1187,11 +1267,13 @@ class Road
     def accept_quota(open, now)
       counts = @counts
       return ACCEPT_BATCH if counts.nil?
+
       share = open / 8
       spare = counts.fewest(@worker_index) + share - open
       if spare < 0
         @accept_since = now if @accept_since == 0.0
         return 0 if now - @accept_since < ACCEPT_PATIENCE
+
         return share + 1
       end
       @accept_since = 0.0
@@ -1205,6 +1287,7 @@ class Road
     # @rbs fd: Integer
     def linger(net, fd)
       return net.close(fd) unless net.finish(fd)
+
       now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       @lingering[fd] = now
       @linger_until[fd] = now + LINGER
@@ -1216,6 +1299,7 @@ class Road
         chunk = net.read(fd)
         return stop_lingering(net, fd) if chunk.nil?
         return if chunk == ""
+
         @lingering[fd] = now
       end
     end
@@ -1230,6 +1314,7 @@ class Road
     # Closes the lingering connections whose time is up, or all of them.
     def sweep_lingering(net, now, all = false)
       return if @lingering.empty?
+
       idle = @idle_timeout < LINGER_IDLE ? @idle_timeout : LINGER_IDLE
       done = @lingering.keys.select { |fd| all || now >= @linger_until[fd] || now - @lingering[fd] >= idle }
       done.each { |fd| stop_lingering(net, fd) }
@@ -1251,6 +1336,7 @@ class Road
     # Tells the other workers how many connections this one has, when that changed.
     def share_count(open)
       return if open == @counted
+
       @counted = open
       @counts&.set(@worker_index, open)
     end
@@ -1259,11 +1345,11 @@ class Road
     # ready ones, so an idle keep-alive socket costs no read attempt.
     # Wakes at least once a second to close connections idle past @idle_timeout.
     def event_loop(server)
-      if RUBY_ENGINE == "spinel"
-        net = Road::NativeTransport.new
-      else
-        net = Road.socket_transport
-      end
+      net = if RUBY_ENGINE == "spinel"
+              Road::NativeTransport.new
+            else
+              Road.socket_transport
+            end
       net.listen(server, @counts.nil?)
       net.write_wait = @write_timeout
       net.watch(@inbox) if @inbox >= 0
@@ -1300,9 +1386,7 @@ class Road
           next_sweep = now + tick
         end
         writable = net.writable
-        unless writable.empty?
-          writable.each { |fd| flush_writer(net, bufs, seen, fd, now) }
-        end
+        writable.each { |fd| flush_writer(net, bufs, seen, fd, now) } unless writable.empty?
         ready.each do |fd|
           if fd == @inbox
             read_inbox(net)
@@ -1318,6 +1402,7 @@ class Road
               client = net.accept
               out_of_files(ready.length == 1) if client == -2
               break if client < 0
+
               @peers.delete(client)
               bufs[client] = ""
               seen[client] = now
@@ -1332,6 +1417,7 @@ class Road
           seen[fd] = now
           chunk = net.read(fd)
           next if chunk == ""
+
           if chunk.nil? && @writers.key?(fd) && !@websockets.key?(fd) && !@sse.key?(fd)
             half_close(net, fd)
             next
@@ -1375,10 +1461,11 @@ class Road
       while true
         packet = net.read(@inbox)
         break if packet.nil? || packet == ""
+
         Road::BROADCAST.receive(packet.dup)
       end
-    rescue StandardError => error
-      warn "broadcast: #{error.class}: #{error.message}"
+    rescue StandardError => e
+      warn "broadcast: #{e.class}: #{e.message}"
     end
 
     # Calls the handlers whose tick or keep-alive is due, then finds the next one.
@@ -1387,11 +1474,12 @@ class Road
       @websockets.values.each do |socket|
         due = socket.tick_due
         next if due < 0
+
         if due <= now
           begin
             socket.tick(now)
-          rescue StandardError => error
-            warn "websocket tick: #{error.class}: #{error.message}"
+          rescue StandardError => e
+            warn "websocket tick: #{e.class}: #{e.message}"
           end
           due = socket.tick_due
         end
@@ -1400,6 +1488,7 @@ class Road
       @sse.values.each do |conn|
         due = conn.tick_due
         next if due < 0
+
         if due <= now
           conn.tick(now)
           due = conn.tick_due
@@ -1438,7 +1527,11 @@ class Road
     # Connections in the middle of a request stay until it is answered or the deadline passes.
     def begin_stop(net, server, bufs, seen)
       net.unlisten
-      server.close rescue nil
+      begin
+        server.close
+      rescue StandardError
+        nil
+      end
       net.write_wait = @shutdown_timeout
       idle = []
       bufs.each { |fd, buf| idle << fd if stop_connection_idle?(fd, buf) }
@@ -1456,8 +1549,8 @@ class Road
       socket.receive(chunk)
       note_tick(socket)
       socket.closed? ? nil : ""
-    rescue StandardError => error
-      warn "websocket: #{error.class}: #{error.message}"
+    rescue StandardError => e
+      warn "websocket: #{e.class}: #{e.message}"
       nil
     end
 
@@ -1478,8 +1571,8 @@ class Road
       lingers ? linger(net, fd) : net.close(fd)
       socket&.disconnected
       sse&.disconnected
-    rescue StandardError => error
-      warn "websocket close: #{error.class}: #{error.message}"
+    rescue StandardError => e
+      warn "websocket close: #{e.class}: #{e.message}"
     end
 
     # True when fd has stalled on a write for @write_timeout seconds, expired as a
@@ -1490,10 +1583,13 @@ class Road
     def connection_expired?(fd, last, now)
       writer = @writers[fd]
       return true if writer && now - writer.since >= @write_timeout
+
       socket = @websockets[fd]
       return socket.expired?(now, last) if socket
+
       sse = @sse[fd]
       return sse.expired?(now, last) if sse
+
       now - last >= @idle_timeout
     end
 
@@ -1514,7 +1610,7 @@ class Road
     def run
       server = TCPServer.new(@host, @port)
       server.listen(BACKLOG)
-      $stdout.puts "listening on #{@host}:#{@port} workers=#{@workers}#{@threads > 0 ? " threads=#{@threads}" : ""} engine=#{RUBY_ENGINE}"
+      $stdout.puts "listening on #{@host}:#{@port} workers=#{@workers}#{" threads=#{@threads}" if @threads > 0} engine=#{RUBY_ENGINE}"
       $stdout.flush
       if @workers > 1 || !@jobs.empty?
         pids = []
@@ -1539,9 +1635,18 @@ class Road
     # second after the deadline; a child still running then is killed. Exits 0.
     def stop_children(server, pids)
       return if @stopping
+
       @stopping = true
-      server.close rescue nil
-      pids.each { |pid| Process.kill("TERM", pid) rescue nil }
+      begin
+        server.close
+      rescue StandardError
+        nil
+      end
+      pids.each do |pid|
+        Process.kill("TERM", pid)
+      rescue StandardError
+        nil
+      end
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @shutdown_timeout + 1.0
       live = pids.dup
       until live.empty? || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
@@ -1549,9 +1654,17 @@ class Road
         sleep 0.02 unless live.empty?
       end
       live.each do |pid|
-        $stderr.puts "process #{pid} still running #{@shutdown_timeout + 1.0} s after SIGTERM; killing it"
-        Process.kill("KILL", pid) rescue nil
-        Process.wait(pid) rescue nil
+        warn "process #{pid} still running #{@shutdown_timeout + 1.0} s after SIGTERM; killing it"
+        begin
+          Process.kill("KILL", pid)
+        rescue StandardError
+          nil
+        end
+        begin
+          Process.wait(pid)
+        rescue StandardError
+          nil
+        end
       end
       exit 0
     end
@@ -1569,8 +1682,9 @@ class Road
         pid, status = Process.wait2
         i = pids.index(pid)
         next if i.nil?
+
         how = status.exitstatus.nil? ? "on a signal" : "with status #{status.exitstatus}"
-        $stderr.puts "worker #{pid} exited #{how}; starting another"
+        warn "worker #{pid} exited #{how}; starting another"
         sleep 1
         pids[i] = i < @workers ? fork { worker(server, i) } : fork { work_jobs(server) }
       end
@@ -1613,21 +1727,18 @@ class Road
       end
     end
 
-    def threaded_event_loop(_server)
-      raise ArgumentError, "THREADS=#{@threads} requires `require \"road/threads\"`"
-    end
+    def threaded_event_loop(_server) = raise ArgumentError, "THREADS=#{@threads} requires `require \"road/threads\"`"
 
     # True in a forked process whose parent has died (SIGKILL, an OOM kill): it would
     # otherwise keep serving on the port with no one to stop it. It then stops as at
     # SIGTERM. Checked once a tick (at most a second) in workers, every 50 ms in jobs.
-    def orphaned?
-      @parent != 0 && Process.ppid != @parent
-    end
+    def orphaned? = @parent != 0 && Process.ppid != @parent
 
     # A repeated SIGTERM changes nothing: systemd's default KillMode=control-group sends one
     # to every process of the unit, and the parent passes on another.
     def stop_gracefully
       return if @stopping
+
       @stop_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @shutdown_timeout
       @stopping = true
       @net&.wake(@stop_at)

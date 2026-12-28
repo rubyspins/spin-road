@@ -29,7 +29,7 @@ class Road
 
     def open(action, method: "post", multipart: false, attrs: nil)
       m = method.to_s.downcase
-      out = +"<form method=\"#{Road.h(m)}\" action=\"#{Road.h(action)}\""
+      out = "<form method=\"#{Road.h(m)}\" action=\"#{Road.h(action)}\""
       out << ' enctype="multipart/form-data"' if multipart
       append_attrs(out, attrs)
       out << ">"
@@ -46,7 +46,7 @@ class Road
     def close = "</form>"
 
     def form(action, method: "post", multipart: false, attrs: nil)
-      out = open(action, method: method, multipart: multipart, attrs: attrs)
+      out = open(action, method:, multipart:, attrs:)
       out << yield(self).to_s if block_given?
       out << "</form>"
     end
@@ -63,8 +63,10 @@ class Road
 
     def error_for(name)
       return nil unless @errors.is_a?(Hash)
+
       msg = @errors[name.to_s]
       return nil if msg.nil?
+
       if msg.is_a?(Array)
         msg.empty? ? nil : msg.map(&:to_s).join(", ")
       else
@@ -76,6 +78,7 @@ class Road
     def error_tag(name, css_class: "error")
       msg = error_for(name)
       return "" if msg.nil?
+
       %(<p class="#{Road.h(css_class)}" role="alert">#{Road.h(msg)}</p>)
     end
 
@@ -93,14 +96,15 @@ class Road
         end
       end
       return "" if list.empty?
-      out = +%(<ul class="#{Road.h(css_class)}" role="alert">)
+
+      out = %(<ul class="#{Road.h(css_class)}" role="alert">)
       list.each { |e| out << "<li>#{Road.h(e)}</li>" }
       out << "</ul>"
     end
 
     def label(name, text, for_id: nil, attrs: nil)
       id = for_id || field_id(name)
-      out = +%(<label for="#{Road.h(id)}")
+      out = %(<label for="#{Road.h(id)}")
       append_attrs(out, attrs)
       out << ">#{Road.h(text)}</label>"
     end
@@ -109,7 +113,7 @@ class Road
               min: nil, max: nil, maxlength: nil, accept: nil, autocomplete: nil, attrs: nil)
       t = type.to_s
       fid = id || field_id(name)
-      out = +%(<input type="#{Road.h(t)}" id="#{Road.h(fid)}" name="#{Road.h(name)}")
+      out = %(<input type="#{Road.h(t)}" id="#{Road.h(fid)}" name="#{Road.h(name)}")
       if t != "file"
         val = if !value.nil?
                 value.to_s
@@ -135,7 +139,7 @@ class Road
     def textarea(name, id: nil, value: nil, rows: nil, placeholder: nil, required: false, attrs: nil)
       fid = id || field_id(name)
       val = value.nil? ? self.value(name) : value.to_s
-      out = +%(<textarea id="#{Road.h(fid)}" name="#{Road.h(name)}")
+      out = %(<textarea id="#{Road.h(fid)}" name="#{Road.h(name)}")
       out << %( rows="#{Road.h(rows)}") unless rows.nil?
       out << %( placeholder="#{Road.h(placeholder)}") unless placeholder.nil?
       out << " required" if required
@@ -146,8 +150,8 @@ class Road
 
     def select(name, options, id: nil, selected: nil, required: false, attrs: nil)
       fid = id || field_id(name)
-      chosen = selected.nil? ? self.value(name) : selected.to_s
-      out = +%(<select id="#{Road.h(fid)}" name="#{Road.h(name)}")
+      chosen = selected.nil? ? value(name) : selected.to_s
+      out = %(<select id="#{Road.h(fid)}" name="#{Road.h(name)}")
       out << " required" if required
       out << ' aria-invalid="true"' if error_for(name)
       append_attrs(out, attrs)
@@ -164,7 +168,7 @@ class Road
     def checkbox(name, value: "1", checked: nil, id: nil, attrs: nil)
       fid = id || field_id(name)
       is_checked = checked.nil? ? (self.value(name) == value.to_s) : checked
-      out = +%(<input type="checkbox" id="#{Road.h(fid)}" name="#{Road.h(name)}" value="#{Road.h(value)}")
+      out = %(<input type="checkbox" id="#{Road.h(fid)}" name="#{Road.h(name)}" value="#{Road.h(value)}")
       out << " checked" if is_checked
       out << ' aria-invalid="true"' if error_for(name)
       append_attrs(out, attrs)
@@ -177,12 +181,12 @@ class Road
       err = error_tag(name)
       cls = err.empty? ? "field" : "field field-error"
       control = if type.to_s == "textarea"
-                  textarea(name, id: fid, value: value, rows: rows, placeholder: placeholder,
-                                 required: required, attrs: attrs)
+                  textarea(name, id: fid, value:, rows:, placeholder:,
+                    required:, attrs:)
                 else
-                  input(name, type: type, id: fid, value: value, required: required,
-                              placeholder: placeholder, min: min, max: max, maxlength: maxlength,
-                              accept: accept, autocomplete: autocomplete, attrs: attrs)
+                  input(name, type:, id: fid, value:, required:,
+                    placeholder:, min:, max:, maxlength:,
+                    accept:, autocomplete:, attrs:)
                 end
       %(<div class="#{cls}">#{label(name, label_text, for_id: fid)}#{control}#{err}</div>)
     end
@@ -197,25 +201,31 @@ class Road
 
     def append_attrs(out, attrs)
       return if attrs.nil? || attrs.empty?
+
       attrs.each do |k, v|
         key = k.to_s
         raise ArgumentError, "invalid HTML attribute name: #{key.inspect}" unless ATTR_NAME.match?(key)
         next if v.nil? || v == false
-        if v == true
-          out << " #{key}"
-        else
-          out << %( #{key}="#{Road.h(v)}")
-        end
+
+        out << if v == true
+                 " #{key}"
+               else
+                 %( #{key}="#{Road.h(v)}")
+               end
       end
     end
   end
 
   class << self
     def form_for(values: nil, errors: {}, csrf: nil, csrf_token: nil, prefix: nil)
-      vals = values.nil? ? (request_method == "GET" ? {} : form) : values
+      vals = if values.nil?
+               request_method == "GET" ? {} : form
+             else
+               values
+             end
       token = csrf_token
       token = Road.current_csrf_token if token.nil? && csrf.nil?
-      Form.new(values: vals, errors: errors, csrf: csrf, csrf_token: token, prefix: prefix)
+      Form.new(values: vals, errors:, csrf:, csrf_token: token, prefix:)
     end
   end
 end

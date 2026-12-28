@@ -16,7 +16,7 @@ end
 
 class DemoCable < Road::Cable::Connection
   def initialize(token, ping_seconds: 0.1)
-    super(ping_seconds: ping_seconds)
+    super(ping_seconds:)
     @token = token
     @alive = true
   end
@@ -71,15 +71,11 @@ class DemoCable < Road::Cable::Connection
     end
   end
 
-  def unsubscribed(subscription)
-    LEFT << subscription.channel
-  end
+  def unsubscribed(subscription) = LEFT << subscription.channel
 end
 
 class DefaultCable < Road::Cable::Connection
-  def initialize
-    super()
-  end
+  def initialize = super
 
   private
 

@@ -8,7 +8,7 @@ class DefaultApp < Road
 end
 
 class OverrideApp < Road
-  UNSAFE = ["POST", "PUT", "PATCH", "DELETE"].freeze
+  UNSAFE = %w[POST PUT PATCH DELETE].freeze
 
   method_override
   tick = 0.0
@@ -16,9 +16,7 @@ class OverrideApp < Road
 
   before do
     site = header("sec-fetch-site").to_s
-    if UNSAFE.include?(request_method) && !["", "same-origin", "same-site"].include?(site)
-      halt 422, "cross_site #{request_method}"
-    end
+    halt 422, "cross_site #{request_method}" if UNSAFE.include?(request_method) && !["", "same-origin", "same-site"].include?(site)
     set_header("x-trace", "before:#{request_method}")
   end
 
