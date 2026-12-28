@@ -246,6 +246,7 @@ Road::Password.refuse(password)                   # no such account: false, afte
 PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP's figure for this algorithm), a random salt
 per password, and a string that names its scheme and cost: `needs_rehash?` is true for
 older costs and other schemes, so an app can raise the cost and upgrade each record at
-its next successful login. An app with its own older format verifies that itself, only
+its next successful login. For accounts from a Rails app, `road/bcrypt`
+[checks their digests too](authentication.md#coming-from-rails). An app with its own older format verifies that itself, only
 when `Road::Password.parse(stored)` is nil, and then stores `digest(password)`. Measured
 on an M1 Max, one verify costs about 69 ms on CRuby and 146 ms natively, per login.
