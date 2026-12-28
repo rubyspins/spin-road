@@ -133,10 +133,10 @@ def compile_probe(source, name, flags = ["--strict-require", "-I", ROOT / "lib",
   args = [SPIN / "bin/spinel", *flags, source, "-o", binary]
   # Hosted Linux runners vary widely in speed, so any probe can pass 30s there; so can a
   # Linux VM on a laptop (PROBE_COMPILE_SECONDS). The isolation probe took 59.7s there at
-  # Spinel befde675d and 60.1s at a4164a094, so hosted Linux gets 90s. Keep the runtime
-  # deadline unchanged.
+  # Spinel befde675d and 60.1s at a4164a094, and passed 90s on slow runners at 1a2e31e8d,
+  # so hosted Linux gets 150s. Keep the runtime deadline unchanged.
   hosted_linux = ENV["GITHUB_ACTIONS"] == "true" && ENV["RUNNER_OS"] == "Linux"
-  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 90 : COMPILE_SECONDS })
+  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 150 : COMPILE_SECONDS })
   [binary, run(args, OUT / "#{name}.build.log", seconds)]
 end
 
