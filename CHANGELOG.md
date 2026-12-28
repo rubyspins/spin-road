@@ -10,8 +10,13 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `road generate authentication` adds accounts, with pages to sign up, sign in, sign out and change the password ([guide](docs/authentication.md)). `--no-sign-up` leaves out public sign-up.
+
 ### Changed
 
+- `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
 - `Road::Server` finds closed WebSocket and SSE connections without looking at the open ones, with and without `road/threads`. Before, every pass of the event loop asked each open connection whether it was closed.
 
 ### Fixed
