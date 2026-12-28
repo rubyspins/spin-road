@@ -56,7 +56,7 @@ and must bump MAJOR from 1.0.0.
   a failing test, and `road build` next to `road-build`. docs/road-cli.md holds a
   transcript.
 - `SPINEL_ROOT=... bin/guide-check` runs docs/guide.md from the installed packages
-  (spin-off v0.16.0): road new, a migration, views and `--check`,
+  (the spin-off that Road supports): road new, a migration, views and `--check`,
   `road test`, and one replay on Rack and native with a restart, against
   examples/guide/expected.txt.
 - `Road::SPINEL` in lib/road/version.rb is the Spinel revision a release is verified on;
