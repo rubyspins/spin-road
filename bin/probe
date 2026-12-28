@@ -33,6 +33,7 @@
 # Text is UTF-8 whatever the locale: CI and containers often run with LANG unset.
 Encoding.default_external = Encoding::UTF_8
 require "etc"
+require "fileutils"
 require "json"
 require "open3"
 require "pathname"
@@ -339,6 +340,21 @@ def parity(matrix)
   end
 end
 
+# road build with a real C package, copied to a directory with a space in its name. Only
+# the pinned compiler: bin/road-build refuses any other.
+def c_package(matrix)
+  dir = OUT / "c package"
+  dir.rmtree if dir.exist?
+  FileUtils.cp_r(ROOT / "probes/c_package", dir)
+  binary = dir / "answer app"
+  env = {"SPINEL_ROOT" => SPIN.to_s, "SPIN_NATIVE_CACHE" => (dir / "cache").to_s}
+  build = run([*bundled_ruby, ROOT / "bin/road-build", dir / "app/server.rb", "-o", binary], OUT / "c_package.build.log", 90, env)
+  matrix["native/c_package"] = {"build" => build, "status" => build["status"]}
+  return unless build["status"] == "pass"
+  result = verify([binary], "native-c_package", "42\n")
+  matrix["native/c_package"].update("run" => result, "status" => result["status"])
+end
+
 # Moves the edge checkout to upstream master and rebuilds the compiler; returns the revision.
 def update_edge
   unless (SPIN / ".git").exist?
@@ -410,6 +426,7 @@ def main
   matrix["meta/version"] = version_check
   matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
+  c_package(matrix) unless EDGE || RBS
   ruby_probes(matrix)
   stale_expected(matrix)
   puts JSON.pretty_generate(report)
