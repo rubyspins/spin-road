@@ -20,15 +20,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
 - String literals are frozen in every file on CRuby too, as they always are on Spinel.
 
+### Security
+
+- `road generate resource --html` no longer falls back to a session secret that anyone can read in Road's source. Without `SESSION_SECRET` the app now makes a random one at each start. **If you generated an app with an earlier version and run it without `SESSION_SECRET`, set it now:** anyone can forge its session cookies. Then remove the fallback from `app.rb`.
+
 ## [0.16.2] - 2026-12-28
 
 ### Changed
 
 - `Road::Server` finds closed WebSocket and SSE connections without looking at the open ones, with and without `road/threads`. Before, every pass of the event loop asked each open connection whether it was closed.
-
-### Security
-
-- `road generate resource --html` no longer falls back to a session secret that anyone can read in Road's source. Without `SESSION_SECRET` the app now makes a random one at each start. **If you generated an app with an earlier version and run it without `SESSION_SECRET`, set it now:** anyone can forge its session cookies. Then remove the fallback from `app.rb`.
 
 ### Fixed
 
