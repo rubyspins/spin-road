@@ -154,23 +154,22 @@ class Road
         C
 
         ffi_func :road_argon2_available, [], :int
-        ffi_func :road_argon2_derive, [:binstr, :long, :binstr, :long, :long, :long, :long, :long], :binstr, blocking: true
+        ffi_func :road_argon2_derive, %i[binstr long binstr long long long long long], :binstr, blocking: true
       end
 
       def self.available?
-        OpenSSL::Digest::SHA256.digest("") # ensure libcrypto stays linked under --as-needed
+        OpenSSL::Digest.digest("SHA256", "") # ensure libcrypto stays linked under --as-needed
         Native.road_argon2_available == 1
       end
 
-      def self.backend
-        available? ? :openssl : :none
-      end
+      def self.backend = available? ? :openssl : :none
 
       def self.derive(password, salt, memory_kib, iterations, parallelism, key_length)
-        OpenSSL::Digest::SHA256.digest("")
+        OpenSSL::Digest.digest("SHA256", "")
         out = Native.road_argon2_derive(password, password.bytesize, salt, salt.bytesize,
-                                        memory_kib, iterations, parallelism, key_length)
-        raise RuntimeError, "OpenSSL Argon2id derivation failed" if out.bytesize != key_length
+          memory_kib, iterations, parallelism, key_length)
+        raise "OpenSSL Argon2id derivation failed" if out.bytesize != key_length
+
         out
       end
     else
@@ -220,9 +219,7 @@ class Road
           nil
         end
 
-        def self.fn(handle, sym, args, ret)
-          Fiddle::Function.new(handle[sym], args, ret)
-        end
+        def self.fn(handle, sym, args, ret) = Fiddle::Function.new(handle[sym], args, ret)
 
         def initialize(fetch, kfree, cnew, cfree, derive, bnew, bfree, boct, bu32, bto, pfree, clear_err)
           @fetch = fetch
@@ -253,19 +250,20 @@ class Road
           kdf = @fetch.call(nil, "ARGON2ID", nil)
           if kdf.nil? || kdf.null?
             @clear_err&.call
-            raise RuntimeError, "OpenSSL ARGON2ID unavailable"
+            raise "OpenSSL ARGON2ID unavailable"
           end
           ctx = @cnew.call(kdf)
           @kfree.call(kdf)
           if ctx.nil? || ctx.null?
             @clear_err&.call
-            raise RuntimeError, "OpenSSL EVP_KDF_CTX_new failed"
+            raise "OpenSSL EVP_KDF_CTX_new failed"
           end
 
           params = nil
           begin
             bld = @bnew.call
-            raise RuntimeError, "OpenSSL OSSL_PARAM_BLD_new failed" if bld.nil? || bld.null?
+            raise "OpenSSL OSSL_PARAM_BLD_new failed" if bld.nil? || bld.null?
+
             begin
               ok = @boct.call(bld, "pass", password, password.bytesize) == 1 &&
                    @boct.call(bld, "salt", salt, salt.bytesize) == 1 &&
@@ -278,13 +276,13 @@ class Road
             ensure
               @bfree.call(bld)
             end
-            raise RuntimeError, "OpenSSL Argon2id parameters failed" if params.nil? || params.null?
+            raise "OpenSSL Argon2id parameters failed" if params.nil? || params.null?
 
             out = String.new("\0" * key_length, encoding: Encoding::BINARY)
             res = @derive.call(ctx, out, key_length, params)
             unless res == 1
               @clear_err&.call
-              raise RuntimeError, "OpenSSL Argon2id derivation failed"
+              raise "OpenSSL Argon2id derivation failed"
             end
             out
           ensure
@@ -298,6 +296,7 @@ class Road
         def self.detect
           require "argon2"
           return nil unless defined?(::Argon2::Ext) && ::Argon2::Ext.respond_to?(:argon2id_hash_raw)
+
           new
         rescue LoadError
           nil
@@ -309,10 +308,11 @@ class Road
           out = nil
           ::FFI::MemoryPointer.new(:char, key_length) do |buffer|
             ret = ::Argon2::Ext.argon2id_hash_raw(iterations, memory_kib, parallelism,
-                                                  password, password.bytesize,
-                                                  salt, salt.bytesize,
-                                                  buffer, key_length)
-            raise RuntimeError, "argon2 gem derivation failed (code #{ret})" unless ret == 0
+              password, password.bytesize,
+              salt, salt.bytesize,
+              buffer, key_length)
+            raise "argon2 gem derivation failed (code #{ret})" unless ret == 0
+
             out = buffer.read_string(key_length).b
           end
           out
@@ -326,8 +326,10 @@ class Road
 
       def self.resolve_backend
         return if @resolved
+
         @detect_lock.synchronize do
           return if @resolved
+
           @openssl_backend = OpenSSLBackend.detect
           @gem_backend = GemBackend.detect unless @openssl_backend
           @resolved = true
@@ -337,6 +339,7 @@ class Road
       def self.available?
         resolve_backend
         return @openssl_backend.available? if @openssl_backend
+
         !@gem_backend.nil?
       end
 
@@ -344,6 +347,7 @@ class Road
         resolve_backend
         return :openssl if @openssl_backend
         return :argon2_gem if @gem_backend
+
         :none
       end
 
@@ -351,7 +355,8 @@ class Road
         resolve_backend
         return @openssl_backend.derive(password, salt, memory_kib, iterations, parallelism, key_length) if @openssl_backend
         return @gem_backend.derive(password, salt, memory_kib, iterations, parallelism, key_length) if @gem_backend
-        raise RuntimeError, "Argon2id is unavailable"
+
+        raise "Argon2id is unavailable"
       end
     end
   end

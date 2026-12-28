@@ -18,19 +18,20 @@ Dir.mktmpdir do |dir|
 
   File.write(File.join(loc_dir, "en.json"), '{"greeting":"Hello, %{name}!","cart":{"items":{"one":"%{count} item","other":"%{count} items"}}}')
   File.write(File.join(loc_dir, "ja.json"), '{"greeting":"こんにちは、%{name}さん！","cart":{"items":{"other":"%{count}点"}}}')
-  File.write(File.join(loc_dir, "uk.json"), '{"greeting":"Привіт, %{name}!","cart":{"items":{"one":"%{count} товар","few":"%{count} товари","many":"%{count} товарів","other":"%{count} товару"}}}')
+  File.write(File.join(loc_dir, "uk.json"),
+    '{"greeting":"Привіт, %{name}!","cart":{"items":{"one":"%{count} товар","few":"%{count} товари","many":"%{count} товарів","other":"%{count} товару"}}}')
 
-  c, o, e = run_cmd(["--check", loc_dir, out_file])
+  c, _, e = run_cmd(["--check", loc_dir, out_file])
   puts "missing check: code=#{c} err=#{e.include?("does not exist")}"
 
-  c, o, e = run_cmd([loc_dir, out_file])
+  c, o, = run_cmd([loc_dir, out_file])
   puts "generate: code=#{c} out=#{o.include?("->")} has_uk=#{File.read(out_file, encoding: "UTF-8").include?("товарів")}"
 
-  c, o, e = run_cmd(["--check", loc_dir, out_file])
+  c, o, = run_cmd(["--check", loc_dir, out_file])
   puts "current check: code=#{c} out=#{o.include?("is current")}"
 
   File.write(File.join(loc_dir, "en.json"), '{"greeting":"Hi, %{name}!","cart":{"items":{"one":"%{count} item","other":"%{count} items"}}}')
-  c, o, e = run_cmd(["--check", loc_dir, out_file])
+  c, _, e = run_cmd(["--check", loc_dir, out_file])
   puts "stale check: code=#{c} names_en=#{e.include?("changed: en.json")}"
 
   # Validation refusals

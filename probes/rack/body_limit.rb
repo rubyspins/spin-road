@@ -11,16 +11,16 @@ class RackLimits < Road
   before { $runs += 1 }
 
   post "/upload", max_body: 3000 do
-    {bytes: body.bytesize}
+    { bytes: body.bytesize }
   end
 
   post "/other" do
-    {bytes: body.bytesize}
+    { bytes: body.bytesize }
   end
 end
 
 def call(path, body, length: body.bytesize)
-  env = {"REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => "", "rack.input" => StringIO.new(body)}
+  env = { "REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => "", "rack.input" => StringIO.new(body) }
   env["CONTENT_LENGTH"] = length.to_s if length
   before = $runs
   status, _headers, chunks = RackLimits.call(env)
@@ -29,6 +29,7 @@ end
 
 raise "untrusted size" unless call("/upload", "a" * 3001, length: 1) == "413  (route runs: 0)"
 raise "malformed size" unless call("/upload", "abc", length: "bad") == "400  (route runs: 0)"
+
 puts "exactly the limit: #{call("/upload", "a" * 3000)}"
 puts "one byte over: #{call("/upload", "a" * 3001)}"
 puts "stated length over, short body: #{call("/upload", "a" * 10, length: 5000)}"

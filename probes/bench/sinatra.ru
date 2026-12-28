@@ -5,7 +5,7 @@ require_relative "items"
 class SinatraBench < Sinatra::Base
   set :environment, :production
   set :logging, false
-  set :host_authorization, {permitted_hosts: []}
+  set :host_authorization, { permitted_hosts: [] }
 
   get "/up" do
     content_type "application/json"

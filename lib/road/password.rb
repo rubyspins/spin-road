@@ -83,6 +83,7 @@ class Road
     def self.use(algorithm, iterations: nil, memory: nil, parallelism: nil, max_concurrent: nil)
       if algorithm == :pbkdf2
         raise ArgumentError, "memory/parallelism/max_concurrent are only for :argon2id" if memory || parallelism || max_concurrent
+
         iter = iterations.nil? ? ITERATIONS : iterations
         validate_pbkdf2_iterations!(iter)
         @algorithm = :pbkdf2
@@ -94,9 +95,8 @@ class Road
         par = parallelism.nil? ? ARGON2_PARALLELISM : parallelism
         conc = max_concurrent.nil? ? ARGON2_MAX_CONCURRENT : max_concurrent
         validate_argon2_params!(mem, iter, par)
-        unless conc.is_a?(Integer) && conc >= 1
-          raise ArgumentError, "max_concurrent must be a positive Integer"
-        end
+        raise ArgumentError, "max_concurrent must be a positive Integer" unless conc.is_a?(Integer) && conc >= 1
+
         @algorithm = :argon2id
         @argon2_memory = mem
         @argon2_iterations = iter
@@ -110,17 +110,20 @@ class Road
 
     def self.check_argon2_available!(available = argon2_available?)
       return true if available
+
       raise UnsupportedError,
-            "Argon2id is unavailable: requires OpenSSL 3.2+ (EVP_KDF ARGON2ID, e.g. Debian 13 or Homebrew openssl@3) " \
-            "natively; on CRuby, OpenSSL 3.2+ with gem \"fiddle\" in the Gemfile (Ruby 4.0 no longer ships it by default) " \
-            "or gem \"argon2\""
+        "Argon2id is unavailable: requires OpenSSL 3.2+ (EVP_KDF ARGON2ID, e.g. Debian 13 or Homebrew openssl@3) " \
+        "natively; on CRuby, OpenSSL 3.2+ with gem \"fiddle\" in the Gemfile (Ruby 4.0 no longer ships it by default) " \
+        "or gem \"argon2\""
     end
 
     def self.digest(password, algorithm: nil, iterations: nil, memory: nil, parallelism: nil)
       raise ArgumentError, "password must be a non-empty String of at most #{MAX_PASSWORD_BYTES} bytes" unless usable?(password)
+
       algo = algorithm.nil? ? @algorithm : algorithm
       if algo == :pbkdf2
         raise ArgumentError, "memory/parallelism are only for :argon2id" if memory || parallelism
+
         iter = iterations.nil? ? @pbkdf2_iterations : iterations
         validate_pbkdf2_iterations!(iter)
         format_digest(password, SecureRandom.random_bytes(SALT_BYTES), iter)
@@ -139,15 +142,18 @@ class Road
     def self.verify(password, stored)
       return false unless usable?(password)
       return false unless stored.is_a?(String) && stored.bytesize <= MAX_STORED
+
       if stored.start_with?("$#{SCHEME}$")
         parsed = parse(stored)
         return false if parsed.nil?
+
         salt, iterations, = parsed
         Road.secure_compare(format_digest(password, salt, iterations), stored)
       elsif stored.start_with?("$#{ARGON2_SCHEME}$")
         parsed = parse_argon2id(stored)
         return false if parsed.nil?
         return false unless argon2_available?
+
         salt, mem, iter, par, expected_key = parsed
         derived = derive_argon2id(password, salt, mem, iter, par, expected_key.bytesize)
         Road.secure_compare(derived, expected_key)
@@ -173,6 +179,7 @@ class Road
         validate_argon2_params!(target_mem, target_iter, target_par)
         parsed = parse_argon2id(stored)
         return true if parsed.nil?
+
         _, mem, iter, par, = parsed
         mem < target_mem || iter < target_iter || par < target_par
       else
@@ -184,16 +191,21 @@ class Road
     # within the allowed bounds.
     def self.parse(stored)
       return nil unless stored.is_a?(String) && stored.bytesize <= MAX_STORED
+
       stored = stored.b
       parts = stored.split("$", -1)
       return nil unless parts.length == 5 && parts[0].empty? && parts[1] == SCHEME && parts[2].start_with?("i=")
+
       count = parts[2][2, parts[2].length - 2]
       return nil unless !count.empty? && count.length <= 8 && Road.digits?(count) && !count.start_with?("0")
+
       iterations = count.to_i
       return nil if iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS
+
       salt = Road.unbase64url(parts[3])
       key = Road.unbase64url(parts[4])
       return nil if salt.nil? || key.nil? || salt.bytesize != SALT_BYTES || key.bytesize != KEY_BYTES
+
       [salt, iterations, key]
     end
 
@@ -202,12 +214,14 @@ class Road
     # every bound before any derivation memory is allocated.
     def self.parse_argon2id(stored)
       return nil unless stored.is_a?(String) && stored.bytesize <= MAX_STORED
+
       raw = stored.b
       parts = raw.split("$", -1)
       return nil unless parts.length == 6 && parts[0].empty? && parts[1] == ARGON2_SCHEME && parts[2] == "v=#{ARGON2_VERSION}"
 
       params = parts[3].split(",", -1)
       return nil unless params.length == 3
+
       mem = parse_uint_param(params[0], "m=", 6)
       iter = parse_uint_param(params[1], "t=", 2)
       par = parse_uint_param(params[2], "p=", 2)
@@ -226,12 +240,10 @@ class Road
       [salt, mem, iter, par, key]
     end
 
-    def self.usable?(password)
-      password.is_a?(String) && !password.empty? && password.bytesize <= MAX_PASSWORD_BYTES
-    end
+    def self.usable?(password) = password.is_a?(String) && !password.empty? && password.bytesize <= MAX_PASSWORD_BYTES
 
     def self.format_digest(password, salt, iterations)
-      key = OpenSSL::KDF.pbkdf2_hmac(password, salt: salt, iterations: iterations, length: KEY_BYTES, hash: "SHA256")
+      key = OpenSSL::KDF.pbkdf2_hmac(password, salt:, iterations:, length: KEY_BYTES, hash: "SHA256")
       "$#{SCHEME}$i=#{iterations}$#{Road.base64url(salt)}$#{Road.base64url(key)}"
     end
 
@@ -247,16 +259,16 @@ class Road
     end
 
     # Standard RFC 4648 base64 without '=' padding (PHC string format).
-    def self.b64_encode(bytes)
-      [bytes].pack("m0").delete("=")
-    end
+    def self.b64_encode(bytes) = [bytes].pack("m0").delete("=")
 
     def self.b64_decode(str)
       return nil if str.empty? || (str.length % 4) == 1
-      return nil unless str.match?(/\A[A-Za-z0-9+\/]+\z/)
+      return nil unless str.match?(%r{\A[A-Za-z0-9+/]+\z})
+
       padded = str + ("=" * ((4 - (str.length % 4)) % 4))
       decoded = padded.unpack1("m0")
       return nil unless b64_encode(decoded) == str
+
       decoded
     rescue ArgumentError
       nil
@@ -264,13 +276,16 @@ class Road
 
     def self.parse_uint_param(part, prefix, max_digits)
       return nil unless part.start_with?(prefix)
+
       digits = part[prefix.length, part.length - prefix.length]
       return nil if digits.empty? || digits.length > max_digits || digits.start_with?("0") || !Road.digits?(digits)
+
       digits.to_i
     end
 
     def self.validate_pbkdf2_iterations!(iterations)
       return if iterations.is_a?(Integer) && iterations >= MIN_ITERATIONS && iterations <= MAX_ITERATIONS
+
       raise ArgumentError, "iterations must be an Integer from #{MIN_ITERATIONS} to #{MAX_ITERATIONS}"
     end
 
@@ -284,9 +299,9 @@ class Road
       unless parallelism.is_a?(Integer) && parallelism >= ARGON2_MIN_PARALLELISM && parallelism <= ARGON2_MAX_PARALLELISM
         raise ArgumentError, "parallelism must be an Integer from #{ARGON2_MIN_PARALLELISM} to #{ARGON2_MAX_PARALLELISM}"
       end
-      if memory < 8 * parallelism
-        raise ArgumentError, "memory (#{memory} KiB) must be at least 8 * parallelism (#{8 * parallelism} KiB)"
-      end
+      return unless memory < 8 * parallelism
+
+      raise ArgumentError, "memory (#{memory} KiB) must be at least 8 * parallelism (#{8 * parallelism} KiB)"
     end
   end
 end

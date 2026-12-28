@@ -3,7 +3,7 @@ require_relative "../../lib/road"
 class CookieDomainApp < Road
   get "/login" do
     set_cookie "session", "a b;=雪", domain: ".example.test", path: "/app",
-                                  max_age: 60, same_site: "None", secure: true
+      max_age: 60, same_site: "None", secure: true
     set_cookie "callback", "pending", path: "/auth"
     text "login"
   end
@@ -32,11 +32,9 @@ class CookieDomainApp < Road
      "example.test:443", " example.test", "example.test ", "example.test; Secure",
      "example.test\r\nX-Injected: yes", "example\x00.test", "bad_name.test", "eхample.test",
      "#{"x" * 64}.test", (["x" * 63] * 4).join(".")].each do |bad|
-      begin
-        set_cookie "broken", "no", domain: bad
-      rescue ArgumentError
-        rejected += 1
-      end
+      set_cookie "broken", "no", domain: bad
+    rescue ArgumentError
+      rejected += 1
     end
     begin
       delete_cookie "broken", domain: "example.test/evil"
@@ -67,21 +65,23 @@ def check(path, expected_cookies, expected_body)
   rack = [status, headers["set-cookie"].to_s.split("\n"), body.join]
   expected = [200, expected_cookies, expected_body]
   raise "#{path} Rack expected #{expected.inspect}, got #{rack.inspect}" unless rack == expected
+
   native = served(path)
   raise "#{path} serve expected #{expected.inspect}, got #{native.inspect}" unless native == expected
+
   puts "#{path}: #{expected_body} | #{expected_cookies.join(" / ")}"
 end
 
 check("/login", [
-  "session=a%20b%3B%3D%E9%9B%AA; Path=/app; Domain=.example.test; Max-Age=60; HttpOnly; SameSite=None; Secure",
-  "callback=pending; Path=/auth; HttpOnly; SameSite=Lax"
-], "login")
+        "session=a%20b%3B%3D%E9%9B%AA; Path=/app; Domain=.example.test; Max-Age=60; HttpOnly; SameSite=None; Secure",
+        "callback=pending; Path=/auth; HttpOnly; SameSite=Lax"
+      ], "login")
 check("/logout", [
-  "session=; Path=/app; Domain=.example.test; Max-Age=0; HttpOnly; SameSite=None; Secure",
-  "callback=; Path=/auth; Max-Age=0"
-], "logout")
+        "session=; Path=/app; Domain=.example.test; Max-Age=0; HttpOnly; SameSite=None; Secure",
+        "callback=; Path=/auth; Max-Age=0"
+      ], "logout")
 check("/explicit", ["explicit=yes; Path=/; Domain=Example.test"], "explicit")
 check("/host-only", ["plain=yes; Path=/; HttpOnly; SameSite=Lax", "old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"],
-      "defaults")
+  "defaults")
 check("/invalid", ["kept=yes; Path=/; HttpOnly; SameSite=Lax"], "18")
 check("/plain", [], "plain")

@@ -8,9 +8,7 @@ require_relative "../../lib/road/websocket"
 class MemoryTransport
   attr_reader :frames
 
-  def initialize
-    @frames = []
-  end
+  def initialize = @frames = []
 
   def write(_fd, bytes)
     # Decode single unmasked server text frame for readable parity output.
@@ -46,7 +44,7 @@ puts "plain returns self: #{ret.equal?(s1)}"
 # 2. Multiple blocks on the same socket and same channel, plus an erroring block and a second socket.
 h1 = s1.subscribe("room:1") { |msg| s1.send_text("first:#{msg}") }
 h2 = s1.subscribe("room:1") { |msg| raise "bad hook #{msg}" }
-h3 = s1.subscribe("room:1") { |msg| s1.send_text("third:#{msg}") }
+s1.subscribe("room:1") { |msg| s1.send_text("third:#{msg}") }
 s2.subscribe("room:1") { |msg| s2.send_text("s2:#{msg}:#{"x" * 2500}") }
 
 count1 = Road.broadcast("room:1", "m1")

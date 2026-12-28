@@ -13,7 +13,7 @@ class AroundHttp < Road
 
   around "/api" do |req, rest|
     user = req.header("x-token") == "secret" ? "ada" : ""
-    halt 401, {error: "unauthorized"} if user.empty?
+    halt 401, { error: "unauthorized" } if user.empty?
     res = rest.call
     res["x-user"] = user
     res
@@ -21,7 +21,7 @@ class AroundHttp < Road
 
   get "/api/count" do
     $count = ($count || 0) + 1
-    {count: $count}
+    { count: $count }
   end
 
   get "/open" do

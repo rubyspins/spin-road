@@ -12,6 +12,6 @@ when "migrate"
 when "serve"
   Road::Server.from_env(NotesApp.handler).run
 else
-  $stderr.puts "usage: app [migrate|serve]"
+  warn "usage: app [migrate|serve]"
   exit 2
 end

@@ -90,8 +90,8 @@ put.reset.bind_int(1, -7).bind_float(2, 2.5).bind_text(3, "ü").bind_null(4)
 put.step
 put.reset.bind_null(1).bind_float(2, -0.125).bind_null(3).bind_text(4, "x")
 put.step
-names = {Road::SQLite::INTEGER => "INTEGER", Road::SQLite::FLOAT => "FLOAT", Road::SQLite::TEXT => "TEXT",
-         Road::SQLite::BLOB => "BLOB", Road::SQLite::NULL => "NULL"}
+names = { Road::SQLite::INTEGER => "INTEGER", Road::SQLite::FLOAT => "FLOAT", Road::SQLite::TEXT => "TEXT",
+         Road::SQLite::BLOB => "BLOB", Road::SQLite::NULL => "NULL" }
 scan = db.prepare("SELECT i, f, t, n, i * 2 AS twice FROM mixed ORDER BY rowid")
 scan.reset
 while scan.step

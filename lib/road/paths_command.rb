@@ -47,9 +47,8 @@ class Road
         end
       end
       return usage(program, err, "expected ENTRY.rb [OUT.rb]") if positional.empty? || positional.length > 2
-      unless MODULE_NAME.match?(module_name)
-        return usage(program, err, "--module takes a constant name such as Paths (got #{module_name.inspect})")
-      end
+      return usage(program, err, "--module takes a constant name such as Paths (got #{module_name.inspect})") unless MODULE_NAME.match?(module_name)
+
       entry = positional[0]
       target = positional[1] || "paths.rb"
       return refuse(err, program, "no such file #{entry}") unless File.file?(entry)
@@ -71,11 +70,13 @@ class Road
       if app_name
         klass = Object.const_get(app_name)
         raise ArgumentError, "#{app_name} is not a Road subclass" unless klass.is_a?(Class) && klass < Road
+
         return klass
       end
       added = Road.subclasses - before
       candidates = (added.empty? ? Road.subclasses : added).select { |c| c.router.table.any? { |r| !r.name.nil? } }
       raise ArgumentError, "no Road app with named routes found in #{entry}" if candidates.empty?
+
       if candidates.length > 1
         names = candidates.map(&:name).join(", ")
         raise ArgumentError, "multiple Road apps with named routes (#{names}): pass --app CLASS"
@@ -85,11 +86,13 @@ class Road
 
     def self.check_file(target, source, again, out, err, program)
       return refuse(err, program, "#{target} does not exist: run #{again}") unless File.file?(target)
+
       current = File.binread(target).force_encoding("UTF-8")
       unless current.valid_encoding? && current == source
         if current.valid_encoding? && current.include?(LEGACY_REF)
           return refuse(err, program, "#{target} is stale (uses renamed #{LEGACY_REF.chop}): run #{again}")
         end
+
         return refuse(err, program, "#{target} is stale: run #{again}")
       end
       out.puts "#{target} is current"
@@ -111,6 +114,7 @@ class Road
         end
         parent = File.dirname(current)
         break if parent == current
+
         current = parent
       end
       found = []
@@ -125,16 +129,21 @@ class Road
     def self.scan_legacy(dir, found)
       Dir.children(dir).each do |name|
         next if SKIP_DIRS.include?(name)
+
         full = File.join(dir, name)
         if File.directory?(full)
           next if File.symlink?(full)
+
           scan_legacy(full, found)
         elsif name.end_with?(".rb") && File.file?(full)
-          head = File.read(full, 4096) rescue nil
-          next unless head&.start_with?(GENERATED_HEADER)
-          if head.include?(LEGACY_REF) || (File.size(full) > 4096 && File.read(full).include?(LEGACY_REF))
-            found << full
+          head = begin
+            File.read(full, 4096)
+          rescue StandardError
+            nil
           end
+          next unless head&.start_with?(GENERATED_HEADER)
+
+          found << full if head.include?(LEGACY_REF) || (File.size(full) > 4096 && File.read(full).include?(LEGACY_REF))
         end
       end
     rescue SystemCallError
@@ -144,6 +153,7 @@ class Road
     def self.write_file(entry, target, source, out, err, program)
       parent = File.dirname(target)
       return refuse(err, program, "no directory #{parent} for #{target}") unless File.directory?(parent)
+
       staged = File.join(parent, ".#{File.basename(target)}.#{Process.pid}.tmp")
       created = false
       begin

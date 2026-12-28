@@ -25,8 +25,8 @@ class Threads < Road
 end
 
 def call(name)
-  status, headers, body = Threads.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
-                                        "HTTP_X_NAME" => name, "rack.input" => StringIO.new})
+  status, headers, body = Threads.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/who", "QUERY_STRING" => "",
+                                        "HTTP_X_NAME" => name, "rack.input" => StringIO.new })
   "#{name}: #{status} x-name=#{headers["x-name"]} #{body.join}"
 end
 

@@ -14,18 +14,24 @@ PORT = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 SPAWNED = []
 # Whatever happens to the checks, no server they started outlives them: each runs in a
 # process group of its own, workers included.
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 # Uploads spool to TMP_DIR past 4 KiB and are saved in SAVE_DIR; both are emptied first.
 TMP_DIR = File.expand_path("../../build/server-tmp", __dir__)
 SAVE_DIR = File.expand_path("../../build/server-saved", __dir__)
-ENV_VARS = {"PORT" => PORT.to_s, "IDLE_TIMEOUT" => "1", "SPOOL_AT" => "4096",
-            "TMPDIR" => TMP_DIR, "SAVE_DIR" => SAVE_DIR}.freeze
+ENV_VARS = { "PORT" => PORT.to_s, "IDLE_TIMEOUT" => "1", "SPOOL_AT" => "4096",
+            "TMPDIR" => TMP_DIR, "SAVE_DIR" => SAVE_DIR }.freeze
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
 def start(command, workers, env = {})
   pid = Process.spawn(ENV_VARS.merge("WORKERS" => workers.to_s).merge(env), *command, out: File::NULL, err: File::NULL,
-                      pgroup: true)
+    pgroup: true)
   SPAWNED << pid
   deadline = now + 10
   begin
@@ -44,10 +50,20 @@ def exchange(data, timeout: 3, chunks: 1)
   sock = TCPSocket.new("127.0.0.1", PORT)
   t0 = now
   slice = (data.bytesize + chunks - 1) / [chunks, 1].max
-  data.bytes.each_slice([slice, 1].max) { |part| sock.write(part.pack("C*")) rescue break } unless data.empty?
+  unless data.empty?
+    data.bytes.each_slice([slice, 1].max) do |part|
+      sock.write(part.pack("C*"))
+    rescue StandardError
+      break
+    end
+  end
   out = +""
   while (ready = IO.select([sock], nil, nil, timeout - (now - t0))) && ready
-    chunk = sock.readpartial(65536) rescue break
+    chunk = begin
+      sock.readpartial(65_536)
+    rescue StandardError
+      break
+    end
     out << chunk
   end
   [out, now - t0]
@@ -62,7 +78,7 @@ def half_closed(data)
   sock.close_write
   sleep 0.3
   out = Timeout.timeout(10) { sock.read }
-  "answers=#{out.scan("HTTP/1.1 200").size} bytes=#{out.gsub(/HTTP\/1\.1 200.*?\r\n\r\n/m, "").bytesize}"
+  "answers=#{out.scan("HTTP/1.1 200").size} bytes=#{out.gsub(%r{HTTP/1\.1 200.*?\r\n\r\n}m, "").bytesize}"
 rescue Timeout::Error
   "no end"
 ensure
@@ -87,7 +103,7 @@ def run_checks(command)
   check "unterminated head over 8 KiB", status_lines(out)
   out, = exchange("POST /echo HTTP/1.1\r\nContent-Length: 65537\r\n\r\n")
   check "body over 64 KiB", status_lines(out)
-  out, = exchange("POST /echo HTTP/1.1\r\nContent-Length: 65536\r\nConnection: close\r\n\r\n" + "b" * 65536, chunks: 8)
+  out, = exchange("POST /echo HTTP/1.1\r\nContent-Length: 65536\r\nConnection: close\r\n\r\n" + "b" * 65_536, chunks: 8)
   check "body at 64 KiB", "#{status_lines(out)} | #{out.split("\r\n\r\n", 2)[1]}"
   out, waited = exchange("", timeout: 4)
   check "idle socket", "closed=#{waited < 3.5} within_2.5s=#{waited <= 2.5} bytes=#{out.bytesize}"
@@ -178,7 +194,7 @@ def big_files(command)
     request, data = multipart(name, size)
     out, = exchange(request, timeout: 20, chunks: 64)
     sum = 0
-    data.each_byte { |b| sum = (sum + b) % 4294967296 }
+    data.each_byte { |b| sum = (sum + b) % 4_294_967_296 }
     check "upload #{name}", "#{status_lines(out)} | #{response_body(out)} | expected sum=#{sum}"
     out, = exchange("GET /files/#{name} HTTP/1.1\r\nConnection: close\r\n\r\n", timeout: 20)
     got = response_body(out)
@@ -189,14 +205,17 @@ def big_files(command)
   three_mb = Random.new(3 * 1024 * 1024).bytes(3 * 1024 * 1024)
   out, = exchange("GET /files/three-mb.bin HTTP/1.1\r\nRange: bytes=1000000-1199999\r\nConnection: close\r\n\r\n", timeout: 20)
   got = response_body(out)
-  check "range slice of streamed file", "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{got.bytesize} bytes same=#{got == three_mb.byteslice(1_000_000, 200_000)}"
+  check "range slice of streamed file",
+    "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{got.bytesize} bytes same=#{got == three_mb.byteslice(1_000_000, 200_000)}"
   out, = exchange("GET /files/three-mb.bin HTTP/1.1\r\nRange: bytes=-1000\r\nConnection: close\r\n\r\n", timeout: 20)
   got = response_body(out)
-  check "suffix range of streamed file", "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{got.bytesize} bytes same=#{got == three_mb.byteslice(three_mb.bytesize - 1000, 1000)}"
+  check "suffix range of streamed file",
+    "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{got.bytesize} bytes same=#{got == three_mb.byteslice(three_mb.bytesize - 1000, 1000)}"
   out, = exchange("GET /files/three-mb.bin HTTP/1.1\r\nRange: bytes=99999999-\r\nConnection: close\r\n\r\n")
   check "unsatisfiable range", "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | body=#{response_body(out).bytesize}"
   out, = exchange("HEAD /files/three-mb.bin HTTP/1.1\r\nRange: bytes=0-99\r\nConnection: close\r\n\r\n")
-  check "head with range", "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{out[/content-length: \d+/]} | body=#{response_body(out).bytesize}"
+  check "head with range",
+    "#{status_lines(out)} | #{out[/content-range: [^\r]+/]} | #{out[/content-length: \d+/]} | body=#{response_body(out).bytesize}"
   slow = TCPSocket.new("127.0.0.1", PORT)
   slow.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 16_384)
   slow.write("GET /files/three-mb.bin HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
@@ -224,8 +243,13 @@ end
 # The child pids of parent: /proc on Linux (slim images have no pgrep), pgrep elsewhere.
 def child_pids(parent)
   return `pgrep -P #{parent}`.split.map(&:to_i) unless File.directory?("/proc/self")
+
   Dir.children("/proc").grep(/\A\d+\z/).filter_map do |p|
-    stat = File.read("/proc/#{p}/stat") rescue next
+    stat = begin
+      File.read("/proc/#{p}/stat")
+    rescue StandardError
+      next
+    end
     p.to_i if stat[stat.rindex(")") + 2..].split[1].to_i == parent
   end.sort
 end
@@ -235,6 +259,7 @@ def replaced_worker(parent)
   deadline = now + 5
   until (initial = child_pids(parent)).size == 2
     return "expected two workers at startup" if now > deadline
+
     sleep 0.05
   end
   victim = initial.first
@@ -246,6 +271,7 @@ def replaced_worker(parent)
     workers = child_pids(parent)
     break if workers.size == 2 && !workers.include?(victim) && !(workers - initial).empty?
     return "replacement timed out" if now > deadline
+
     sleep 0.1
   end
   ok = 20.times.count { exchange("GET /hello/A HTTP/1.1\r\nConnection: close\r\n\r\n").first.start_with?("HTTP/1.1 200") }
@@ -269,6 +295,7 @@ def burst(count)
   ok = 0
   socks.each do |sock|
     next unless IO.select(nil, [sock], nil, 3)
+
     begin
       sock.connect_nonblock(Socket.sockaddr_in(PORT, "127.0.0.1"))
     rescue Errno::EISCONN
@@ -281,14 +308,22 @@ def burst(count)
   socks.each do |sock|
     out = +""
     while IO.select([sock], nil, nil, 5)
-      chunk = sock.readpartial(4096) rescue break
+      chunk = begin
+        sock.readpartial(4096)
+      rescue StandardError
+        break
+      end
       out << chunk
     end
     ok += 1 if out.start_with?("HTTP/1.1 200")
   end
   "connected=#{connected} ok=#{ok}"
 ensure
-  socks&.each { |s| s.close rescue nil }
+  socks&.each do |s|
+    s.close
+  rescue StandardError
+    nil
+  end
 end
 
 def stop(pid, label)

@@ -9,13 +9,12 @@ class Road
     GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
     TOKEN = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
 
-    def self.valid_protocol?(name)
-      name.is_a?(String) && !name.empty? && name.ascii_only? && name.match?(TOKEN)
-    end
+    def self.valid_protocol?(name) = name.is_a?(String) && !name.empty? && name.ascii_only? && name.match?(TOKEN)
 
     def self.negotiate_protocol(request, protocols)
       return nil if protocols.nil?
       raise ArgumentError, "protocols must be an Array of HTTP tokens" unless protocols.is_a?(Array)
+
       protocols.each do |name|
         raise ArgumentError, "invalid WebSocket subprotocol: #{name.inspect}" unless valid_protocol?(name)
       end
@@ -23,17 +22,19 @@ class Road
 
       raw = request.header("sec-websocket-protocol")
       return nil if raw.nil? || raw.empty?
+
       offered = raw.split(",").map(&:strip).reject(&:empty?)
       protocols.find { |name| offered.include?(name) }
     end
 
     def self.accept(request)
       return nil unless request.method == "GET" && request.header("upgrade").to_s.downcase == "websocket"
+
       connection = request.header("connection").to_s.downcase.split(",").map(&:strip)
       return nil unless connection.include?("upgrade") && request.header("sec-websocket-version") == "13"
 
       key = request.header("sec-websocket-key").to_s
-      return nil unless key.match?(/\A[A-Za-z0-9+\/]{22}==\z/) && key.unpack1("m0").bytesize == 16
+      return nil unless key.match?(%r{\A[A-Za-z0-9+/]{22}==\z}) && key.unpack1("m0").bytesize == 16
 
       [Digest::SHA1.digest(key + GUID)].pack("m0") # base64 without the base64 gem
     rescue ArgumentError
@@ -61,9 +62,7 @@ class Road
     class Text
       attr_reader :frame
 
-      def initialize(message)
-        @frame = WebSocket.frame(1, message).freeze
-      end
+      def initialize(message) = @frame = WebSocket.frame(1, message).freeze
     end
 
     class Connection
@@ -134,7 +133,11 @@ class Road
       # Calls the handler's tick(connection) every seconds (at least 0.05), first after
       # that long, until the connection closes. every(0) stops it.
       def every(seconds)
-        @tick_every = seconds <= 0 ? 0.0 : (seconds < 0.05 ? 0.05 : seconds.to_f)
+        @tick_every = if seconds <= 0
+                        0.0
+                      else
+                        (seconds < 0.05 ? 0.05 : seconds.to_f)
+                      end
         @tick_due = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @tick_every
         self
       end
@@ -146,11 +149,13 @@ class Road
         @tick_due = now + @tick_every
         @handler.tick(self)
       end
+
       def send_binary(message) = send_frame(2, message)
       def send_text(message) = send_frame(1, message)
       # Sends a Road::WebSocket::Text, whose frame every connection shares.
       def send_shared(text) = write_frame(text.frame)
       def deliver_broadcast(message, _event = nil, _id = nil) = send_text(message)
+
       # A delayed sweep still sends the ping. Receiving any data starts a new idle period.
       def expired?(now, last_read)
         return true if @closed || now - last_read >= 60
@@ -167,6 +172,7 @@ class Road
         until @closed || @pending.bytesize < 2
           consumed = read_frame
           break if consumed.zero?
+
           @pending = @pending.byteslice(consumed..)
         end
       end
@@ -193,6 +199,7 @@ class Road
         if length >= 126
           width = length == 126 ? 2 : 8
           return 0 if @pending.bytesize < offset + width
+
           size = 0
           width.times do |index|
             size = (size << 8) | @pending.getbyte(offset + index)
@@ -206,6 +213,7 @@ class Road
 
         end_at = offset + 4 + length
         return 0 if @pending.bytesize < end_at
+
         payload = "".b
         length.times do |index|
           payload << (@pending.getbyte(offset + 4 + index) ^ @pending.getbyte(offset + (index & 3)))
@@ -218,6 +226,7 @@ class Road
         case opcode
         when 8
           return refuse(1002) if payload.bytesize == 1
+
           if payload.bytesize >= 2
             code = payload.unpack1("n")
             valid = (code >= 1000 && code <= 1014 && ![1004, 1005, 1006].include?(code)) || code.between?(3000, 4999)
@@ -240,6 +249,7 @@ class Road
           return refuse(1002) if @fragment.zero?
         else
           return refuse(1002) unless @fragment.zero?
+
           @fragment = opcode
         end
         return refuse(1009) if @message.bytesize + payload.bytesize > MAX_MESSAGE
@@ -304,7 +314,7 @@ class Road
         hijack = env["rack.hijack"]
         unless hijack
           warn "road: websocket refused with 501: #{UNSUPPORTED}"
-          return [501, {"content-type" => "text/plain"}, [UNSUPPORTED + "\n"]]
+          return [501, { "content-type" => "text/plain" }, [UNSUPPORTED + "\n"]]
         end
         io = hijack.call
         io = env["rack.hijack_io"] unless io.respond_to?(:write)
@@ -313,7 +323,11 @@ class Road
           io.write(res.write_to(+""))
           Thread.new { serve(io, res.upgrade, res.upgrade_protocol) }
         rescue StandardError
-          io.close rescue nil
+          begin
+            io.close
+          rescue StandardError
+            nil
+          end
           raise
         end
         [-1, {}, []]
@@ -332,6 +346,7 @@ class Road
             chunk = io.read_nonblock(16_384, exception: false)
             break if chunk.nil?
             next if chunk == :wait_readable
+
             last_read = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             socket.receive(chunk)
           end
@@ -340,10 +355,14 @@ class Road
           socket.tick(now) if due > 0 && due <= now
           break if socket.expired?(now, last_read)
         end
-      rescue StandardError => error
-        warn "websocket: #{error.class}: #{error.message}"
+      rescue StandardError => e
+        warn "websocket: #{e.class}: #{e.message}"
       ensure
-        io.close rescue nil
+        begin
+          io.close
+        rescue StandardError
+          nil
+        end
         socket&.disconnected
       end
     end

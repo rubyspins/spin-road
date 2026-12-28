@@ -70,9 +70,7 @@ class Road
         return 1
       end
 
-      if options[:dry_run]
-        return run_dry(app_dir, layout, options, out: out, err: err, env: env)
-      end
+      return run_dry(app_dir, layout, options, out:, err:, env:) if options[:dry_run]
 
       already_reexec = env[REEXEC_ENV] == "1"
       if already_reexec
@@ -94,15 +92,13 @@ class Road
         end
         out.flush
 
-        bundle_status = ensure_bundle(app_dir, out: out, err: err, env: env)
+        bundle_status = ensure_bundle(app_dir, out:, err:, env:)
         return bundle_status unless bundle_status == 0
 
-        unless in_project_bundle?(app_dir, env)
-          return handoff_to_project_bundle(app_dir, argv, out: out, err: err, env: env)
-        end
+        return handoff_to_project_bundle(app_dir, argv, out:, err:, env:) unless in_project_bundle?(app_dir, env)
       end
 
-      run_prepared(app_dir, layout, options, program: program, out: out, err: err, env: env)
+      run_prepared(app_dir, layout, options, program:, out:, err:, env:)
     end
 
     def self.parse_options(argv, program, out, err, env)
@@ -139,6 +135,7 @@ class Road
         when "--poll"
           poll_str = args.shift
           return usage(program, err, "--poll needs seconds") if poll_str.nil?
+
           poll = DevServer.parse_poll(poll_str)
           return usage(program, err, "invalid --poll #{poll_str.inspect}") if poll.nil?
         when /\A--poll=(.*)\z/
@@ -149,17 +146,17 @@ class Road
         end
       end
 
-      unless port.to_s.match?(/\A\d+\z/) && (0..65535).cover?(port.to_i)
+      unless port.to_s.match?(/\A\d+\z/) && (0..65_535).cover?(port.to_i)
         return usage(program, err, "invalid --port #{port.inspect} (expected 0..65535)")
       end
 
       {
-        dry_run: dry_run,
-        check_native: check_native,
-        host: host,
+        dry_run:,
+        check_native:,
+        host:,
         port: port.to_i,
-        reload: reload,
-        poll: poll
+        reload:,
+        poll:
       }
     end
 
@@ -178,14 +175,10 @@ class Road
 
     # Static project inspection: never evaluates app Ruby files, Gemfile, or DB connections.
     def self.inspect_layout(dir, env)
-      unless File.directory?(dir)
-        return [nil, "no such directory: #{dir}"]
-      end
+      return [nil, "no such directory: #{dir}"] unless File.directory?(dir)
 
       gemfile = File.join(dir, "Gemfile")
-      unless File.file?(gemfile)
-        return [nil, "no Gemfile in #{dir}: run road spin-up in a Road app directory (or create one with road new NAME)"]
-      end
+      return [nil, "no Gemfile in #{dir}: run road spin-up in a Road app directory (or create one with road new NAME)"] unless File.file?(gemfile)
 
       server_rb = File.join(dir, "server.rb")
       config_ru = File.join(dir, "config.ru")
@@ -194,9 +187,7 @@ class Road
               elsif File.file?(config_ru)
                 "config.ru"
               end
-      if entry.nil?
-        return [nil, "unsupported layout in #{dir}: expected server.rb or config.ru beside Gemfile"]
-      end
+      return [nil, "unsupported layout in #{dir}: expected server.rb or config.ru beside Gemfile"] if entry.nil?
 
       server_text = File.file?(server_rb) ? File.read(server_rb, encoding: "UTF-8").scrub : ""
       app_rb = File.join(dir, "app.rb")
@@ -207,7 +198,8 @@ class Road
       has_migrations_index = File.file?(File.join(dir, "db", "migrations.rb"))
 
       if has_migrations_index && !has_migrate_cmd
-        return [nil, "ambiguous database layout: db/migrations.rb exists, but server.rb has no migrate command; add cli.command(\"migrate\", ...) to server.rb or remove db/migrations.rb"]
+        return [nil,
+                "ambiguous database layout: db/migrations.rb exists, but server.rb has no migrate command; add cli.command(\"migrate\", ...) to server.rb or remove db/migrations.rb"]
       end
 
       db_mode = has_migrate_cmd ? :migrate : :none
@@ -217,17 +209,17 @@ class Road
                     gemfile_text.include?("spin-off")
 
       db_vars = extract_db_env_vars(app_text) | extract_db_env_vars(server_text)
-      ambiguous = check_db_ambiguity(db_vars, uses_sqlite: uses_sqlite, env: env)
+      ambiguous = check_db_ambiguity(db_vars, uses_sqlite:, env:)
       return [nil, ambiguous] if ambiguous
 
       frontend_spec, fe_error = Frontend.load(dir)
       return [nil, fe_error] if fe_error
 
       [{
-        entry: entry,
-        db_mode: db_mode,
-        uses_sqlite: uses_sqlite,
-        db_vars: db_vars,
+        entry:,
+        db_mode:,
+        uses_sqlite:,
+        db_vars:,
         lockfile: File.file?(File.join(dir, "Gemfile.lock")),
         frontend: frontend_spec
       }, nil]
@@ -244,6 +236,7 @@ class Road
         while start > 0
           ch = text.getbyte(start - 1)
           break unless (ch >= 65 && ch <= 90) || (ch >= 48 && ch <= 57) || ch == 95
+
           start -= 1
         end
         after = text.getbyte(idx + 3)
@@ -266,9 +259,7 @@ class Road
         return "ambiguous database target: multiple database variables are set (#{set_db_vars.join(", ")}); unset extras and retry"
       end
 
-      if has_db_url && !set_db_vars.empty?
-        return "ambiguous database target: both #{set_db_vars.first} and DATABASE_URL are set; unset one and retry"
-      end
+      return "ambiguous database target: both #{set_db_vars.first} and DATABASE_URL are set; unset one and retry" if has_db_url && !set_db_vars.empty?
 
       if has_db_url && uses_sqlite && REMOTE_DB_SCHEMES.any? { |s| db_url.strip.downcase.start_with?(s) }
         return "ambiguous database target: DATABASE_URL points to a non-SQLite database while this app uses SQLite; unset DATABASE_URL and retry"
@@ -276,9 +267,7 @@ class Road
 
       set_db_vars.each do |var|
         val = env[var].strip
-        if File.directory?(val)
-          return "ambiguous database target: #{var} points to a directory, not a database file"
-        end
+        return "ambiguous database target: #{var} points to a directory, not a database file" if File.directory?(val)
       end
 
       nil
@@ -313,7 +302,7 @@ class Road
       end
 
       if options[:check_native]
-        setup_status, = SetupCommand.ensure(dry_run: true, out: out, err: err, env: env)
+        setup_status, = SetupCommand.ensure(dry_run: true, out:, err:, env:)
         return setup_status unless setup_status == 0
       end
 
@@ -337,14 +326,16 @@ class Road
 
     def self.in_project_bundle?(dir, env)
       return false unless defined?(Bundler)
+
       current = env["BUNDLE_GEMFILE"]
       return false if current.nil? || current.empty?
       return false unless File.file?(current)
+
       safe_realpath(current) == safe_realpath(File.join(dir, "Gemfile"))
     end
 
     def self.ensure_bundle(dir, out:, err:, env:)
-      bundle_cmd = Toolchain.on_path("bundle", env: env)
+      bundle_cmd = Toolchain.on_path("bundle", env:)
       unless bundle_cmd
         err.puts "road: spin-up failed at step 'bundle check' (bundle not found on PATH); install Bundler and retry"
         return 1
@@ -391,7 +382,7 @@ class Road
         load path
       RUBY
       cmd = [RbConfig.ruby, "-rbundler/setup", "-e", loader, "--", "spin-up", *original_argv]
-      status, = run_child_status(cmd, chdir: dir, env: child_env, stream: true, out: out, err: err)
+      status, = run_child_status(cmd, chdir: dir, env: child_env, stream: true, out:, err:)
       status
     end
 
@@ -399,7 +390,7 @@ class Road
       effective_env = env.to_h
 
       if options[:check_native]
-        setup_status, resolution = SetupCommand.ensure(dry_run: false, out: out, err: err, env: effective_env)
+        setup_status, resolution = SetupCommand.ensure(dry_run: false, out:, err:, env: effective_env)
         unless setup_status == 0
           err.puts "road: spin-up failed at step 'road setup' (exit #{setup_status}); retry with: bundle exec road setup"
           return setup_status
@@ -409,9 +400,9 @@ class Road
 
       check_status = check_prerequisites(
         check_native: options[:check_native],
-        layout: layout,
-        out: out,
-        err: err,
+        layout:,
+        out:,
+        err:,
         env: effective_env
       )
       unless check_status == 0
@@ -420,7 +411,7 @@ class Road
       end
 
       if layout[:frontend]
-        fe_status = Frontend.prepare(layout[:frontend], out: out, err: err, env: effective_env)
+        fe_status = Frontend.prepare(layout[:frontend], out:, err:, env: effective_env)
         return fe_status unless fe_status == 0
       end
 
@@ -450,21 +441,19 @@ class Road
       ENV["SPINEL_ROOT"] = effective_env["SPINEL_ROOT"] if options[:check_native] && effective_env["SPINEL_ROOT"]
       begin
         server_opts = {
-          dir: dir,
+          dir:,
           entry: layout[:entry],
           host: options[:host],
           port: options[:port],
           reload: options[:reload],
           poll: options[:poll],
-          out: out,
-          err: err,
-          program: program,
+          out:,
+          err:,
+          program:,
           frontend: layout[:frontend]
         }
         # Forward --check-native automatically once DevServer supports the native watch milestone.
-        if options[:check_native] && dev_server_supports_check_native?
-          server_opts[:check_native] = true
-        end
+        server_opts[:check_native] = true if options[:check_native] && dev_server_supports_check_native?
         DevServer.new(**server_opts).run
       rescue ArgumentError => e
         err.puts "road: #{e.message}"
@@ -482,30 +471,22 @@ class Road
 
     def self.check_prerequisites(check_native:, layout:, out:, err:, env:)
       missing = []
-      unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
-        missing << "Ruby #{RUBY_VERSION} (Road needs 3.3 or later)"
-      end
-      if layout[:uses_sqlite] && gem_version("spin-off").nil?
-        missing << "spin-off gem not in bundle (needed for Road::SQLite and migrations)"
-      end
+      missing << "Ruby #{RUBY_VERSION} (Road needs 3.3 or later)" unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
+      missing << "spin-off gem not in bundle (needed for Road::SQLite and migrations)" if layout[:uses_sqlite] && gem_version("spin-off").nil?
       if layout[:entry] == "config.ru"
         missing << "rack gem not in bundle (needed to serve config.ru)" if gem_version("rack").nil?
         missing << "puma gem not in bundle (needed to serve config.ru)" if gem_version("puma").nil?
       end
 
-      if layout[:frontend]
-        missing.concat(Frontend.check_prerequisites(layout[:frontend], env: env, require_installed: false))
-      end
+      missing.concat(Frontend.check_prerequisites(layout[:frontend], env:, require_installed: false)) if layout[:frontend]
 
       if check_native
-        tc = Toolchain.resolve(env: env)
+        tc = Toolchain.resolve(env:)
         missing << "Spinel (#{tc.detail})" unless tc.ok?
-        cc = %w[cc clang gcc].find { |tool| Toolchain.on_path(tool, env: env) }
+        cc = %w[cc clang gcc].find { |tool| Toolchain.on_path(tool, env:) }
         missing << "C compiler (none of cc, clang, gcc on PATH)" unless cc
-        missing << "git not on PATH" unless Toolchain.on_path("git", env: env)
-        if layout[:uses_sqlite] && sqlite_library.nil?
-          missing << "libsqlite3 not found"
-        end
+        missing << "git not on PATH" unless Toolchain.on_path("git", env:)
+        missing << "libsqlite3 not found" if layout[:uses_sqlite] && sqlite_library.nil?
       end
 
       if missing.empty?
@@ -529,9 +510,7 @@ class Road
       "cannot bind #{host}:#{port} (#{e.message})"
     end
 
-    def self.dev_server_supports_check_native?
-      DevServer.instance_method(:initialize).parameters.any? { |_, name| name == :check_native }
-    end
+    def self.dev_server_supports_check_native? = DevServer.instance_method(:initialize).parameters.any? { |_, name| name == :check_native }
 
     def self.gem_version(name)
       Gem::Specification.find_by_name(name).version.to_s
@@ -544,6 +523,7 @@ class Road
                  /usr/lib/x86_64-linux-gnu/libsqlite3.so.0 /usr/lib/aarch64-linux-gnu/libsqlite3.so.0
                  /usr/lib64/libsqlite3.so.0 /usr/lib/libsqlite3.so.0].find { |path| File.exist?(path) }
       return found if found
+
       RbConfig::CONFIG["host_os"].include?("darwin") ? "the system libsqlite3" : nil
     end
 
@@ -554,7 +534,7 @@ class Road
     end
 
     def self.run_child(cmd, chdir:, env:, stream: false, out: $stdout, err: $stderr)
-      status, output = run_child_status(cmd, chdir: chdir, env: env, stream: stream, out: out, err: err)
+      status, output = run_child_status(cmd, chdir:, env:, stream:, out:, err:)
       [status == 0, output]
     end
 
@@ -564,14 +544,14 @@ class Road
         out_has_fd = out.respond_to?(:fileno) && out.fileno
         err_has_fd = err.respond_to?(:fileno) && err.fileno
         if out_has_fd && err_has_fd
-          pid = Process.spawn(env, *cmd, chdir: chdir, pgroup: true, out: out, err: err, unsetenv_others: true)
+          pid = Process.spawn(env, *cmd, chdir:, pgroup: true, out:, err:, unsetenv_others: true)
           wait_child_group(pid)
           return [$?.exitstatus || (128 + $?.termsig.to_i), ""]
         end
 
         out_r, out_w = IO.pipe
         err_r, err_w = IO.pipe
-        pid = Process.spawn(env, *cmd, chdir: chdir, pgroup: true, in: File::NULL, out: out_w, err: err_w, unsetenv_others: true)
+        pid = Process.spawn(env, *cmd, chdir:, pgroup: true, in: File::NULL, out: out_w, err: err_w, unsetenv_others: true)
         out_w.close
         err_w.close
         t_out = Thread.new { copy_stream(out_r, out) }
@@ -583,7 +563,11 @@ class Road
           return [$?.exitstatus || (128 + $?.termsig.to_i), ""]
         rescue Exception # rubocop:disable Lint/RescueException -- terminate child process group on Interrupt/SIGTERM
           kill_group(pid)
-          Process.waitpid(pid) rescue nil
+          begin
+            Process.waitpid(pid)
+          rescue StandardError
+            nil
+          end
           t_out.join(2)
           t_err.join(2)
           raise
@@ -596,7 +580,7 @@ class Road
       end
 
       r, w = IO.pipe
-      pid = Process.spawn(env, *cmd, chdir: chdir, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
+      pid = Process.spawn(env, *cmd, chdir:, pgroup: true, in: File::NULL, out: w, err: w, unsetenv_others: true)
       w.close
       output = +""
       reader = Thread.new do
@@ -610,7 +594,11 @@ class Road
         [$?.exitstatus || (128 + $?.termsig.to_i), output]
       rescue Exception # rubocop:disable Lint/RescueException -- terminate child process group on Interrupt/SIGTERM
         kill_group(pid)
-        Process.waitpid(pid) rescue nil
+        begin
+          Process.waitpid(pid)
+        rescue StandardError
+          nil
+        end
         reader.join(2)
         raise
       end
@@ -622,13 +610,29 @@ class Road
     end
 
     def self.wait_child_group(pid)
-      prev_int = Signal.trap("INT") { Process.kill("-INT", pid) rescue nil }
-      prev_term = Signal.trap("TERM") { Process.kill("-TERM", pid) rescue nil }
+      prev_int = Signal.trap("INT") do
+        Process.kill("-INT", pid)
+      rescue StandardError
+        nil
+      end
+      prev_term = Signal.trap("TERM") do
+        Process.kill("-TERM", pid)
+      rescue StandardError
+        nil
+      end
       begin
         Process.wait(pid)
       rescue Interrupt
-        Process.kill("-INT", pid) rescue nil
-        Process.wait(pid) rescue nil
+        begin
+          Process.kill("-INT", pid)
+        rescue StandardError
+          nil
+        end
+        begin
+          Process.wait(pid)
+        rescue StandardError
+          nil
+        end
         raise
       ensure
         Signal.trap("INT", prev_int) if prev_int
@@ -651,6 +655,7 @@ class Road
       Process.kill("-TERM", pid)
       10.times do
         return if Process.waitpid(pid, Process::WNOHANG)
+
         sleep 0.05
       end
       Process.kill("-KILL", pid)

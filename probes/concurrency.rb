@@ -82,7 +82,7 @@ class ConcurrencyApp < Road
     source = Road::Chunks.new(held, file.path)
     sum = 0
     while (chunk = source.read)
-      chunk.each_byte { |b| sum = (sum + b) % 4294967296 }
+      chunk.each_byte { |b| sum = (sum + b) % 4_294_967_296 }
     end
     text "#{file.filename} #{file.size} bytes sum=#{sum} spooled=#{!file.path.nil?}"
   end

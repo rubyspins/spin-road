@@ -16,8 +16,8 @@ SECRET = "0123456789abcdef0123456789abcdef-loop-cache-probe"
 # whenever either changes, which is what empties the page cache.
 module Members
   @version = 1
-  @rooms = {"alice" => [1, 2], "bob" => [1]}
-  @signed_in = {"alice" => true, "bob" => true}
+  @rooms = { "alice" => [1, 2], "bob" => [1] }
+  @signed_in = { "alice" => true, "bob" => true }
   @loop_hits = 0
 
   class << self
@@ -79,13 +79,25 @@ class LoopApp < Road
 
   # Never loop-served: showing a flash changes the session.
   get "/flash" do
-    cached_page { session.delete("alert"); html "<!doctype html><p>flash</p>" }
+    cached_page do
+      session.delete("alert")
+      html "<!doctype html><p>flash</p>"
+    end
   end
 
-  get("/alert") { session["alert"] = "saved"; text "ok" }
+  get("/alert") do
+    session["alert"] = "saved"
+    text "ok"
+  end
   get("/loop-hits") { text Members.loop_hits.to_s }
-  get("/sign-out/:who") { |who| Members.sign_out(who); text "ok" }
-  get("/remove/:who/:room(int)") { |who, room| Members.remove(who, room.to_i); text "ok" }
+  get("/sign-out/:who") do |who|
+    Members.sign_out(who)
+    text "ok"
+  end
+  get("/remove/:who/:room(int)") do |who, room|
+    Members.remove(who, room.to_i)
+    text "ok"
+  end
 end
 
 server = Road::Server.from_env(LoopApp.handler)

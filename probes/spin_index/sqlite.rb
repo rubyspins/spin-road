@@ -11,9 +11,7 @@ begin
   stmt.step
   stmt.close
   query = db.prepare("SELECT name FROM names")
-  if query.step
-    puts query.text(0)
-  end
+  puts query.text(0) if query.step
   query.close
 ensure
   db.close

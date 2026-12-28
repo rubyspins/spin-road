@@ -10,9 +10,9 @@ class IndexApp < Road
   end
 end
 
-status, _, body = IndexApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/Ruby"})
+status, _, body = IndexApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/Ruby" })
 puts "#{status} #{body.join}"
-status, _, _body = IndexApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/missing"})
+status, _, _body = IndexApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/missing" })
 puts status
 puts Road::Server.name
 puts Road::CLI.new("index-app").program

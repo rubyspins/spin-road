@@ -78,11 +78,13 @@ class Road
         when "--type"
           spec = args.shift
           return refuse(err, "--type needs COL:TYPE (for example --type tags:json)", 2) unless spec && spec.include?(":")
+
           col, kind = spec.split(":", 2)
           type_overrides[col] = kind.to_sym
         when /\A--type=/
           col, kind = arg.delete_prefix("--type=").split(":", 2)
           return refuse(err, "--type needs COL:TYPE (for example --type tags:json)", 2) if col.to_s.empty? || kind.to_s.empty?
+
           type_overrides[col] = kind.to_sym
         when /\A-/
           err.puts "road: unknown option #{arg}"
@@ -101,16 +103,12 @@ class Road
       unless NAME.match?(name)
         return refuse(err, "a model name is singular lowercase letters, digits and _, starting with a letter, up to 40 (got #{name.inspect})", 2)
       end
-      if RESERVED.include?(name)
-        return refuse(err, "model name #{name.inspect} is reserved: choose another", 2)
-      end
-      unless TABLE.match?(table)
-        return refuse(err, "a table name is lowercase letters, digits and _ (got #{table.inspect})", 2)
-      end
+      return refuse(err, "model name #{name.inspect} is reserved: choose another", 2) if RESERVED.include?(name)
+      return refuse(err, "a table name is lowercase letters, digits and _ (got #{table.inspect})", 2) unless TABLE.match?(table)
 
       generate(
-        name, table: table, db_path: db_path, type_overrides: type_overrides,
-        dry: dry, out: out, err: err
+        name, table:, db_path:, type_overrides:,
+        dry:, out:, err:
       )
     end
 
@@ -133,20 +131,20 @@ class Road
         if existed
           result = emitter.emit(
             db_or_path: resolved_db,
-            table: table,
-            class_name: class_name,
+            table:,
+            class_name:,
             path: model_path,
             superclass: "Spinoff::Model",
             require_line: nil,
-            type_overrides: type_overrides,
+            type_overrides:,
             dry_run: dry,
-            migrate_command: "road db migrate",
+            migrate_command: "road db migrate"
           )
         else
           schema = emitter.introspect(
             resolved_db, table,
-            type_overrides: type_overrides,
-            migrate_command: "road db migrate",
+            type_overrides:,
+            migrate_command: "road db migrate"
           )
           unless schema.valid?
             schema.errors.each { |msg| err.puts "road: #{msg}" }
@@ -155,6 +153,7 @@ class Road
           # Validate shared column descriptor round-trip with Road::ResourceField
           schema.columns.each do |col|
             next if col.unsupported?
+
             Road::ResourceField.from_descriptor(col)
           end
           content = render_starter_model(class_name, app_info[:module_name], emitter.render_declarations(schema, indent: "  ", include_markers: true))
@@ -163,9 +162,9 @@ class Road
             File.write(model_path, content)
           end
           result = emitter::EmitResult.new(
-            table: table.to_s, class_name: class_name, content: content,
+            table: table.to_s, class_name:, content:,
             changed: true, wrote: !dry, dry_run: dry,
-            schema: schema, warnings: schema.warnings, errors: [],
+            schema:, warnings: schema.warnings, errors: []
           )
         end
       rescue emitter::Error, ArgumentError => e
@@ -181,9 +180,15 @@ class Road
 
       rel_path = File.join("models", "#{name}.rb")
       verb = if dry
-               existed ? (result.changed ? "would update" : "unchanged") : "would create"
+               if existed
+                 result.changed ? "would update" : "unchanged"
+               else
+                 "would create"
+               end
+             elsif existed
+               result.changed ? "update" : "unchanged"
              else
-               existed ? (result.changed ? "update" : "unchanged") : "create"
+               "create"
              end
       out.puts "#{verb} #{rel_path}"
       if dry
@@ -273,17 +278,15 @@ class Road
 
     def self.detect_app(dir)
       app_path = File.join(dir, "app.rb")
-      unless File.file?(app_path)
-        return [nil, "no app.rb here: run this in the directory of an app made by road new"]
-      end
+      return [nil, "no app.rb here: run this in the directory of an app made by road new"] unless File.file?(app_path)
+
       source = File.read(app_path, encoding: "UTF-8").scrub
       mod = source[/^\s*module\s+([A-Z][A-Za-z0-9_]*)\b/, 1]
-      unless mod
-        return [nil, "could not find the app module in app.rb"]
-      end
+      return [nil, "could not find the app module in app.rb"] unless mod
+
       env_var = source[/ENV\.fetch\(\s*["']([A-Z0-9_]+)["']\s*,\s*["']([^"']+)["']\s*\)/, 1]
       default_db = source[/ENV\.fetch\(\s*["']([A-Z0-9_]+)["']\s*,\s*["']([^"']+)["']\s*\)/, 2]
-      [{module_name: mod, db_env: env_var, default_db: default_db || "#{mod.downcase}.sqlite3"}, nil]
+      [{ module_name: mod, db_env: env_var, default_db: default_db || "#{mod.downcase}.sqlite3" }, nil]
     end
 
     def self.resolve_db_path(dir, app_info, explicit)

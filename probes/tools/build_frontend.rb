@@ -94,8 +94,8 @@ Dir.mktmpdir("road-build-fe") do |base|
   File.write(File.join(app, "road.frontend.json"), Road::Frontend.default_manifest(adapter: "demo"))
   File.write(File.join(fe, "package.json"), JSON.generate({
     "name" => "bookstore-frontend",
-    "engines" => {"node" => ">=22.12.0", "pnpm" => ">=10.0.0"},
-    "scripts" => {"typecheck" => "tsc", "test" => "vitest run", "build" => "vite build"}
+    "engines" => { "node" => ">=22.12.0", "pnpm" => ">=10.0.0" },
+    "scripts" => { "typecheck" => "tsc", "test" => "vitest run", "build" => "vite build" }
   }))
   File.write(File.join(fe, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
   File.write(File.join(fe, "node_modules", ".modules.yaml"), "layoutVersion: 5\n")
@@ -108,44 +108,60 @@ Dir.mktmpdir("road-build-fe") do |base|
   out, _, st = Open3.capture3(fe_env, RbConfig.ruby, ROAD, "test", "--offline", chdir: app, unsetenv_others: true)
   puts "road_test_ok: exit=#{st.exitstatus} tc=#{out.include?("frontend: typecheck: ok")} vitest=#{out.include?("frontend: test: ok")} check=#{out.include?("bin-check ok")}"
 
-  out_f, err_f, st_f = Open3.capture3(fe_env.merge("FAKE_TC_FAIL" => "1"), RbConfig.ruby, ROAD, "test", "--offline", chdir: app, unsetenv_others: true)
+  out_f, err_f, st_f = Open3.capture3(fe_env.merge("FAKE_TC_FAIL" => "1"), RbConfig.ruby, ROAD, "test", "--offline", chdir: app,
+    unsetenv_others: true)
   puts "road_test_fail: exit=#{st_f.exitstatus} msg=#{err_f.include?("frontend: typecheck: failed")} skipped_check=#{!out_f.include?("bin-check ok")}"
 
   # 2. road build server.rb -o build/bookstore (v1): produces binary + sanitized bookstore.assets/
-  _, err_v1, st_v1 = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v1"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
+  _, err_v1, st_v1 = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v1"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore",
+    chdir: app, unsetenv_others: true)
   bin_out = File.join(app, "build", "bookstore")
   assets_out = File.join(app, "build", "bookstore.assets")
   kept = Dir.glob("**/*", File::FNM_DOTMATCH, base: assets_out).reject { |p| p == "." || p == ".." || p.end_with?("/.", "/..") }.sort
-  puts "build_v1: exit=#{st_v1.exitstatus} bin=#{File.executable?(bin_out)} assets=#{kept.join(",")} html=#{File.read(File.join(assets_out, "index.html")).strip} summary=#{err_v1.include?("bookstore.assets/")}"
+  puts "build_v1: exit=#{st_v1.exitstatus} bin=#{File.executable?(bin_out)} assets=#{kept.join(",")} html=#{File.read(File.join(assets_out,
+    "index.html")).strip} summary=#{err_v1.include?("bookstore.assets/")}"
 
   # 3. Failed frontend build preserves v1 binary AND v1 assets!
-  _, err_fe_fail, st_fe_fail = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2", "FAKE_FE_FAIL" => "1"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
-  puts "rollback_fe_fail: exit=#{st_fe_fail.exitstatus} msg=#{err_fe_fail.include?("unchanged")} bin_v1=#{File.read(bin_out).include?("binary:v1")} html_v1=#{File.read(File.join(assets_out, "index.html")).strip == "<html>v1</html>"}"
+  _, err_fe_fail, st_fe_fail = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2", "FAKE_FE_FAIL" => "1"), RbConfig.ruby, ROAD_BUILD, "server.rb",
+    "-o", "build/bookstore", chdir: app, unsetenv_others: true)
+  puts "rollback_fe_fail: exit=#{st_fe_fail.exitstatus} msg=#{err_fe_fail.include?("unchanged")} bin_v1=#{File.read(bin_out).include?("binary:v1")} html_v1=#{File.read(File.join(
+    assets_out, "index.html"
+)).strip == "<html>v1</html>"}"
 
   # Reject a symlink at the root before cleaning dotfiles in the staged output.
   File.write(File.join(fe, ".keep"), "keep")
-  _, _, linked = Open3.capture3(fe_env.merge("FAKE_LINK_DIR" => fe), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
+  _, _, linked = Open3.capture3(fe_env.merge("FAKE_LINK_DIR" => fe), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app,
+    unsetenv_others: true)
   raise "followed staged symlink" if linked.success? || !File.file?(File.join(fe, ".keep"))
 
   # 4. Failed Spinel build preserves v1 binary AND v1 assets (no leftover staged dirs)!
-  _, err_sp_fail, st_sp_fail = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2", "FAKE_SPINEL_FAIL" => "1"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
+  _, err_sp_fail, st_sp_fail = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2", "FAKE_SPINEL_FAIL" => "1"), RbConfig.ruby, ROAD_BUILD,
+    "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
   leftovers = Dir.children(File.join(app, "build")).select { |n| n.start_with?(".") || n.end_with?(".new") }
-  puts "rollback_spinel_fail: exit=#{st_sp_fail.exitstatus} msg=#{err_sp_fail.include?("unchanged")} bin_v1=#{File.read(bin_out).include?("binary:v1")} html_v1=#{File.read(File.join(assets_out, "index.html")).strip == "<html>v1</html>"} clean=#{leftovers.empty?}"
+  puts "rollback_spinel_fail: exit=#{st_sp_fail.exitstatus} msg=#{err_sp_fail.include?("unchanged")} bin_v1=#{File.read(bin_out).include?("binary:v1")} html_v1=#{File.read(File.join(
+    assets_out, "index.html"
+)).strip == "<html>v1</html>"} clean=#{leftovers.empty?}"
 
   # 5. Successful v2 build atomically updates BOTH binary and assets with no leftover backups
-  _, _, st_v2 = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app, unsetenv_others: true)
+  _, _, st_v2 = Open3.capture3(fe_env.merge("FAKE_BUILD_TAG" => "v2"), RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bookstore", chdir: app,
+    unsetenv_others: true)
   leftovers2 = Dir.children(File.join(app, "build")).select { |n| n.start_with?(".") || n.end_with?(".new") }
-  puts "build_v2: exit=#{st_v2.exitstatus} bin_v2=#{File.read(bin_out).include?("binary:v2")} html_v2=#{File.read(File.join(assets_out, "index.html")).strip == "<html>v2</html>"} clean=#{leftovers2.empty?}"
+  puts "build_v2: exit=#{st_v2.exitstatus} bin_v2=#{File.read(bin_out).include?("binary:v2")} html_v2=#{File.read(File.join(assets_out,
+    "index.html")).strip == "<html>v2</html>"} clean=#{leftovers2.empty?}"
 
   # 6. test/app_test.rb build and --no-assets build skip frontend assets
-  _, _, st_test_bin = Open3.capture3(no_pnpm_env, RbConfig.ruby, ROAD_BUILD, "test/app_test.rb", "-o", "build/app_test", chdir: app, unsetenv_others: true)
-  _, _, st_no_assets = Open3.capture3(no_pnpm_env, RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bin_only", "--no-assets", chdir: app, unsetenv_others: true)
-  puts "skip_assets: test_bin=#{st_test_bin.exitstatus} no_test_assets=#{!File.exist?(File.join(app, "build", "app_test.assets"))} no_assets_flag=#{st_no_assets.exitstatus} no_bin_only_assets=#{!File.exist?(File.join(app, "build", "bin_only.assets"))}"
+  _, _, st_test_bin = Open3.capture3(no_pnpm_env, RbConfig.ruby, ROAD_BUILD, "test/app_test.rb", "-o", "build/app_test", chdir: app,
+    unsetenv_others: true)
+  _, _, st_no_assets = Open3.capture3(no_pnpm_env, RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/bin_only", "--no-assets", chdir: app,
+    unsetenv_others: true)
+  puts "skip_assets: test_bin=#{st_test_bin.exitstatus} no_test_assets=#{!File.exist?(File.join(app, "build",
+    "app_test.assets"))} no_assets_flag=#{st_no_assets.exitstatus} no_bin_only_assets=#{!File.exist?(File.join(app, "build", "bin_only.assets"))}"
 
   # 7. Backend-only project (no road.frontend.json) builds cleanly without pnpm
   plain = File.join(tmp, "plain")
   FileUtils.mkdir_p(plain)
   File.write(File.join(plain, "server.rb"), "puts 'plain'\n")
   _, _, st_plain = Open3.capture3(no_pnpm_env, RbConfig.ruby, ROAD_BUILD, "server.rb", "-o", "build/plain", chdir: plain, unsetenv_others: true)
-  puts "backend_only: exit=#{st_plain.exitstatus} bin=#{File.executable?(File.join(plain, "build", "plain"))} no_assets=#{!File.exist?(File.join(plain, "build", "plain.assets"))}"
+  puts "backend_only: exit=#{st_plain.exitstatus} bin=#{File.executable?(File.join(plain, "build",
+    "plain"))} no_assets=#{!File.exist?(File.join(plain, "build", "plain.assets"))}"
 end

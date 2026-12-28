@@ -66,6 +66,7 @@ class Road
         end
         db = @dbs[tid]
         return db if db
+
         Road.finished_threads(@dbs.keys).each { |id| @dbs.delete(id)&.close }
         db = SQLite.new(@path)
         @setup&.call(db)
@@ -110,6 +111,7 @@ class Road
         st = @st
         st.reset
         raise Road::SQLiteError, "PRAGMA data_version returned no row" unless st.step
+
         value = st.int(0)
         st.reset
         value

@@ -50,8 +50,17 @@ class LoopRoutesApp < Road
 
   # The pool finishes these, but the route must run once: RUNS counts each run.
   RUNS = []
-  get("/loop/stream", on: :loop) { RUNS << "stream"; stream { |w| w.write("a"); w.write("b") } }
-  post("/loop/file", on: :loop) { RUNS << "file"; res.send_path("text/plain", ENV.fetch("PROBE_FILE")) }
+  get("/loop/stream", on: :loop) do
+    RUNS << "stream"
+    stream do |w|
+      w.write("a")
+      w.write("b")
+    end
+  end
+  post("/loop/file", on: :loop) do
+    RUNS << "file"
+    res.send_path("text/plain", ENV.fetch("PROBE_FILE"))
+  end
 
   get("/runs") { text RUNS.sort.join(",") }
 
@@ -59,13 +68,22 @@ class LoopRoutesApp < Road
   get("/loop/fatal", on: :loop) { raise NotImplementedError, "fatal" }
 
   # Holds the loop long enough to show which connections wait (see the workers case).
-  get("/loop/stall", on: :loop) { sleep 1.0; text "stalled" }
+  get("/loop/stall", on: :loop) do
+    sleep 1.0
+    text "stalled"
+  end
 
   # Slow on the loop: the server says so once, not on every request.
-  get("/loop/slow", on: :loop) { sleep 0.02; text "slow #{where}" }
+  get("/loop/slow", on: :loop) do
+    sleep 0.02
+    text "slow #{where}"
+  end
 
   # A slow pool route must not hold up a loop route.
-  get("/slow") { sleep 0.4; text "slow" }
+  get("/slow") do
+    sleep 0.4
+    text "slow"
+  end
 
   # POST on the loop, with a body.
   post("/loop/echo", on: :loop) { text "#{where} #{form["a"]}" }

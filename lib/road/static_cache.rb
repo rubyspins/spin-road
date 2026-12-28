@@ -40,6 +40,7 @@ class Road
       @cache_control = cache_control
       raise ArgumentError, "cached_static megabytes must be a non-negative Integer" unless megabytes.is_a?(Integer) && megabytes >= 0
       raise ArgumentError, "cached_static entries must be a positive Integer" unless entries.is_a?(Integer) && entries >= 1
+
       @root = root.delete_suffix("/")
       @budget = megabytes * 1_048_576
       @limit = entries
@@ -61,14 +62,17 @@ class Road
     def load(file, full, content_type)
       size = File.size(full)
       return nil if size > MAX_FILE_BYTES || size > @budget
+
       body = File.binread(full)
       gzip = Gzip.compress(body)
       gzip = "" if gzip.bytesize >= body.bytesize
       entry = Entry.new(body, gzip, content_type)
       return nil if entry.size > @budget
+
       @lock.synchronize do
         kept = @entries[file]
         return kept unless kept.nil?
+
         while !@entries.empty? && (@entries.length >= @limit || @bytes + entry.size > @budget)
           oldest = @entries.keys.first
           @bytes -= @entries.delete(oldest).size
@@ -82,8 +86,10 @@ class Road
     # Memory only. The regular route populates the cache on a miss.
     def serve_cached(file, request, response)
       return false if request.header("range")
+
       entry = read(file)
       return false unless entry
+
       write_entry(entry, request, response)
       true
     end

@@ -8,7 +8,7 @@
 #   ua.label            # => "Chrome 120.0.0.0 on Macintosh"
 class Road
   class UserAgent
-    SYSTEMS = {"Android" => "Android", "iPad" => "iPad", "iPhone" => "iPhone", "Macintosh" => "macOS", "Windows" => "Windows"}.freeze
+    SYSTEMS = { "Android" => "Android", "iPad" => "iPad", "iPhone" => "iPhone", "Macintosh" => "macOS", "Windows" => "Windows" }.freeze
     BROWSERS = {
       %r{Edge/[\d.]+\s*\z} => "Edge", %r{OPR/|\AOpera} => "Opera", %r{Vivaldi/} => "Vivaldi",
       %r{(?:\A|\s)(?:Chrome|CriOS)/} => "Chrome", /AppleWebKit/ => "Safari", %r{\AMozilla.*Firefox/} => "Firefox"
@@ -69,6 +69,7 @@ class Road
     end
 
     def mentions?(word) = comments.any? { |part| part.include?(word) }
+
     # The first parenthesized group, found by index: a regex here can backtrack on "((((".
     def comments
       open = @agent.index("(") or return []

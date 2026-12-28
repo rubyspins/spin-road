@@ -40,7 +40,7 @@ class AroundApp < Road
 
   around "/api" do |req, rest|
     trace "api-in"
-    halt 401, {error: "unauthorized"} unless req.header("x-token") == "secret"
+    halt 401, { error: "unauthorized" } unless req.header("x-token") == "secret"
     rest.call
     trace "api-out"
   end
@@ -71,7 +71,7 @@ class AroundApp < Road
   get "/api/items" do
     $hits += 1
     trace "route"
-    {items: [1]}
+    { items: [1] }
   end
 
   get "/plain" do

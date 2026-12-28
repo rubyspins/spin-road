@@ -9,6 +9,7 @@ require_relative "../../lib/road/assets"
 
 def rm_tree(dir)
   return unless File.exist?(dir) || File.symlink?(dir)
+
   if File.symlink?(dir) || !File.directory?(dir)
     File.delete(dir)
     return
@@ -40,19 +41,19 @@ class AssetsProbeApp < Road
 
   on "/items" do
     get "/:id(int)" do |id|
-      halt 404, {error: "not_found"} if id != 1
-      {id: 1, name: "Pen", quantity: 3}
+      halt 404, { error: "not_found" } if id != 1
+      { id: 1, name: "Pen", quantity: 3 }
     end
 
     post "" do
       status 201
-      {id: 2, name: "Ink", quantity: 1}
+      { id: 2, name: "Ink", quantity: 1 }
     end
   end
 
   assets ROOT_DIR, fallback: "index.html", exclude_fallback: ["/items", "/api"]
 
-  not_found { {error: "not_found"} }
+  not_found { { error: "not_found" } }
 end
 
 def call_app(label, method, target, head = "")

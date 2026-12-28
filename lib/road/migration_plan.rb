@@ -13,6 +13,7 @@ class Road
     # db/migrations.rb as read (under the caller's lock).
     def self.make(name, text, dir: File.join("db", "migrations"), index: File.join("db", "migrations.rb"))
       return [nil, "#{index} must be UTF-8: fix its encoding"] unless text.valid_encoding?
+
       lines = text.lines.map(&:strip)
       required = lines.filter_map { |line| line[INDEX_LINE, 1] }
       others = lines.select { |line| !line.empty? && !line.start_with?("#") && !INDEX_LINE.match?(line) }
@@ -34,12 +35,15 @@ class Road
       files = make_dir ? [] : Dir.children(dir).reject { |file| file.start_with?(".") }.sort
       strays = files.reject { |file| MIGRATION.match?(file) && File.file?(File.join(dir, file)) }
       return [nil, "#{dir} holds files that are not NNN_name.rb: #{strays.join(", ")}"] unless strays.empty?
-      found = files.map { |file| m = MIGRATION.match(file); [m[1].to_i, m[2], file.delete_suffix(".rb")] }
+
+      found = files.map do |file|
+        m = MIGRATION.match(file)
+        [m[1].to_i, m[2], file.delete_suffix(".rb")]
+      end
       found.sort_by!(&:first)
       clashes = found.group_by(&:first).select { |_, group| group.length > 1 }
-      unless clashes.empty?
-        return [nil, "version used by more than one migration: #{clashes.values.flatten(1).map(&:last).join(", ")}"]
-      end
+      return [nil, "version used by more than one migration: #{clashes.values.flatten(1).map(&:last).join(", ")}"] unless clashes.empty?
+
       same = found.find { |_, migration, _| migration == name }
       return [nil, "a migration named #{name} exists already: #{dir}/#{same[2]}.rb"] if same
 
@@ -56,7 +60,7 @@ class Road
       version = (found.map(&:first).max || 0) + 1
       width = [3, *found.map { |_, _, base| base[/\A\d+/].length }].max
       [new(dir, index, name, version, "#{version.to_s.rjust(width, "0")}_#{name}", text, make_dir,
-           found.map { |_, migration, _| migration }), nil]
+        found.map { |_, migration, _| migration }), nil]
     end
 
     def initialize(dir, index, name, version, base, text, make_dir, names)
@@ -105,8 +109,10 @@ class Road
     # add_stock_to_items => ["stock", "items"], split at the last _to_ (no backtracking).
     def column_and_table
       return nil unless name.start_with?("add_")
+
       cut = name.rindex("_to_")
       return nil if cut.nil? || cut <= 4
+
       column = name[4...cut]
       table = name[(cut + 4)..]
       column.match?(IDENTIFIER) && table.match?(IDENTIFIER) ? [column, table] : nil

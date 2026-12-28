@@ -26,8 +26,14 @@ class MemoApp < Road
   end
 
   get "/kinds" do
-    none = memo(:none) { MemoApp.lookups += 1; nil }
-    no = memo(:no) { MemoApp.lookups += 1; false }
+    none = memo(:none) do
+      MemoApp.lookups += 1
+      nil
+    end
+    no = memo(:no) do
+      MemoApp.lookups += 1
+      false
+    end
     list = memo("list") { [1, 2] }
     list << 3
     text "none=#{memo(:none) { 1 }.inspect} no=#{memo(:no) { true }.inspect} list=#{memo("list") { [] }.inspect} " \

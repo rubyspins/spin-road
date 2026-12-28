@@ -50,22 +50,19 @@ class Road
       def call(req, rest)
         method = req.method
         return rest.call unless method == "GET" || method == "HEAD"
+
         path = req.path
         return rest.call if @app.router.path_matched?(path)
 
         root = resolve_root
         return rest.call if root.nil?
 
-        if path == "/"
-          return serve_index(root, req, rest, vary_accept: false)
-        end
+        return serve_index(root, req, rest, vary_accept: false) if path == "/"
 
         served = serve_exact(root, path, req)
         return served if served
 
-        if fallback_allowed?(path, req)
-          return serve_index(root, req, rest, vary_accept: true)
-        end
+        return serve_index(root, req, rest, vary_accept: true) if fallback_allowed?(path, req)
 
         rest.call
       end
@@ -73,9 +70,7 @@ class Road
       def resolve_root
         if @env_var
           env_dir = ENV[@env_var]
-          if env_dir && !env_dir.empty?
-            return real_dir(env_dir)
-          end
+          return real_dir(env_dir) if env_dir && !env_dir.empty?
         end
         return real_dir(@explicit_dir) if @explicit_dir
 
@@ -106,6 +101,7 @@ class Road
 
       def normalize_prefix(prefix)
         return "" if prefix.nil? || prefix.empty?
+
         p = prefix.start_with?("/") ? prefix : "/#{prefix}"
         p.end_with?("/") ? p : "#{p}/"
       end
@@ -113,11 +109,13 @@ class Road
       def normalize_exclude(prefix)
         p = prefix.to_s.delete_suffix("/")
         return "" if p.empty?
+
         p.start_with?("/") ? p : "/#{p}"
       end
 
       def real_dir(path)
         return nil unless File.directory?(path)
+
         File.realpath(path)
       rescue SystemCallError
         nil
@@ -126,6 +124,7 @@ class Road
       def serve_exact(root, path, req)
         raw_rel = path.delete_prefix("/")
         return nil unless Road.safe_path?(raw_rel)
+
         rel = Road.unescape_path(raw_rel)
         return nil unless Road.safe_path?(rel)
 
@@ -139,16 +138,20 @@ class Road
 
       def serve_index(root, req, rest, vary_accept:)
         return rest.call unless @fallback && Road.safe_path?(@fallback)
+
         full = confined_file(root, @fallback)
         return rest.call unless full
-        send_asset(full, @fallback, @revalidate_cache, req, vary_accept: vary_accept)
+
+        send_asset(full, @fallback, @revalidate_cache, req, vary_accept:)
       end
 
       def confined_file(root, rel)
         candidate = "#{root}/#{rel}"
         return nil unless File.file?(candidate)
+
         real = File.realpath(candidate)
         return nil unless real.start_with?("#{root}/")
+
         real
       rescue SystemCallError
         nil
@@ -156,6 +159,7 @@ class Road
 
       def excluded_extension?(rel)
         return false if @exclude_extensions.empty?
+
         ext = extension_of(rel)
         !ext.empty? && @exclude_extensions.include?(ext)
       end
@@ -164,12 +168,14 @@ class Road
         base = File.basename(rel)
         dot = base.rindex(".")
         return "" if dot.nil? || dot == 0 || dot == base.length - 1
+
         base[dot + 1, base.length - dot - 1].downcase
       end
 
       def fingerprinted?(rel)
         return false if @immutable_dir.empty?
         return false unless rel.start_with?(@immutable_dir)
+
         File.basename(rel).match?(FINGERPRINT)
       end
 
@@ -181,9 +187,11 @@ class Road
 
         raw_rel = path.delete_prefix("/")
         return false unless Road.safe_path?(raw_rel)
+
         rel = Road.unescape_path(raw_rel)
         return false unless Road.safe_path?(rel)
         return false if File.basename(rel).include?(".")
+
         true
       end
 
@@ -197,9 +205,11 @@ class Road
       def accepts_html?(req)
         accept = req.header("accept")
         return false if accept.nil? || accept.empty?
+
         lower = accept.downcase
         return false unless lower.include?("text/html")
-        !lower.match?(/text\/html\s*;\s*q=0(?:\.0+)?(?:\s*,|\s*\z)/)
+
+        !lower.match?(%r{text/html\s*;\s*q=0(?:\.0+)?(?:\s*,|\s*\z)})
       end
 
       def send_asset(real_path, rel, cache_control, req, vary_accept:)
@@ -231,16 +241,16 @@ class Road
         cached = @etag_lock.synchronize { @etag_cache[real_path] }
         return cached[2] if cached && cached[0] == size && cached[1] == mtime
 
-        h1 = 2166136261
-        h2 = 33554467
+        h1 = 2_166_136_261
+        h2 = 33_554_467
         File.open(real_path, "rb") do |io|
           while (chunk = io.read(Road::CHUNK))
             i = 0
             len = chunk.bytesize
             while i < len
               b = chunk.getbyte(i)
-              h1 = ((h1 ^ b) * 16777619) & 0xffffffff
-              h2 = ((h2 ^ ((b + i) & 0xff)) * 16777619) & 0xffffffff
+              h1 = ((h1 ^ b) * 16_777_619) & 0xffffffff
+              h2 = ((h2 ^ ((b + i) & 0xff)) * 16_777_619) & 0xffffffff
               i += 1
             end
           end
@@ -267,15 +277,15 @@ class Road
                exclude_extensions: Assets::DEFAULT_EXCLUDE_EXTENSIONS)
       handler = Assets::Handler.new(
         self,
-        dir: dir,
-        name: name,
-        env_var: env_var,
-        immutable_prefix: immutable_prefix,
-        immutable_cache: immutable_cache,
-        revalidate_cache: revalidate_cache,
-        fallback: fallback,
-        exclude_fallback: exclude_fallback,
-        exclude_extensions: exclude_extensions
+        dir:,
+        name:,
+        env_var:,
+        immutable_prefix:,
+        immutable_cache:,
+        revalidate_cache:,
+        fallback:,
+        exclude_fallback:,
+        exclude_extensions:
       )
       around("") { |req, rest| handler.call(req, rest) }
       nil

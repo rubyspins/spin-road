@@ -16,7 +16,7 @@ class RackRateLimitApp < Road
 end
 
 def rack_post(path, remote_addr: nil, xff: nil)
-  env = {"REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => ""}
+  env = { "REQUEST_METHOD" => "POST", "PATH_INFO" => path, "QUERY_STRING" => "" }
   env["REMOTE_ADDR"] = remote_addr if remote_addr
   env["HTTP_X_FORWARDED_FOR"] = xff if xff
   status, headers, body = RackRateLimitApp.call(env)

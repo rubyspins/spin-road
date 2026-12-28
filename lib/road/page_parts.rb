@@ -85,9 +85,7 @@ class Road
 
     # Collects fragments emitted by Road.page_part during one cached_page render.
     class Collector
-      def initialize
-        @parts = []
-      end
+      def initialize = @parts = []
 
       def empty? = @parts.empty?
 
@@ -153,26 +151,27 @@ class Road
             if need_gzip
               block = run_block(item)
               return Whole.new("", "") if block.nil?
+
               blocks << block
               digests << block.digest
             else
               digests << run_digest(item)
             end
+          elsif need_gzip
+            block = segment_block(item)
+            return Whole.new("", "") if block.nil?
+
+            blocks << block
+            digests << block.digest
           else
-            if need_gzip
-              block = segment_block(item)
-              return Whole.new("", "") if block.nil?
-              blocks << block
-              digests << block.digest
-            else
-              digests << segment_digest(item)
-            end
+            digests << segment_digest(item)
           end
         end
 
         unless need_gzip
           found = read_cache(@assembled, digests)
           return Whole.new(nil, found.etag) unless found.nil?
+
           return Whole.new(nil, OpenSSL::Digest::SHA256.hexdigest(digests)[0, 32])
         end
 
@@ -256,9 +255,7 @@ class Road
         return nil if deflated.empty? && !seg.empty?
 
         block = Block.new(deflated, Gzip.crc32(seg), seg.bytesize, OpenSSL::Digest::SHA256.digest(seg))
-        if seg.bytesize <= MAX_SEGMENT_BYTES
-          write_cache(@segments, seg, block, seg.bytesize + deflated.bytesize + ENTRY_OVERHEAD)
-        end
+        write_cache(@segments, seg, block, seg.bytesize + deflated.bytesize + ENTRY_OVERHEAD) if seg.bytesize <= MAX_SEGMENT_BYTES
         block
       end
 
@@ -376,7 +373,7 @@ class Road
       pos = 0
       at = first
       prefix_len = PREFIX.bytesize
-      while !at.nil?
+      until at.nil?
         out << raw.byteslice(pos, at - pos) if at > pos
         num_start = at + prefix_len
         end_at = raw.index(SUFFIX, num_start)
@@ -411,7 +408,7 @@ class Road
       at = first
       prefix_len = PREFIX.bytesize
 
-      while !at.nil?
+      until at.nil?
         seg = at > pos ? raw.byteslice(pos, at - pos) : "".b
         num_start = at + prefix_len
         end_at = raw.index(SUFFIX, num_start)
@@ -456,6 +453,7 @@ class Road
       while i < len
         b = seg.getbyte(i)
         return false unless b == 32 || b == 10 || b == 13 || b == 9
+
         i += 1
       end
       true

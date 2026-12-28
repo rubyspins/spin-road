@@ -22,6 +22,7 @@ class Road
     # A budget from the command line: a whole number of seconds, at least 1.
     def self.timeout_value(text)
       raise ArgumentError, "--timeout needs a whole number of seconds, at least 1 (got #{text.inspect})" unless text.to_s.match?(/\A[1-9]\d{0,6}\z/)
+
       text.to_i
     end
 
@@ -41,6 +42,7 @@ class Road
     def self.compile(command, tmp, out, timeout)
       result = compile_staged(command, tmp, timeout)
       return result unless result.ok?
+
       commit_pair(bin_tmp: tmp, bin_out: out)
       result
     end
@@ -56,6 +58,7 @@ class Road
         result = run_group(command, timeout, **options)
         return result unless result.ok?
         return Result.new(:failed, result.seconds, result.exit_status) unless File.file?(tmp)
+
         ready = true
         result
       ensure
@@ -77,6 +80,7 @@ class Road
         end
         seconds = (now - start).round(1)
         return Result.new(:timeout, seconds, nil) if status.nil?
+
         Result.new(status.success? ? :ok : :failed, seconds, status.exitstatus)
       ensure
         # A failed command can leave a child running even after we reaped its leader.
@@ -107,10 +111,18 @@ class Road
         FileUtils.rm_rf(backup) if backup
       rescue Exception # rubocop:disable Lint/RescueException -- roll back staged release on any fault
         if swapped_assets
-          FileUtils.rm_rf(assets_out) rescue nil
+          begin
+            FileUtils.rm_rf(assets_out)
+          rescue StandardError
+            nil
+          end
           File.rename(backup, assets_out) if backup && File.exist?(backup)
         elsif backup && File.exist?(backup) && !File.exist?(assets_out)
-          File.rename(backup, assets_out) rescue nil
+          begin
+            File.rename(backup, assets_out)
+          rescue StandardError
+            nil
+          end
         end
         FileUtils.rm_rf(assets_tmp) if File.exist?(assets_tmp)
         File.delete(bin_tmp) if File.file?(bin_tmp)

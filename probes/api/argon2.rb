@@ -63,6 +63,7 @@ malformed.each do |label, stored|
 end
 reject_ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0) * 1000.0
 raise "malformed rejection took too long: #{reject_ms} ms" if reject_ms > 500.0
+
 puts "malformed and out-of-bounds rejected without allocating: #{malformed.size} cases ok"
 
 # 3. needs_rehash? migration from PBKDF2 to Argon2id and never downgrading stronger costs.
@@ -123,11 +124,11 @@ if Road::Password.argon2_available?
 
   # Fixed-salt determinism matches Axum vectors byte for byte
   expect("format matches Axum OWASP",
-         Road::Password.format_argon2id(SECRET, "axum_salt_16byte", 19_456, 2, 1, 32),
-         AXUM_OWASP)
+    Road::Password.format_argon2id(SECRET, "axum_salt_16byte", 19_456, 2, 1, 32),
+    AXUM_OWASP)
   expect("format matches Axum p=4",
-         Road::Password.format_argon2id(SECRET, "short12bytes", 64, 3, 4, 32),
-         AXUM_P4)
+    Road::Password.format_argon2id(SECRET, "short12bytes", 64, 3, 4, 32),
+    AXUM_P4)
 
   # Raw bytes only: decomposed vs composed UTF-8 do not match
   composed = Road::Password.digest("é", algorithm: :argon2id, memory: 64, iterations: 1, parallelism: 1)

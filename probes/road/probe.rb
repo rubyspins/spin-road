@@ -97,7 +97,7 @@ def show_serve(label, method, path, query = "", head = "", body = "")
   first_line = head_part[0, head_part.index("\r\n")]
   allow = nil
   head_part.split("\r\n").each do |line|
-    allow = line if line.start_with?("allow:") || line.start_with?("x-echo:")
+    allow = line if line.start_with?("allow:", "x-echo:")
   end
   extra = allow ? " [#{allow}]" : ""
   puts "#{label}: #{first_line}#{extra} | #{body_part}"
@@ -117,16 +117,20 @@ def show_rack(label, env)
   status, headers, parts = ProbeApp.call(env)
   body = +""
   parts.each { |p| body << p }
-  extra = headers["allow"] ? " [allow: #{headers["allow"]}]" : (headers["x-echo"] ? " [x-echo: #{headers["x-echo"]}]" : "")
+  extra = if headers["allow"]
+            " [allow: #{headers["allow"]}]"
+          else
+            (headers["x-echo"] ? " [x-echo: #{headers["x-echo"]}]" : "")
+          end
   puts "#{label}: #{status}#{extra} | #{body}"
 end
 
-show_rack("rack GET /hello/Ada", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/Ada", "QUERY_STRING" => ""})
-show_rack("rack GET /missing", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/missing", "QUERY_STRING" => ""})
-show_rack("rack GET /greet", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/greet", "QUERY_STRING" => "greeting=Hey&name=Ada"})
-show_rack("rack GET /hdr", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/hdr", "QUERY_STRING" => "", "HTTP_X_TOKEN" => "rack-tok"})
-show_rack("rack POST /echo", {"REQUEST_METHOD" => "POST", "PATH_INFO" => "/echo", "QUERY_STRING" => "", "rack.input" => StringIO.new("rack body")})
-show_rack("rack DELETE /echo", {"REQUEST_METHOD" => "DELETE", "PATH_INFO" => "/echo", "QUERY_STRING" => ""})
+show_rack("rack GET /hello/Ada", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/Ada", "QUERY_STRING" => "" })
+show_rack("rack GET /missing", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/missing", "QUERY_STRING" => "" })
+show_rack("rack GET /greet", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/greet", "QUERY_STRING" => "greeting=Hey&name=Ada" })
+show_rack("rack GET /hdr", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/hdr", "QUERY_STRING" => "", "HTTP_X_TOKEN" => "rack-tok" })
+show_rack("rack POST /echo", { "REQUEST_METHOD" => "POST", "PATH_INFO" => "/echo", "QUERY_STRING" => "", "rack.input" => StringIO.new("rack body") })
+show_rack("rack DELETE /echo", { "REQUEST_METHOD" => "DELETE", "PATH_INFO" => "/echo", "QUERY_STRING" => "" })
 
 # Segment tree cases: root, 4+ params, static-vs-param priority, backtracking, 404 vs 405, trailing slashes, *splat
 show_serve("tree GET /", "GET", "/")
@@ -148,9 +152,9 @@ show_serve("tree GET /files/a/b/c.txt (splat)", "GET", "/files/a/b/c.txt")
 show_serve("tree GET /files/ (empty splat)", "GET", "/files/")
 show_serve("tree GET /hello/%E6%97%A5 (param decoded)", "GET", "/hello/%E6%97%A5%20a+b%2Fc")
 show_serve("tree GET /files/%E6%97%A5/b%20c (splat decoded)", "GET", "/files/%E6%97%A5/b%20c")
-show_rack("rack GET bytes", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/%D1%97".b, "QUERY_STRING" => "".b})
-show_rack("rack GET query bytes", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/greet".b, "QUERY_STRING" => "greeting=Hey&name=Ada".b})
-show_rack("rack 5 params", {"REQUEST_METHOD" => "GET", "PATH_INFO" => "/org/g/team/t/repo/r/pr/9/file/a.rb", "QUERY_STRING" => ""})
+show_rack("rack GET bytes", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/hello/%D1%97".b, "QUERY_STRING" => "".b })
+show_rack("rack GET query bytes", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/greet".b, "QUERY_STRING" => "greeting=Hey&name=Ada".b })
+show_rack("rack 5 params", { "REQUEST_METHOD" => "GET", "PATH_INFO" => "/org/g/team/t/repo/r/pr/9/file/a.rb", "QUERY_STRING" => "" })
 
 # Percent-encoded UTF-8 decodes to valid UTF-8 that joins with UTF-8 literals.
 show_serve("query GET /greet UTF-8", "GET", "/greet", "greeting=%C3%9Cber&name=caf%C3%A9+%E2%9C%93")
@@ -161,6 +165,7 @@ show_serve("form POST /form", "POST", "/form", "", "Content-Type: application/x-
 show_serve("form POST /form raw UTF-8", "POST", "/form", "", "", "title=café".b + "&body=&flag")
 show_serve("form POST /form empty", "POST", "/form", "", "", "")
 show_serve("json GET /api/item/7", "GET", "/api/item/7")
-show_rack("rack POST /form", {"REQUEST_METHOD" => "POST", "PATH_INFO" => "/form", "QUERY_STRING" => "", "rack.input" => StringIO.new("title=a%3Cb&body=x+y")})
+show_rack("rack POST /form",
+  { "REQUEST_METHOD" => "POST", "PATH_INFO" => "/form", "QUERY_STRING" => "", "rack.input" => StringIO.new("title=a%3Cb&body=x+y") })
 show_serve("serve GET /boom (action raises)", "GET", "/boom")
 puts "version: #{Road::VERSION} semver=#{Road::VERSION.match?(/\A\d+\.\d+\.\d+(\.dev(\.\d+\.g\h{12})?|\.pre\d+)?\z/)}"

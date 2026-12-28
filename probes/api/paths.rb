@@ -46,7 +46,7 @@ end
 module Paths
   # /archive(/:year(int)(/:month(int)))(.:format)
   def self.archive_path(year = nil, month = nil, format = nil, query = nil)
-    __path = "/archive#{year.nil? ? "" : "/#{Road::PathHelpers.segment(year)}#{month.nil? ? "" : "/#{Road::PathHelpers.segment(month)}"}"}#{format.nil? ? "" : ".#{Road::PathHelpers.segment(format)}"}"
+    __path = "/archive#{"/#{Road::PathHelpers.segment(year)}#{"/#{Road::PathHelpers.segment(month)}" unless month.nil?}" unless year.nil?}#{".#{Road::PathHelpers.segment(format)}" unless format.nil?}"
     query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
@@ -64,7 +64,7 @@ module Paths
 
   # /posts/:id(int)(.:format)
   def self.post_path(id, format = nil, query = nil)
-    __path = "/posts/#{Road::PathHelpers.segment(id)}#{format.nil? ? "" : ".#{Road::PathHelpers.segment(format)}"}"
+    __path = "/posts/#{Road::PathHelpers.segment(id)}#{".#{Road::PathHelpers.segment(format)}" unless format.nil?}"
     query ? Road::PathHelpers.with_query(__path, query) : __path
   end
 
@@ -88,9 +88,7 @@ module Paths
 end
 
 module PathViews
-  def self.workshop_link(id)
-    "<a href=\"#{Road.h(Paths.workshop_path(id))}\">#{id}</a>"
-  end
+  def self.workshop_link(id) = "<a href=\"#{Road.h(Paths.workshop_path(id))}\">#{id}</a>"
 end
 
 class MountedPathsRoutes < Road
@@ -154,17 +152,19 @@ puts "mounted: #{mres.status} #{mres.body}"
   ["empty splat part", -> { Road::PathHelpers.splat("a//b") }],
   ["bad module", -> { Road::PathHelpers.generate(PathsApp.router, "bad") }]
 ].each do |label, fn|
-  begin
-    fn.call
-    puts "#{label}: UNEXPECTED PASS"
-  rescue ArgumentError => e
-    puts "#{label}: #{e.message}"
-  end
+  fn.call
+  puts "#{label}: UNEXPECTED PASS"
+rescue ArgumentError => e
+  puts "#{label}: #{e.message}"
 end
 
 class ClashApp < Road
-  get "/a", as: :dup do text "a" end
-  get "/b", as: :dup do text "b" end
+  get "/a", as: :dup do
+    text "a"
+  end
+  get "/b", as: :dup do
+    text "b"
+  end
 end
 
 begin

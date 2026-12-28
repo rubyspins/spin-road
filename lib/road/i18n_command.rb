@@ -46,14 +46,13 @@ class Road
         end
       end
       return usage(program, err, "more than LOCALES_DIR and OUT.rb given") if positional.length > 2
-      unless MODULE_NAME.match?(module_name)
-        return usage(program, err, "--module takes a constant name such as Locales (got #{module_name.inspect})")
-      end
+      return usage(program, err, "--module takes a constant name such as Locales (got #{module_name.inspect})") unless MODULE_NAME.match?(module_name)
+
       dir = positional[0] || "locales"
       dir = dir.chomp("/") unless dir == "/"
       target = positional[1] || "#{dir}.rb"
       unless File.directory?(dir)
-        return refuse(err, program, "no locales directory #{dir}#{positional[0] ? "" : " here (pass LOCALES_DIR)"}")
+        return refuse(err, program, "no locales directory #{dir}#{" here (pass LOCALES_DIR)" unless positional[0]}")
       end
 
       begin
@@ -68,11 +67,11 @@ class Road
     def self.compile_dir(dir, module_name = "Locales")
       files = Dir.glob("*.json", base: dir).sort
       raise ArgumentError, "no .json locale files in #{dir}" if files.empty?
+
       blocks = files.map do |file|
         locale = file.delete_suffix(".json")
-        unless LOCALE_NAME.match?(locale)
-          raise ArgumentError, "#{file}: invalid locale name #{locale.inspect} (expected e.g. en, ja, uk, en-US)"
-        end
+        raise ArgumentError, "#{file}: invalid locale name #{locale.inspect} (expected e.g. en, ja, uk, en-US)" unless LOCALE_NAME.match?(locale)
+
         raw = File.read(File.join(dir, file), encoding: "UTF-8")
         begin
           parsed = JSON.parse(raw)
@@ -80,6 +79,7 @@ class Road
           raise ArgumentError, "#{file}: invalid JSON (#{e.message.lines.first.to_s.strip})"
         end
         raise ArgumentError, "#{file}: top-level JSON value must be an object" unless parsed.is_a?(Hash)
+
         flat = {}
         flatten(parsed, "", flat, file)
         entries = flat.keys.sort.map do |k|
@@ -107,18 +107,19 @@ class Road
 
     def self.flatten(hash, prefix, out, file)
       hash.each do |k, v|
-        unless k.is_a?(String) && KEY_PART.match?(k)
-          raise ArgumentError, "#{file}: invalid key #{k.inspect}"
-        end
+        raise ArgumentError, "#{file}: invalid key #{k.inspect}" unless k.is_a?(String) && KEY_PART.match?(k)
+
         full = prefix.empty? ? k : "#{prefix}.#{k}"
         if v.is_a?(String)
           out[full] = v
         elsif v.is_a?(Hash)
           if plural_hash?(v)
             raise ArgumentError, "#{file}: plural entry #{full.inspect} must include \"other\"" unless v.key?("other")
+
             out[full] = v
           else
             raise ArgumentError, "#{file}: empty object at #{full.inspect}" if v.empty?
+
             flatten(v, full, out, file)
           end
         else
@@ -135,8 +136,10 @@ class Road
 
     def self.check_file(target, source, again, out, err, program)
       return refuse(err, program, "#{target} does not exist: run #{again}") unless File.file?(target)
+
       current = File.binread(target).force_encoding("UTF-8")
       return refuse(err, program, "#{target} is stale (invalid UTF-8): run #{again}") unless current.valid_encoding?
+
       if current == source
         out.puts "#{target} is current"
         return 0
@@ -149,6 +152,7 @@ class Road
     def self.write_file(dir, target, source, out, err, program)
       parent = File.dirname(target)
       return refuse(err, program, "no directory #{parent} for #{target}") unless File.directory?(parent)
+
       staged = File.join(parent, ".#{File.basename(target)}.#{Process.pid}.tmp")
       created = false
       begin

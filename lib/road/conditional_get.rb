@@ -6,7 +6,7 @@ class Road
   module ConditionalGet
     INVALID_TAG_BYTE = /[^\x21\x23-\x7e\x80-\xff]/n
     QUOTED_TAG = /"[\x21\x23-\x7e\x80-\xff]*"/n
-    TAG_LIST = /\A[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?(?:,[ \t]*(?:(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?)*\z/n
+    TAG_LIST = %r{\A[ \t]*(?:(?:W/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?(?:,[ \t]*(?:(?:W/)?"[\x21\x23-\x7e\x80-\xff]*"[ \t]*)?)*\z}n
 
     def self.matches?(field, quoted_tag)
       field = field.b
@@ -37,9 +37,7 @@ class Road
     def etag(tag, weak: false)
       method = request_method
       raise ArgumentError, "etag requires GET or HEAD" unless method == "GET" || method == "HEAD"
-      unless tag.is_a?(String) && !tag.b.match?(ConditionalGet::INVALID_TAG_BYTE)
-        raise ArgumentError, "invalid etag"
-      end
+      raise ArgumentError, "invalid etag" unless tag.is_a?(String) && !tag.b.match?(ConditionalGet::INVALID_TAG_BYTE)
       return unless res.status == 200
 
       quoted_tag = "\"#{tag.b}\""
