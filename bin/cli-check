@@ -91,8 +91,8 @@ done
 # Its Gemfile asks for exactly the installed road, from the --source gem server.
 ruby -r "$ROAD_ROOT/lib/road/version" -e '
   path, version, registry = ARGV
-  lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", #{Road::SPINOFF.inspect}\nend\n)
-  text = File.read(path).sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { lines }
+  lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", #{Road::SPINOFF.inspect}\n  gem "spin-move", #{Road::SPIN_MOVE.inspect}, require: false\nend\n)
+  text = File.read(path).sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\ngem "spin-move",.*\n/) { lines }
   File.write(path, text)' "$EXPECTED/Gemfile" "$ROAD_VERSION" "$REGISTRY"
 diff -r "$EXPECTED" "$APP" > "$WORK/new.diff" || { cat "$WORK/new.diff"; fail "road new differs from the starter with its names replaced"; }
 [ -x "$APP/bin/check" ] || fail "bin/check is not executable"

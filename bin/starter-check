@@ -34,17 +34,25 @@ APP="$WORK/my apps/inventory"
 mkdir -p "$APP"
 (cd "$SOURCE" && tar -cf - --exclude ./build --exclude ./.bundle --exclude ./.git \
   --exclude '*.sqlite3' --exclude '*.sqlite3-*' .) | (cd "$APP" && tar -xf -)
-bundle_for "$APP" "$ROAD_GEM" "$SPINOFF_GEM" 'gem "rack", "~> 3.2"' 'gem "sqlite3", ">= 2.0"' 'gem "puma"'
+bundle_for "$APP" "$ROAD_GEM" "$SPINOFF_GEM" "$SPIN_MOVE_GEM" 'gem "rack", "~> 3.2"' 'gem "sqlite3", ">= 2.0"' 'gem "puma"'
 echo "app: $(cd "$APP" && find . -type f ! -path './.bundle/*' ! -name 'Gemfile*' | wc -l | tr -d ' ') files from $(basename "$SOURCE") into \"my apps/inventory\""
 
 # The app's own processes run with no locale (LC_ALL=C, as in many containers): its text
 # must stay UTF-8 anyway.
 c_locale() { env -u LANG -u LC_CTYPE LC_ALL=C "$@"; }
 
-# 1. The app's own check, verbatim.
+# 1. The app's own check, verbatim, plus verifying unused spin-move stays unloaded.
+(cd "$APP" && BUNDLE_APP_CONFIG="$APP/.bundle" c_locale bundle exec ruby -rbundler/setup -e 'Bundler.require(:default); require_relative "app"; abort "spin-move should stay unloaded in starter" if defined?(SpinMove)') || fail "spin-move was loaded eagerly in starter"
 (cd "$APP" && BUNDLE_APP_CONFIG="$APP/.bundle" SPINEL_ROOT="$SPINEL_ROOT" c_locale bin/check) | tee "$WORK/check.txt"
 [ "$(grep -c 'all checks pass' "$WORK/check.txt")" = 2 ] || fail "bin/check did not pass on both runtimes"
 if grep -qi refus "$APP"/build/*.build.log; then fail "native build has refusals"; fi
+if (cd "$APP" && BUNDLE_APP_CONFIG="$APP/.bundle" "$SPINEL_ROOT/bin/spinel" --strict-require --dump-load-graph \
+      -I "$(bundle exec ruby -e 'print Gem::Specification.find_by_name("spin-road").full_gem_path')/lib" \
+      -I "$(bundle exec ruby -e 'print Gem::Specification.find_by_name("spin-off").full_gem_path')/lib" \
+      -I "$(bundle exec ruby -e 'print Gem::Specification.find_by_name("spin-move").full_gem_path')/lib" \
+      server.rb 2>&1 | grep -q "spin_move"); then
+  fail "native starter loaded unused spin-move"
+fi
 
 # 2. The replay.
 # request, with the JSON body's keys sorted: key order is the app's choice.

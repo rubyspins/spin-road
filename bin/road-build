@@ -53,6 +53,11 @@ begin
 rescue Gem::MissingSpecError
   spinoff = false # no spin-off in this bundle: road/sqlite will not resolve, the rest of Road does
 end
+begin
+  includes << File.join(Gem::Specification.find_by_name("spin-move").full_gem_path, "lib")
+rescue Gem::MissingSpecError
+  # spin-move is optional; Spinel only loads it when the app requires "spin_move".
+end
 load_roots = []
 gem_roots = []
 allow_native = false
