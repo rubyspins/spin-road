@@ -25,6 +25,15 @@ class Road
       text.to_i
     end
 
+    # Where an app's own files are looked for: the entry file's directory, then the project
+    # root (the nearest directory up from there with a Gemfile), when there is another one.
+    def self.app_dirs(dir)
+      dir = File.expand_path(dir)
+      root = dir
+      root = File.dirname(root) until File.file?(File.join(root, "Gemfile")) || root == File.dirname(root)
+      File.file?(File.join(root, "Gemfile")) ? [dir, root].uniq : [dir]
+    end
+
     def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     # Runs command, which writes tmp; renames tmp to out when it exits 0 in time.
@@ -39,12 +48,27 @@ class Road
     # Runs command to write tmp without swapping it into place yet, so callers that
     # also stage companion outputs (such as frontend assets) can commit or roll back
     # the whole release together. On failure, timeout or interrupt, tmp is removed.
-    def self.compile_staged(command, tmp, timeout)
-      start = now
+    # options go to Process.spawn.
+    def self.compile_staged(command, tmp, timeout, **options)
       File.delete(tmp) if File.exist?(tmp)
-      pid = Process.spawn(*command, pgroup: true)
-      status = nil
       ready = false
+      begin
+        result = run_group(command, timeout, **options)
+        return result unless result.ok?
+        return Result.new(:failed, result.seconds, result.exit_status) unless File.file?(tmp)
+        ready = true
+        result
+      ensure
+        File.delete(tmp) if !ready && File.file?(tmp)
+      end
+    end
+
+    # Runs command in its own process group within timeout seconds: :ok, :timeout or
+    # :failed. Unless it succeeds, the whole group is killed, also on an interrupt.
+    def self.run_group(command, timeout, **options)
+      start = now
+      pid = Process.spawn(*command, pgroup: true, **options)
+      status = nil
       begin
         deadline = start + timeout
         while status.nil? && now < deadline
@@ -53,13 +77,10 @@ class Road
         end
         seconds = (now - start).round(1)
         return Result.new(:timeout, seconds, nil) if status.nil?
-        return Result.new(:failed, seconds, status.exitstatus) unless status.success? && File.file?(tmp)
-        ready = true
-        Result.new(:ok, seconds, 0)
+        Result.new(status.success? ? :ok : :failed, seconds, status.exitstatus)
       ensure
-        # A failed compiler can leave a child running even after we reaped its leader.
+        # A failed command can leave a child running even after we reaped its leader.
         stop_group(pid) unless status&.success?
-        File.delete(tmp) if !ready && File.file?(tmp)
       end
     end
 

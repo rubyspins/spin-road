@@ -11,6 +11,8 @@
 # Uncertain, so reported too: a config.ru that does not parse or cannot be read, a `use`
 # whose middleware is not a constant, and eval/instance_eval. Not seen: middleware added
 # by another file that config.ru loads, or by a Rack::Builder built elsewhere.
+require_relative "build"
+
 class Road
   module RackMiddleware
     # file: config.ru's path; line: 1-based, or nil; name: the constant, or nil when it
@@ -21,22 +23,9 @@ class Road
     EVALS = %i[eval instance_eval instance_exec class_eval module_eval].freeze
 
     # The config.ru files that apply to an app: the one beside the entry file and the
-    # one at the project root (the nearest directory up from there with a Gemfile; the
-    # entry's own directory when there is none). Parents beyond the root are not read.
+    # one at the project root. Parents beyond the root are not read.
     def self.configs(dir)
-      dir = File.expand_path(dir)
-      root = dir
-      current = dir
-      loop do
-        if File.file?(File.join(current, "Gemfile"))
-          root = current
-          break
-        end
-        parent = File.dirname(current)
-        break if parent == current
-        current = parent
-      end
-      [File.join(dir, "config.ru"), File.join(root, "config.ru")].uniq.select { |path| File.exist?(path) }
+      Build.app_dirs(dir).map { |d| File.join(d, "config.ru") }.select { |path| File.exist?(path) }
     end
 
     # Every finding in the config.ru files for dir (see configs).
