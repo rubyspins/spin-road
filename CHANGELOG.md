@@ -12,8 +12,21 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- `road generate authentication` adds accounts, with pages to sign up, sign in, sign out and change the password ([guide](docs/authentication.md)). `--no-sign-up` leaves out public sign-up.
+- `req.route_pattern`: the matched route as the app wrote it, for logs and error reports.
 - `road new` includes `gem "spin-move", "~> 0.1.0", require: false` (`Road::SPIN_MOVE`) in generated Gemfiles so operations load only when required, and `road build` adds `spin-move`'s lib directory when it is in the bundle.
 - The booking guide (`examples/guide/`, `docs/guide.md`) uses `SpinMove` and `SpinMove::Spinoff` so a failed confirmation rolls back both writes and leaves the seat available.
+
+### Changed
+
+- `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
+- String literals are frozen in every file on CRuby too, as they always are on Spinel.
+
+### Security
+
+- `road generate resource --html` no longer falls back to a session secret that anyone can read in Road's source. Without `SESSION_SECRET` the app now makes a random one at each start. **If you generated an app with an earlier version and run it without `SESSION_SECRET`, set it now:** anyone can forge its session cookies. Then remove the fallback from `app.rb`.
+
+## [0.16.2] - 2026-12-28
 
 ### Changed
 
@@ -627,7 +640,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.16.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.16.2...HEAD
+[0.16.2]: https://github.com/rubyspins/spin-road/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/rubyspins/spin-road/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/rubyspins/spin-road/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/rubyspins/spin-road/compare/v0.14.2...v0.15.0

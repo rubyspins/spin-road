@@ -40,6 +40,9 @@ require "pathname"
 require "rbconfig"
 require_relative "../lib/road/version"
 
+# The programs it runs freeze their string literals, as Spinel does.
+ENV["RUBYOPT"] = [ENV["RUBYOPT"], "--enable-frozen-string-literal"].compact.join(" ")
+
 EDGE = !ARGV.delete("--edge").nil?
 RUBY_ONLY = !ARGV.delete("--ruby-only").nil?
 RECORD = !ARGV.delete("--record").nil?

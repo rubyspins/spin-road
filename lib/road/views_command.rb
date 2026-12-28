@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # The views compiler's command line, shared by `road views` and `road-views` so the two
 # spellings parse the same arguments and write the same bytes. CRuby only, like
 # road/template, and never required by an app.

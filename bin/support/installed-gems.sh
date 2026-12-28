@@ -9,7 +9,7 @@ sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
 # 1. Clean roots and packages.
 SPIN_MOVE_SOURCE=${SPIN_MOVE_SOURCE:-https://github.com/rubyspins/spin-move.git}
-SPIN_MOVE_REF=${SPIN_MOVE_REF:-v0.1.0}
+SPIN_MOVE_REF=${SPIN_MOVE_REF:-v0.1.1}
 mkdir -p "$WORK/src/road" "$WORK/src/spinoff" "$WORK/src/spin-move" "$WORK/packages"
 git -C "$ROAD_ROOT" archive HEAD | tar -x -C "$WORK/src/road"
 # A full clone: SPINOFF_REF may be a tag, a branch or a commit, and bin/package counts

@@ -23,6 +23,7 @@ require "fileutils"
 require "rbconfig"
 require_relative "../lib/road/version"
 require_relative "../lib/road/argon2"
+require_relative "../lib/road/authentication_command"
 require_relative "../lib/road/rack_middleware"
 require_relative "../lib/road/views_command"
 require_relative "../lib/road/paths_command"
@@ -79,6 +80,8 @@ module RoadCommand
       #{Road::ResourceCommand.help("road generate resource").rstrip}
 
       #{Road::ModelCommand.help("road generate model").rstrip}
+
+      #{Road::AuthenticationCommand.help.rstrip}
     TEXT
     "views" => Road::ViewsCommand.help("road views"),
     "paths" => Road::PathsCommand.help("road paths"),
@@ -371,6 +374,7 @@ module RoadCommand
   def generate(argv)
     return Road::ResourceCommand.run(argv[1..], "road generate resource") if argv.first == "resource"
     return Road::ModelCommand.run(argv[1..], "road generate model") if argv.first == "model"
+    return Road::AuthenticationCommand.run(argv[1..]) if argv.first == "authentication"
 
     if argv == ["-h"] || argv == ["--help"]
       print HELP["generate"]

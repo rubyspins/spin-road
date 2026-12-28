@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Server under test for probes/closed_connections_check.rb: every way a WebSocket or SSE
 # connection becomes closed, with THREADS=0 and with a pool.
 require_relative "../lib/road"

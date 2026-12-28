@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Signed cookie sessions and CSRF protection for Road apps.
 #
 #   require_relative "../lib/road/session"

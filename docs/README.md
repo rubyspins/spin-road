@@ -7,6 +7,7 @@ Plain-Markdown documentation for the `spin-road` gem.
 - [The 1.x contract](contract.md) — what is stable, on which runtime, checked by which probe; supported versions; gates; upgrading
 - [The road command](road-cli.md) — `road new`, `road generate migration`, `road build`, `road test` and `road doctor`
 - [App API](road-api.md) — routes, request and response helpers, filters, handlers, CORS, uploads, and the Sinatra and Roda comparison
+- [Accounts and sign-in](authentication.md) — `road generate authentication`: sign-up, sign-in, passwords, and what to check before deploying
 - [Sessions](sessions.md) — signed cookies or server-side sessions in SQLite: renewal, expiry, login rotation, logout, and revocation
 - [Deploying many apps](deploy-many-apps.md) — `road-build`, one systemd unit, port and SQLite file per app, uploads, and measured memory
 - [Running the server](operations.md) — readiness, graceful stop and its deadline, restarts, crashed workers, and jobs

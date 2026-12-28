@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby-only probe for Road::Frontend: opt-in manifest discovery, trust/path confinement
 # checks, adapter hook delegation, lockfile-aware warm install detection, prerequisite
 # errors for missing tools, and asset sanitization (stripping dotfiles, sourcemaps, symlinks).

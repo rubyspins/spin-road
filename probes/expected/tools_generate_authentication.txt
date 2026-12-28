@@ -1,0 +1,169 @@
+help: exit 0, nothing changed
+  road generate authentication [--no-sign-up] [--dry-run]
+    In an app made by road new (run it in the app's directory): adds accounts, with pages to
+    sign up, sign in, sign out and change the password, a protected /account page, a
+    create-account command and tests. Sessions are kept in the app's database, so signing
+    out ends them. Existing routes stay open: docs/authentication.md shows the line that
+    closes them. --no-sign-up leaves out the public sign-up page. --dry-run lists every
+    change and writes nothing.
+unknown flag: exit 2, nothing changed
+  road: unknown argument --bogus
+  road: usage: road generate authentication [--no-sign-up] [--dry-run]
+dry run: exit 0, nothing changed
+  would create models/
+  would create routes/
+  would create views/
+  would create views/authentication/
+  would create db/migrations/002_create_accounts.rb
+  would create models/account.rb
+  would create authentication.rb
+  would create routes/session.rb
+  would create routes/account.rb
+  would create routes/sign_up.rb
+  would create test/authentication_test.rb
+  would create views/authentication/account.erb
+  would create views/authentication/password.erb
+  would create views/authentication/sign_in.erb
+  would create views/authentication/sign_up.erb
+  would create views/layout.erb
+  would create views.rb
+  would update db/migrations.rb
+  would update server.rb
+  would update app.rb
+unwritable directory rolls back: exit 1, nothing changed
+  road: could not write authentication (Permission denied @ rb_sysopen - models/account.rb); nothing changed. Check file permissions, then run this again
+generate: exit 0, files changed
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+require "road"
+require "spinoff"
+require_relative "db/migrations"
+require "spinoff/model"
+require "road/sqlite_sessions"
+require "road/password"
+require "road/rate_limit"
+require "road/forms"
+require_relative "views"
+  # The database file: INVENTORY_DB, or inventory.sqlite3 in the current directory.
+  # Points the app at another file before its first query (tests use a throwaway one).
+  # One connection per process, opened on first use (after any fork).
+  # Applies pending migrations; returns the schema version.
+require_relative "models/account"
+require_relative "authentication"
+require_relative "routes/session"
+require_relative "routes/account"
+require_relative "routes/sign_up"
+  # Cookies go over HTTPS (and localhost) only. SECURE_COOKIES=0 allows plain HTTP in development.
+  server_sessions Authentication::SESSIONS, secure: ENV.fetch("SECURE_COOKIES", "1") != "0"
+  # user edit
+  # request_ids # opt-in: expose X-Request-Id on responses and logs (use trust_proxy: true behind a reverse proxy)
+  mount "/session", SessionRoutes
+  mount "/account", AccountRoutes
+  mount "/sign-up", SignUpRoutes
+again: exit 1, nothing changed
+  road: app.rb has accounts already (it requires models/account)
+create-account migrates first: exit 0, files changed
+  created ada@example.com
+create-account, another: exit 0, files changed
+  created cy@example.com
+create-account, taken: exit 1, nothing changed
+  email has already been taken
+create-account, short password: exit 1, nothing changed
+  password is too short (at least 12 characters)
+create-account, no address: exit 2, nothing changed
+  usage: create-account EMAIL, with the password on standard input
+views are compiled: exit 0, nothing changed
+  views.rb is current
+tests: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+resource first: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/notes/
+  create db/migrations/002_create_notes.rb
+  create models/note.rb
+  create routes/notes.rb
+  create test/notes_test.rb
+  create views/layout.erb
+  create views/notes/form.erb
+  create views/notes/index.erb
+  create views/notes/show.erb
+  create views.rb
+  update db/migrations.rb: require_relative "migrations/002_create_notes"
+  update app.rb: mount "/notes", NotesRoutes
+  next: road db migrate && road test
+without sign-up, after a resource: exit 0, files changed
+  create views/authentication/
+  create db/migrations/003_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+one kind of sessions: 1
+sign-up mentioned: false
+tests without sign-up: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  ruby:   notes_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+sessions as Road 0.16 wrote them: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+known secret left: false
+own sessions: exit 1, nothing changed
+  road: app.rb already sets up sessions: remove its sessions line first (authentication keeps sessions in the database)
+own /account route: exit 1, nothing changed
+  road: app.rb already routes /account: move it, then run this again
+server.rb without cli.default: exit 1, nothing changed
+  road: server.rb has no cli.default line (as road new writes it) to add create-account before
+own authentication.rb: exit 1, nothing changed
+  road: destination already exists: authentication.rb. Remove or rename it before running again
