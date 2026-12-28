@@ -104,7 +104,7 @@ class Road
 
             found = Account.where(email: email.strip).first
             if found.nil?
-              Road::Password.digest(password)
+              Road::Password.refuse(password)
               return nil
             end
             digest = found.password_digest

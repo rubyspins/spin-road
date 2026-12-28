@@ -6,6 +6,7 @@
 #   stored = Road::Password.digest(password)           # PBKDF2-HMAC-SHA256 by default
 #   Road::Password.verify(password, stored)            # => true or false, PBKDF2 or Argon2id
 #   Road::Password.needs_rehash?(stored)               # => true: digest it again now
+#   Road::Password.refuse(password)                    # => false, for an account that does not exist
 #
 # PBKDF2-HMAC-SHA256 is the default (600,000 iterations as OWASP recommends, random
 # 16-byte salt, 32-byte key):
@@ -160,6 +161,13 @@ class Road
       else
         false
       end
+    end
+
+    # The answer when no account has the name someone signs in with: false, after the work of a
+    # wrong password, so the time does not tell who has an account.
+    def self.refuse(password)
+      digest(password) if usable?(password)
+      false
     end
 
     # True when stored is invalid, uses a different scheme (e.g. PBKDF2 when Argon2id

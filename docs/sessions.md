@@ -240,6 +240,7 @@ if Road::Password.verify(password, stored)        # login
   stored = Road::Password.digest(password) if Road::Password.needs_rehash?(stored)
   login_session(account)
 end
+Road::Password.refuse(password)                   # no such account: false, after the same work
 ```
 
 PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP's figure for this algorithm), a random salt
