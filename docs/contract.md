@@ -201,6 +201,7 @@ across threads (class instance variables, caches) is not made thread-safe by Roa
 | `road` (new, generate migration, generate resource, db migrate, views, paths, i18n, server, build, test, setup, doctor) | experimental in 1.0: generators may grow | `bin/cli-check`, [tools/paths_command](../probes/tools/paths_command.rb), [tools/i18n_command](../probes/tools/i18n_command.rb), [tools/dev_server](../probes/tools/dev_server.rb), [tools/db_migrate](../probes/tools/db_migrate.rb), [tools/generate_resource](../probes/tools/generate_resource.rb), [tools/setup_command](../probes/tools/setup_command.rb) |
 | `road build` and `road-build` refuse when `config.ru` (beside the entry or at the project root) adds Rack middleware or cannot be checked; `--allow-rack-middleware` builds anyway. `road doctor` warns. config.ru is parsed, never run | stable | [rack/middleware_warning](../probes/rack/middleware_warning.rb), `bin/cli-check` |
 | `road-build ENTRY -o OUT` | stable | `bin/installed-pair`, `bin/starter-check` |
+| `road-build` with gems that bring C code, named in `spin.toml` | experimental | `bin/probe` (`c_package`), `probes/tools/build_spin_manifest.rb` |
 | `road-views` and `road views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]`: one parser, the same bytes; VIEWS_DIR defaults to `views`, OUT.rb to `VIEWS_DIR.rb`; `--check` writes nothing and exits 1 on a missing or stale file. Both ship as gem executables | stable | [tools/views_command](../probes/tools/views_command.rb), `bin/probe` (generated/...), `bin/cli-check` |
 
 ## Gates

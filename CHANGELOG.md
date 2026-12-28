@@ -10,6 +10,12 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `road build` builds apps with gems that bring C code, such as bcrypt. Name them in `spin.toml` ([how](docs/road-cli.md#gems-that-bring-c-code)). An app that has a `spin.toml` with dependencies for `spin build` now has them used by `road build` too.
+- `road build … -- FLAG` passes flags to the compiler, and `--allow-native-build` lets a dependency run its own build step.
+- `road build` says what to do when a required gem is missing.
+
 ## [0.15.0] - 2026-12-27
 
 ### Added
