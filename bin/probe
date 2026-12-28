@@ -351,7 +351,7 @@ def c_package(matrix)
   build = run([*bundled_ruby, ROOT / "bin/road-build", dir / "app/server.rb", "-o", binary], OUT / "c_package.build.log", 90, env)
   matrix["native/c_package"] = {"build" => build, "status" => build["status"]}
   return unless build["status"] == "pass"
-  result = verify([binary], "native-c_package", "42\n")
+  result = verify(["env", binary], "native-c_package", "42\n") # a lone path with a space would go to the shell
   matrix["native/c_package"].update("run" => result, "status" => result["status"])
 end
 
