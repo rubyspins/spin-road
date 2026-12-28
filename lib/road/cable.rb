@@ -170,13 +170,9 @@ class Road
         @socket.close(1000)
       end
 
-      def answer(identifier, type)
-        @socket.send_text(JSON.generate({ "identifier" => identifier, "type" => type }))
-      end
+      def answer(identifier, type) = @socket.send_text(JSON.generate({ "identifier" => identifier, "type" => type }))
 
-      def deliver(identifier, message)
-        deliver_json(identifier, JSON.generate(message))
-      end
+      def deliver(identifier, message) = deliver_json(identifier, JSON.generate(message))
 
       # A message to many listeners comes here once for each. Those with the same identifier,
       # as everyone in a room has, get the same bytes, so they share one frame.

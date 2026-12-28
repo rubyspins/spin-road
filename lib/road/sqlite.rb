@@ -17,7 +17,7 @@
 # read snapshot. Spinoff's README covers the details. A failing call raises
 # Road::SQLiteError (Spinoff::SQLiteError) with SQLite's message.
 #
-# Needs the spin-off gem (gem "spin-off", "~> 0.14.0", the range in Road::SPINOFF; Road
+# Needs the spin-off gem (gem "spin-off", "~> 0.16.0", the range in Road::SPINOFF; Road
 # itself does not depend on it). Without it, CRuby raises a LoadError that says so.
 # A native build finds it through spinel -I, which bin/road-build adds. For
 # Sequel-style queries on the same connection, require "spinoff" and use
@@ -66,6 +66,7 @@ class Road
         end
         db = @dbs[tid]
         return db if db
+
         Road.finished_threads(@dbs.keys).each { |id| @dbs.delete(id)&.close }
         db = SQLite.new(@path)
         @setup&.call(db)
@@ -110,6 +111,7 @@ class Road
         st = @st
         st.reset
         raise Road::SQLiteError, "PRAGMA data_version returned no row" unless st.step
+
         value = st.int(0)
         st.reset
         value

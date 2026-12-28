@@ -93,13 +93,14 @@ end
 
 def cookie_header(jar)
   return {} if jar.empty?
-  {"Cookie" => jar.map { |k, v| "#{k}=#{v}" }.join("; ")}
+
+  { "Cookie" => jar.map { |k, v| "#{k}=#{v}" }.join("; ") }
 end
 
 def req(client, jar, method, path, body = "")
   hdrs = cookie_header(jar)
   hdrs["Content-Type"] = "application/x-www-form-urlencoded" unless body.empty?
-  res = client.request(method, path, headers: hdrs, body: body)
+  res = client.request(method, path, headers: hdrs, body:)
   apply_cookies(jar, res)
   res
 end

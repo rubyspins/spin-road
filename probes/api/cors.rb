@@ -6,8 +6,8 @@ require_relative "support"
 
 class ListApp < Road
   cors origins: ["https://games.example.org", "https://games.example.com"],
-       methods: ["get", "post"], headers: ["content-type", "authorization"],
-       expose: ["x-total"], max_age: 3600
+    methods: %w[get post], headers: %w[content-type authorization],
+    expose: ["x-total"], max_age: 3600
   default_headers "x-frame-options" => "DENY"
 
   get "/items" do
@@ -40,9 +40,9 @@ class OpenApp < Road
   end
 end
 
-CORS_HEADERS = ["access-control-allow-origin", "access-control-allow-credentials",
-                "access-control-allow-methods", "access-control-allow-headers",
-                "access-control-max-age", "access-control-expose-headers", "vary"].freeze
+CORS_HEADERS = %w[access-control-allow-origin access-control-allow-credentials
+                  access-control-allow-methods access-control-allow-headers
+                  access-control-max-age access-control-expose-headers vary].freeze
 
 def show_cors(app, label, method, path, head = "")
   raw = app.serve(method, path, "", head, "", +"")
@@ -51,6 +51,7 @@ def show_cors(app, label, method, path, head = "")
   kept = []
   lines.each_with_index do |line, i|
     next if i == 0
+
     name = line[0, line.index(":")]
     kept << line if CORS_HEADERS.include?(name) || name == "x-frame-options"
   end
@@ -75,7 +76,7 @@ show_cors(AnyApp, "any preflight echoes headers", "OPTIONS", "/me", EVIL + PREFL
 show_cors(AnyApp, "any preflight without headers", "OPTIONS", "/me", EVIL + "\r\nAccess-Control-Request-Method: DELETE")
 show_cors(OpenApp, "open GET star", "GET", "/", EVIL)
 show_cors(OpenApp, "open preflight", "OPTIONS", "/", EVIL + PREFLIGHT)
-status, headers, _parts = ListApp.call({"REQUEST_METHOD" => "OPTIONS", "PATH_INFO" => "/items", "QUERY_STRING" => "",
+status, headers, _parts = ListApp.call({ "REQUEST_METHOD" => "OPTIONS", "PATH_INFO" => "/items", "QUERY_STRING" => "",
                                         "HTTP_ORIGIN" => "https://games.example.com",
-                                        "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "POST"})
+                                        "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "POST" })
 puts "rack preflight: #{status} origin=#{headers["access-control-allow-origin"]} methods=#{headers["access-control-allow-methods"]}"

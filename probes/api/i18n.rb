@@ -9,13 +9,13 @@ require_relative "../../lib/road/testing"
 module ProbeLocales
   DATA = {
     "en" => {
-      "cart.items" => {"one" => "%{count} item", "other" => "%{count} items", "zero" => "no items"}.freeze,
+      "cart.items" => { "one" => "%{count} item", "other" => "%{count} items", "zero" => "no items" }.freeze,
       "greeting" => "Hello, %{name}!",
       "only_en" => "English fallback",
       "pair" => "%{a} and %{b}"
     }.freeze,
     "ja" => {
-      "cart.items" => {"other" => "%{count}点"}.freeze,
+      "cart.items" => { "other" => "%{count}点" }.freeze,
       "greeting" => "こんにちは、%{name}さん！"
     }.freeze,
     "uk" => {
@@ -81,7 +81,7 @@ client = Road::Testing::Client.new(I18nApp)
   ["missing key in ja falls back to en", "ja", "/fallback"],
   ["request without header stays default", nil, "/greet?name=Grace"]
 ].each do |label, al, url|
-  hdrs = al ? {"Accept-Language" => al} : {}
+  hdrs = al ? { "Accept-Language" => al } : {}
   res = client.request("GET", url, headers: hdrs)
   puts "http #{label}: #{res.status} #{res.body}"
 end
@@ -92,10 +92,8 @@ end
   ["missing count", -> { I18nApp.t("cart.items") }],
   ["missing var", -> { I18nApp.t("greeting") }]
 ].each do |label, fn|
-  begin
-    fn.call
-    puts "#{label}: UNEXPECTED PASS"
-  rescue StandardError => e
-    puts "#{label}: #{e.class.name}: #{e.message}"
-  end
+  fn.call
+  puts "#{label}: UNEXPECTED PASS"
+rescue StandardError => e
+  puts "#{label}: #{e.class.name}: #{e.message}"
 end

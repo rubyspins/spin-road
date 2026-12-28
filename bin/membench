@@ -20,8 +20,8 @@ require "optparse"
 require "socket"
 
 ROOT = File.expand_path("..", __dir__)
-opts = {mb: 1024, cruby_mb: 256, stream_mb: 1024, ceiling: 64, cruby_ceiling: 256,
-        stream_ceiling: 32, cruby_stream_ceiling: 64}
+opts = { mb: 1024, cruby_mb: 256, stream_mb: 1024, ceiling: 64, cruby_ceiling: 256,
+        stream_ceiling: 32, cruby_stream_ceiling: 64 }
 OptionParser.new do |o|
   o.on("--mb N", Integer, "native upload/download size in MB (default 1024)") { |v| opts[:mb] = v }
   o.on("--cruby-mb N", Integer, "CRuby upload/download size in MB (default 256)") { |v| opts[:cruby_mb] = v }
@@ -59,8 +59,8 @@ def measure(label, command, mb, chunked: false)
   src = File.join(DIR, "#{label}.bin")
   make_file(src, mb)
   port = free_port
-  env = {"PORT" => port.to_s, "WORKERS" => "1", "MAX_BODY" => ((mb + 1) * 1024 * 1024).to_s,
-         "TMPDIR" => File.join(DIR, "tmp"), "SAVE_DIR" => File.join(DIR, "saved"), "IDLE_TIMEOUT" => "60"}
+  env = { "PORT" => port.to_s, "WORKERS" => "1", "MAX_BODY" => ((mb + 1) * 1024 * 1024).to_s,
+         "TMPDIR" => File.join(DIR, "tmp"), "SAVE_DIR" => File.join(DIR, "saved"), "IDLE_TIMEOUT" => "60" }
   pid = Process.spawn(env, *command, out: File::NULL, err: File::NULL)
   up = lambda do
     TCPSocket.new("127.0.0.1", port).close
@@ -93,14 +93,14 @@ def measure(label, command, mb, chunked: false)
   left = Dir.children(File.join(DIR, "tmp")).size
   FileUtils.rm_f([src, File.join(DIR, "#{label}.back"), File.join(DIR, "saved/#{label}.bin")])
   puts format("%-14s %5d MB up and down in %5.1fs: idle %5.1f MB, peak %6.1f MB | same=%s temp_left=%d | %s | %s",
-              label, mb, seconds, idle / 1024.0, peak / 1024.0, same, left, posted.split(" sum=").first, down)
+    label, mb, seconds, idle / 1024.0, peak / 1024.0, same, left, posted.split(" sum=").first, down)
   [peak / 1024.0, same && left.zero?]
 end
 
 # Starts the server, streams mb MB from GET /stream/:mb, and returns peak RSS in MB.
 def measure_stream(label, command, mb)
   port = free_port
-  env = {"PORT" => port.to_s, "WORKERS" => "1", "IDLE_TIMEOUT" => "60"}
+  env = { "PORT" => port.to_s, "WORKERS" => "1", "IDLE_TIMEOUT" => "60" }
   pid = Process.spawn(env, *command, out: File::NULL, err: File::NULL)
   up = lambda do
     TCPSocket.new("127.0.0.1", port).close
@@ -129,7 +129,7 @@ def measure_stream(label, command, mb)
   Process.wait(pid)
   expected = "200 #{mb * 1024 * 1024}"
   puts format("%-7s %5d MB stream in %5.1fs: idle %5.1f MB, peak %6.1f MB | %s",
-              label, mb, seconds, idle / 1024.0, peak / 1024.0, down)
+    label, mb, seconds, idle / 1024.0, peak / 1024.0, down)
   [peak / 1024.0, down.strip == expected]
 end
 
@@ -137,7 +137,7 @@ native, native_ok = measure("native", [binary], opts[:mb])
 native_chunked, native_chunked_ok = measure("native-chunked", [binary], opts[:mb], chunked: true)
 cruby, cruby_ok = measure("cruby", [RbConfig.ruby, File.join(ROOT, "probes/server/app.rb")], opts[:cruby_mb])
 cruby_chunked, cruby_chunked_ok = measure("cruby-chunked", [RbConfig.ruby, File.join(ROOT, "probes/server/app.rb")],
-                                          opts[:cruby_mb], chunked: true)
+  opts[:cruby_mb], chunked: true)
 native_stream, native_stream_ok = measure_stream("native", [binary], opts[:stream_mb])
 cruby_stream, cruby_stream_ok = measure_stream("cruby", [RbConfig.ruby, File.join(ROOT, "probes/server/app.rb")], opts[:stream_mb])
 failed = []

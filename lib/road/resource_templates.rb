@@ -35,24 +35,24 @@ class Road
                        form_pairs = fields.map { |f| "#{f.name.inspect} => #{f.form_value_expr}" }.join(", ")
                        <<~RUBY
 
-                         # Picks only PERMITTED keys from HTML form params (ignoring _csrf); returns [attrs, errors].
-                         def self.permit_form(form, partial: false)
-                           return [{}, {"body" => "must be a form submission"}] unless form.is_a?(Hash)
-                           unknown = form.keys.reject { |key| key == "_csrf" || PERMITTED.include?(key) }
-                           unless unknown.empty?
+                           # Picks only PERMITTED keys from HTML form params (ignoring _csrf); returns [attrs, errors].
+                           def self.permit_form(form, partial: false)
+                             return [{}, {"body" => "must be a form submission"}] unless form.is_a?(Hash)
+                             unknown = form.keys.reject { |key| key == "_csrf" || PERMITTED.include?(key) }
+                             unless unknown.empty?
+                               fields = {}
+                               unknown.each { |key| fields[key] = "is not permitted" }
+                               return [{}, fields]
+                             end
+                             attrs = {}
                              fields = {}
-                             unknown.each { |key| fields[key] = "is not permitted" }
-                             return [{}, fields]
+                         #{permit_form_body}
+                             [attrs, fields]
                            end
-                           attrs = {}
-                           fields = {}
-                       #{permit_form_body}
-                           [attrs, fields]
-                         end
 
-                         def self.form_values(record)
-                           {#{form_pairs}}
-                         end
+                           def self.form_values(record)
+                             {#{form_pairs}}
+                           end
                        RUBY
                      else
                        ""
@@ -329,8 +329,8 @@ class Road
       create_hash = {}
       fields.each { |f| create_hash[f.name] = f.sample_create }
       first = fields.first
-      update_hash = {first.name => first.sample_update}
-      expected_created = {"id" => 1}.merge(create_hash)
+      update_hash = { first.name => first.sample_update }
+      expected_created = { "id" => 1 }.merge(create_hash)
       expected_updated = expected_created.merge(update_hash)
       unknown_hash = create_hash.merge("unexpected_field" => "nope")
 

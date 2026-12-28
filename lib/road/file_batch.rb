@@ -29,6 +29,7 @@ class Road
       begin
         @dirs.each do |dir|
           next if File.directory?(dir)
+
           Dir.mkdir(dir)
           made_dirs << dir
         end
@@ -39,7 +40,7 @@ class Road
           end
           File.chmod(mode, path) if mode
         end
-        @replaces.each do |path, before, after|
+        @replaces.each do |path, _before, after|
           temp = "#{path}.road-#{Process.pid}"
           File.open(temp, "wx") do |out|
             staged << temp
@@ -49,6 +50,7 @@ class Road
         end
         @replaces.each_with_index do |(path, before, _), i|
           raise Changed, "#{path} changed while generating: retry the command" unless File.read(path, encoding: "UTF-8") == before
+
           File.rename(staged[i], path)
           renamed << [path, before]
         end

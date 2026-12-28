@@ -9,7 +9,13 @@ require "socket"
 def free_port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 PORT = [0]
 SPAWNED = []
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 def check(label, value) = puts("#{label}: #{value}")
@@ -18,6 +24,7 @@ def wait_until(timeout)
   deadline = now + timeout
   until yield
     return false if now > deadline
+
     sleep 0.01
   end
   true
@@ -25,8 +32,8 @@ end
 
 def start(command, threads)
   PORT[0] = free_port
-  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1",
-         "THREADS" => threads.to_s, "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2"}
+  env = { "BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1",
+         "THREADS" => threads.to_s, "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2" }
   log = "build/loop_cache-#{threads}.log"
   pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
   SPAWNED << pid
@@ -48,12 +55,24 @@ def start(command, threads)
 end
 
 def stop(pid)
-  Process.kill("TERM", pid) rescue nil
+  begin
+    Process.kill("TERM", pid)
+  rescue StandardError
+    nil
+  end
   reaped = wait_until(10) { Process.wait2(pid, Process::WNOHANG) }
   return if reaped
 
-  Process.kill("KILL", pid) rescue nil
-  Process.wait(pid) rescue nil
+  begin
+    Process.kill("KILL", pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid)
+  rescue StandardError
+    nil
+  end
 end
 
 def exchange(raw, timeout: 5)
@@ -62,7 +81,11 @@ def exchange(raw, timeout: 5)
   out = +"".b
   deadline = now + timeout
   while (left = deadline - now) > 0 && IO.select([sock], nil, nil, left)
-    chunk = sock.readpartial(65536) rescue break
+    chunk = begin
+      sock.readpartial(65_536)
+    rescue StandardError
+      break
+    end
     out << chunk
   end
   out
@@ -76,9 +99,7 @@ def get(path, head = "")
   parse(out)
 end
 
-def head_request(path, head = "")
-  parse(exchange("HEAD #{path} HTTP/1.1\r\nHost: x\r\n#{head}Connection: close\r\n\r\n"))
-end
+def head_request(path, head = "") = parse(exchange("HEAD #{path} HTTP/1.1\r\nHost: x\r\n#{head}Connection: close\r\n\r\n"))
 
 def parse(out)
   sep = out.index("\r\n\r\n")

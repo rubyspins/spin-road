@@ -6,7 +6,7 @@ $failures = 0
 def check(label, actual, expected)
   ok = actual == expected
   $failures += 1 unless ok
-  puts "#{ok ? "ok  " : "FAIL"} #{label}: #{actual}#{ok ? "" : " (expected #{expected})"}"
+  puts "#{ok ? "ok  " : "FAIL"} #{label}: #{actual}#{" (expected #{expected})" unless ok}"
 end
 
 path = ENV.fetch("DESK_DB", "build/test.sqlite3")
@@ -23,9 +23,9 @@ check "full", Booking.book(Desk.db, 1, "Bo").status, "full"
 check "not found", Booking.book(Desk.db, 9, "Bo").status, "not_found"
 
 client = Road::Testing::Client.new(DeskApp)
-key = {"x-api-key" => Desk.key, "Content-Type" => "application/json"}
+key = { "x-api-key" => Desk.key, "Content-Type" => "application/json" }
 check "signed out", client.get("/api/workshops/1").status, 401
-check "wrong key", client.get("/api/workshops/1", headers: {"x-api-key" => "no"}).status, 403
+check "wrong key", client.get("/api/workshops/1", headers: { "x-api-key" => "no" }).status, 403
 check "missing", client.get("/api/workshops/9", headers: key).status, 404
 check "invalid", client.request("POST", "/api/workshops/1/bookings", headers: key, body: "{}").status, 422
 check "conflict", client.request("POST", "/api/workshops/1/bookings", headers: key, body: '{"guest":"Cy"}').status, 409

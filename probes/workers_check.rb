@@ -3,14 +3,20 @@
 require "socket"
 
 SPAWNED = []
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 
 def free_port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
 
 def start(command, threads)
   port = free_port
   log = "build/workers-server#{threads}.log"
-  env = {"BIND" => "127.0.0.1", "PORT" => port.to_s, "WORKERS" => "3", "THREADS" => threads, "IDLE_TIMEOUT" => "30", "SHUTDOWN_TIMEOUT" => "1"}
+  env = { "BIND" => "127.0.0.1", "PORT" => port.to_s, "WORKERS" => "3", "THREADS" => threads, "IDLE_TIMEOUT" => "30", "SHUTDOWN_TIMEOUT" => "1" }
   pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
   SPAWNED << pid
   200.times do

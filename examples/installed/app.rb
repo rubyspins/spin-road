@@ -22,9 +22,7 @@ module Notes
   def self.path = ENV.fetch("NOTES_DB", "notes.sqlite3")
 
   # Opened on first use in each process, after any fork.
-  def self.db
-    @db ||= Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 2000, foreign_keys: true)
-  end
+  def self.db = @db ||= Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 2000, foreign_keys: true)
 
   def self.migrate = Spinoff::Migrator.run(db, Spinoff.migrations)
 
@@ -46,28 +44,28 @@ class NotesApp < Road
   on "/notes" do
     post "" do
       title = json_body["title"].to_s.strip
-      halt 422, {error: "title is required"} if title.empty?
+      halt 422, { error: "title is required" } if title.empty?
       begin
-        id = Notes.db[:notes].insert(title: title)
+        id = Notes.db[:notes].insert(title:)
       rescue Spinoff::UniqueConstraintViolation
-        halt 409, {error: "duplicate", title: title}
+        halt 409, { error: "duplicate", title: }
       end
       status 201
-      {id: id, title: title}
+      { id:, title: }
     end
 
     get "/:id(int)" do |id|
-      row = Notes.db[:notes].where(id: id).first
-      halt 404, {error: "not_found"} if row.nil?
-      {id: row["id"], title: row["title"]}
+      row = Notes.db[:notes].where(id:).first
+      halt 404, { error: "not_found" } if row.nil?
+      { id: row["id"], title: row["title"] }
     end
 
     get "/:id(int)/raw" do |id|
       title = Notes.raw_title(id)
-      halt 404, {error: "not_found"} if title.nil?
-      {id: id, title: title}
+      halt 404, { error: "not_found" } if title.nil?
+      { id:, title: }
     end
   end
 
-  not_found { {error: "not_found"} }
+  not_found { { error: "not_found" } }
 end

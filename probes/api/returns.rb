@@ -7,11 +7,11 @@ class ReturnsApp < Road
   default_headers "content-type" => "application/json", "x-frame-options" => "deny"
 
   get "/hash" do
-    {"id" => 1, "name" => "Ada", "tags" => ["a", "b"], "ok" => true, "none" => nil}
+    { "id" => 1, "name" => "Ada", "tags" => %w[a b], "ok" => true, "none" => nil }
   end
 
   get "/symbols" do
-    {error: "not_found", count: 2}
+    { error: "not_found", count: 2 }
   end
 
   get "/array" do
@@ -21,7 +21,7 @@ class ReturnsApp < Road
 
   get "/written" do
     text "explicit body wins"
-    {"ignored" => true}
+    { "ignored" => true }
   end
 
   get "/string" do
@@ -30,8 +30,8 @@ class ReturnsApp < Road
   end
 
   get "/halt/:code" do |code|
-    halt code.to_i, {error: "nope", code: code.to_i}
-    {"never" => true}
+    halt code.to_i, { error: "nope", code: code.to_i }
+    { "never" => true }
   end
 
   get "/halt-text" do
@@ -47,11 +47,11 @@ class ReturnsApp < Road
   end
 
   not_found do
-    {error: "Not found"}
+    { error: "Not found" }
   end
 
   error do |e|
-    {error: "Internal server error", kind: e.class.name}
+    { error: "Internal server error", kind: e.class.name }
   end
 end
 
@@ -66,5 +66,5 @@ show(ReturnsApp, "GET /halt-text (default content-type kept)", "GET", "/halt-tex
 show(ReturnsApp, "GET /halt-array", "GET", "/halt-array")
 show(ReturnsApp, "GET /missing (not_found Hash)", "GET", "/missing")
 show(ReturnsApp, "GET /boom (error Hash)", "GET", "/boom")
-status, headers, parts = ReturnsApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/symbols", "QUERY_STRING" => ""})
+status, headers, parts = ReturnsApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/symbols", "QUERY_STRING" => "" })
 puts "rack GET /symbols: #{status} #{headers["content-type"]} #{parts.join}"

@@ -4,7 +4,7 @@ require "socket"
 require "timeout"
 
 port = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-pid = Process.spawn({"PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1"}, *ARGV, out: File::NULL)
+pid = Process.spawn({ "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1" }, *ARGV, out: File::NULL)
 
 def request(port, path, head = "")
   sock = TCPSocket.new("127.0.0.1", port)
@@ -28,9 +28,9 @@ begin
   end
   Timeout.timeout(10) do
     puts request(port, "/api/count", "x-token: secret\r\n")
-    puts request(port, "/api/count")                       # denied: the count must not move
+    puts request(port, "/api/count") # denied: the count must not move
     puts request(port, "/api/count", "x-token: secret\r\n") # 2, and x-user from this request only
-    puts request(port, "/open")                            # no x-user left over
+    puts request(port, "/open") # no x-user left over
     puts request(port, "/missing")
   end
 ensure

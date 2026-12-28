@@ -26,7 +26,7 @@ end
 if ENV["SERVE"]
   Road::Server.from_env(JWTWithSQLite.handler).run
 else
-  token = Road::JWT.encode({"sub" => "1"}, JWTWithSQLite::SECRET)
+  token = Road::JWT.encode({ "sub" => "1" }, JWTWithSQLite::SECRET)
   ["/who?token=#{token}", "/who?token=#{token}x"].each do |target|
     out = +""
     JWTWithSQLite.handler.respond("GET", target, "", "", out)

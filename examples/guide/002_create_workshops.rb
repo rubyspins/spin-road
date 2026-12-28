@@ -9,5 +9,5 @@ Spinoff.migration(2) do |schema|
     t.integer :workshop_id, null: false
     t.string :guest, null: false
   end
-  schema.add_index(:bookings, [:workshop_id, :guest], unique: true)
+  schema.add_index(:bookings, %i[workshop_id guest], unique: true)
 end

@@ -50,11 +50,11 @@ class HookEcho
   end
 
   def received(socket, data)
-    if data == "drop-one" && @first
-      socket.unsubscribe(@first)
-      @first = nil
-      socket.send_text("dropped-one")
-    end
+    return unless data == "drop-one" && @first
+
+    socket.unsubscribe(@first)
+    @first = nil
+    socket.send_text("dropped-one")
   end
 
   def closed(_socket) = nil
@@ -73,9 +73,9 @@ class RackSockets < Road
 end
 
 def env_for(path, hijack, protocol = nil)
-  env = {"REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => "",
+  env = { "REQUEST_METHOD" => "GET", "PATH_INFO" => path, "QUERY_STRING" => "",
          "HTTP_UPGRADE" => "websocket", "HTTP_CONNECTION" => "Upgrade",
-         "HTTP_SEC_WEBSOCKET_VERSION" => "13", "HTTP_SEC_WEBSOCKET_KEY" => "dGhlIHNhbXBsZSBub25jZQ=="}
+         "HTTP_SEC_WEBSOCKET_VERSION" => "13", "HTTP_SEC_WEBSOCKET_KEY" => "dGhlIHNhbXBsZSBub25jZQ==" }
   env["HTTP_SEC_WEBSOCKET_PROTOCOL"] = protocol if protocol
   env["rack.hijack"] = hijack if hijack
   env
@@ -97,9 +97,8 @@ def upgrade(path, protocol = nil)
   status, = RackSockets.call(env_for(path, -> { server }, protocol))
   head = +""
   head << client.readpartial(1) until head.end_with?("\r\n\r\n")
-  if path == "/echo"
-    raise "upgrade cookies missing" unless head.scan(/^set-cookie: (\w+=\w+);/).flatten == %w[channel=news view=live]
-  end
+  raise "upgrade cookies missing" if (path == "/echo") && !(head.scan(/^set-cookie: (\w+=\w+);/).flatten == %w[channel=news view=live])
+
   proto_hdr = head.lines.find { |l| l.start_with?("sec-websocket-protocol:") }&.strip
   [client, status, head.lines.first.strip, head.include?("sec-websocket-accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="), proto_hdr]
 end

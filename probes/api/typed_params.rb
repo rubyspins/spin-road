@@ -2,14 +2,15 @@ require_relative "../../lib/road/typed_params"
 
 def expect_typed(label, actual, expected)
   raise "#{label}: expected #{expected.inspect}, got #{actual.inspect}" unless actual == expected
+
   puts "#{label}: #{actual.inspect}"
 end
 
 def check_integer(label, input)
-  Road::TypedParams.new({"duration" => input}).integer("duration", default: 25)
-rescue Road::TypedParams::Invalid => error
-  expect_typed(label, error.field, "duration")
-  expect_typed("message", error.message, "invalid parameter: duration")
+  Road::TypedParams.new({ "duration" => input }).integer("duration", default: 25)
+rescue Road::TypedParams::Invalid => e
+  expect_typed(label, e.field, "duration")
+  expect_typed("message", e.message, "invalid parameter: duration")
   "invalid"
 end
 
@@ -20,8 +21,8 @@ expect_typed("boolean default", missing.boolean("ranked", default: false), false
 expect_typed("zero", check_integer("zero", "0"), 0)
 expect_typed("positive sign and zeros", check_integer("positive sign and zeros", "+00000000000000000000042"), 42)
 expect_typed("negative", check_integer("negative", "-42"), -42)
-expect_typed("maximum", check_integer("maximum", "999999999999999999"), 999999999999999999)
-expect_typed("minimum", check_integer("minimum", "-999999999999999999"), -999999999999999999)
+expect_typed("maximum", check_integer("maximum", "999999999999999999"), 999_999_999_999_999_999)
+expect_typed("minimum", check_integer("minimum", "-999999999999999999"), -999_999_999_999_999_999)
 expect_typed("positive overflow", check_integer("positive overflow", "1000000000000000000"), "invalid")
 expect_typed("negative overflow", check_integer("negative overflow", "-1000000000000000000"), "invalid")
 expect_typed("empty", check_integer("empty", ""), "invalid")
@@ -32,7 +33,7 @@ expect_typed("non-UTF-8 input", check_integer("non-UTF-8 input", "\xFF"), "inval
 expect_typed("array", check_integer("array", ["42"]), "invalid")
 expect_typed("present nil", check_integer("present nil", nil), "invalid")
 
-flags = Road::TypedParams.new({"true" => "true", "false" => "false", "one" => "1", "zero" => "0"})
+flags = Road::TypedParams.new({ "true" => "true", "false" => "false", "one" => "1", "zero" => "0" })
 expect_typed("true", flags.boolean("true"), true)
 expect_typed("false", flags.boolean("false", default: true), false)
 expect_typed("one", flags.boolean("one"), true)
@@ -52,9 +53,9 @@ class TypedParamsApp < Road
     duration = inputs.integer("duration", min: 0, max: 120)
     ranked = inputs.boolean("ranked")
     text "#{id + 1}:#{duration}:#{ranked}:#{params["id"]}:#{params["duration"]}:#{params["ranked"]}"
-  rescue Road::TypedParams::Invalid => error
+  rescue Road::TypedParams::Invalid => e
     status 422
-    text error.message
+    text e.message
   end
 end
 

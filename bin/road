@@ -173,12 +173,14 @@ module RoadCommand
     if (at = argv.index("--path"))
       parent = argv[at + 1]
       return refuse("--path needs a directory", 2) if parent.nil?
+
       argv.slice!(at, 2)
     end
     source = nil
     if (at = argv.index("--source"))
       source = argv[at + 1]
       return refuse("--source needs a gem server URL (http, https or file)", 2) unless source&.match?(%r{\A(https?|file)://\S+\z})
+
       argv.slice!(at, 2)
     end
     frontend = nil
@@ -191,15 +193,15 @@ module RoadCommand
         frontend = argv[at + 1]
         argv.slice!(at, 2)
       end
-      unless frontend && FRONTEND_NAME.match?(frontend)
-        return refuse("--frontend needs a lowercase name (for example: solid)", 2)
-      end
+      return refuse("--frontend needs a lowercase name (for example: solid)", 2) unless frontend && FRONTEND_NAME.match?(frontend)
     end
     return refuse("usage: #{HELP["new"].lines.first.strip}", 2) unless argv.length == 1 && !argv[0].start_with?("-")
+
     name = argv[0]
     problem = name_problem(name)
     return refuse(problem, 2) if problem
     return refuse("no such directory: #{parent}") unless File.directory?(parent)
+
     dest = File.join(File.expand_path(parent), name)
     return refuse("#{dest} exists already: choose another name or --path") if File.exist?(dest)
 
@@ -209,7 +211,7 @@ module RoadCommand
       return refuse(err) if err
     end
 
-    entries = starter_entries(adapter, frontend: frontend)
+    entries = starter_entries(adapter, frontend:)
     puts "#{dry ? "would create" : "create"} #{dest}"
     entries.each { |entry| puts "  #{entry[:path]}" }
     return 0 if dry
@@ -252,17 +254,19 @@ module RoadCommand
       require req_path
     rescue LoadError => e
       raise unless e.path == req_path || e.message.include?(req_path)
+
       return [nil, "frontend #{frontend.inspect} requires the #{gem_name} gem:\n  gem install #{gem_name}\n  road new #{app_name} --frontend #{frontend}"]
     end
     unless Object.const_defined?(mod_name) && Object.const_get(mod_name).const_defined?(:RoadFrontend)
       return [nil, "#{gem_name} does not define #{mod_name}::RoadFrontend"]
     end
+
     [Object.const_get(mod_name).const_get(:RoadFrontend), nil]
   end
 
   def starter_entries(adapter = nil, frontend: nil)
     entries = starter_files.map do |rel|
-      {path: rel, source: File.join(STARTER, rel), verbatim: false, mount_assets: false}
+      { path: rel, source: File.join(STARTER, rel), verbatim: false, mount_assets: false }
     end
     return entries unless adapter
 
@@ -271,11 +275,10 @@ module RoadCommand
     adapter_paths = {}
     adapter.entries.each do |raw|
       rel = raw[:path].to_s
-      if rel.empty? || rel.start_with?("/") || rel.split("/").include?("..")
-        raise ArgumentError, "unsafe frontend entry path: #{rel.inspect}"
-      end
+      raise ArgumentError, "unsafe frontend entry path: #{rel.inspect}" if rel.empty? || rel.start_with?("/") || rel.split("/").include?("..")
+
       adapter_paths[rel] = true
-      entry = {path: rel, source: raw[:source], verbatim: !!raw[:verbatim], mount_assets: false}
+      entry = { path: rel, source: raw[:source], verbatim: !!raw[:verbatim], mount_assets: false }
       if index.key?(rel)
         entries[index[rel]] = entry
       else
@@ -286,14 +289,10 @@ module RoadCommand
 
     unless adapter_paths[Road::Frontend::MANIFEST]
       manifest = frontend_manifest_for(adapter, frontend, entries)
-      if manifest
-        entries << {path: Road::Frontend::MANIFEST, content: manifest, mode: 0o644, verbatim: true}
-      end
+      entries << { path: Road::Frontend::MANIFEST, content: manifest, mode: 0o644, verbatim: true } if manifest
     end
 
-    if !adapter_paths["app.rb"] && index.key?("app.rb")
-      entries[index["app.rb"]][:mount_assets] = true
-    end
+    entries[index["app.rb"]][:mount_assets] = true if !adapter_paths["app.rb"] && index.key?("app.rb")
 
     entries
   end
@@ -302,27 +301,26 @@ module RoadCommand
     if adapter.respond_to?(:frontend_config)
       cfg = adapter.frontend_config
       return nil unless cfg.is_a?(Hash)
-      merged = {"version" => 1}
+
+      merged = { "version" => 1 }
       merged["adapter"] = frontend if frontend
       cfg.each { |k, v| merged[k.to_s] = v }
       return "#{JSON.pretty_generate(merged)}\n"
     end
     return nil unless entries.any? { |e| e[:path] == "frontend/package.json" }
+
     Road::Frontend.default_manifest(adapter: frontend)
   end
 
   def name_problem(name)
-    unless NAME.match?(name)
-      return "an app name is lowercase letters, digits and _, starting with a letter, up to 40 (got #{name.inspect})"
-    end
+    return "an app name is lowercase letters, digits and _, starting with a letter, up to 40 (got #{name.inspect})" unless NAME.match?(name)
     return "#{name.inspect} is taken by a gem, a constant or an app directory: choose another" if RESERVED.include?(name)
+
     nil
   end
 
   # The starter's files, as its FILES list names them, in that order.
-  def starter_files
-    File.readlines(File.join(STARTER, "FILES"), chomp: true).reject { |line| line.empty? || line.start_with?("#") }
-  end
+  def starter_files = File.readlines(File.join(STARTER, "FILES"), chomp: true).reject { |line| line.empty? || line.start_with?("#") }
 
   def camel(name) = name.split("_").map(&:capitalize).join
 
@@ -331,13 +329,23 @@ module RoadCommand
   def render(rel, text, name, source = nil, mount_assets: false)
     module_name = camel(name)
     out = text.gsub("InventoryApp", "#{module_name}App").gsub("INVENTORY_DB", "#{name.upcase}_DB")
-              .gsub("Inventory", module_name).gsub("inventory", name)
-    out = out.sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { gem_lines(source) } if rel == "Gemfile"
+      .gsub("Inventory", module_name).gsub("inventory", name)
+    out = own_gems(out, source) if rel == "Gemfile"
     if rel == "app.rb" && mount_assets
       out = out.sub(/^require "road"\n/, "require \"road\"\nrequire \"road/assets\"\n")
       out = out.sub(/^  not_found \{/, "  assets name: #{name.inspect}, fallback: \"index.html\", exclude_fallback: [\"/items\"]\n\n  not_found {")
     end
     out
+  end
+
+  # The starter's Gemfile with this road's lines where its comment is, whatever the order of its gems.
+  def own_gems(text, source)
+    lines = text.lines.grep_v(/^gem "spin-(?:road|off)",/)
+    at = lines.index { |line| line.start_with?("# road new writes") }
+    raise "the starter's Gemfile has no line for road new to replace" if at.nil? || lines.size != text.lines.size - 2
+
+    lines[at] = gem_lines(source)
+    lines.join
   end
 
   # A packaged road (bin/package stamps VERSION.N.gSHA, or a release) asks for exactly
@@ -359,12 +367,9 @@ module RoadCommand
   # ---- road generate -----------------------------------------------------------
 
   def generate(argv)
-    if argv.first == "resource"
-      return Road::ResourceCommand.run(argv[1..], "road generate resource")
-    end
-    if argv.first == "model"
-      return Road::ModelCommand.run(argv[1..], "road generate model")
-    end
+    return Road::ResourceCommand.run(argv[1..], "road generate resource") if argv.first == "resource"
+    return Road::ModelCommand.run(argv[1..], "road generate model") if argv.first == "model"
+
     if argv == ["-h"] || argv == ["--help"]
       print HELP["generate"]
       return 0
@@ -373,6 +378,7 @@ module RoadCommand
     kind, name = argv
     return refuse("usage: #{HELP["generate"].lines.first.strip}", 2) unless kind == "migration" && name && argv.length == 2
     return refuse("a migration name is lowercase letters, digits and _, starting with a letter (got #{name.inspect})", 2) unless NAME.match?(name)
+
     dir = File.join("db", "migrations")
     index = File.join("db", "migrations.rb")
     unless File.file?(index)
@@ -380,10 +386,12 @@ module RoadCommand
                     "or start one with: mkdir -p #{dir} && touch #{index}")
     end
     return refuse("cannot read #{index}: check its permissions") unless File.readable?(index)
+
     File.open(index, "r:UTF-8") do |file|
       # A concurrent generator may have replaced the index while we waited.
       file.flock(File::LOCK_EX)
       return refuse("#{index} changed during generation: retry the command") unless File.identical?(file, index)
+
       generate_migration(name, dry, dir, index, file.read)
     end
   rescue SystemCallError, IOError => e
@@ -391,8 +399,9 @@ module RoadCommand
   end
 
   def generate_migration(name, dry, dir, index, text)
-    plan, problem = Road::MigrationPlan.make(name, text, dir: dir, index: index)
+    plan, problem = Road::MigrationPlan.make(name, text, dir:, index:)
     return refuse(problem) if problem
+
     report = lambda do |verb_create, verb_add|
       puts "#{verb_create} #{dir}/" if plan.make_dir?
       puts "#{verb_create} #{plan.path}"
@@ -427,26 +436,31 @@ module RoadCommand
   def test_app(argv)
     offline = !argv.delete("--offline").nil?
     return refuse("usage: road test [--offline] (in the app's directory)", 2) unless argv.empty?
+
     check = File.join(Dir.pwd, "bin", "check")
     return refuse("no bin/check here: run road test in the directory of an app made by road new") unless File.file?(check)
+
     if Road::Frontend.present?(Dir.pwd)
       fe_spec, fe_err = Road::Frontend.load(Dir.pwd)
       return refuse(fe_err) if fe_err
+
       fe_status = Road::Frontend.run_tests(fe_spec)
       return fe_status unless fe_status == 0
     end
-    toolchain = Road::SetupCommand.ensure_for_native(offline: offline)
+    toolchain = Road::SetupCommand.ensure_for_native(offline:)
     return refuse(toolchain.detail) if toolchain.source == :env && !toolchain.ok?
     if !toolchain.ok? && !offline && ENV["ROAD_OFFLINE"] != "1"
       return refuse("could not install the pinned Spinel compiler (see above); road test --offline runs CRuby only")
     end
-    env = toolchain.ok? ? {"SPINEL_ROOT" => toolchain.root} : {}
+
+    env = toolchain.ok? ? { "SPINEL_ROOT" => toolchain.root } : {}
     system(env, [check, check]) # the array form: no shell, so a path with spaces stays one path
     status_of($?)
   end
 
   def status_of(process)
     return 1 if process.nil?
+
     process.exitstatus || 128 + process.termsig.to_i
   end
 
@@ -454,6 +468,7 @@ module RoadCommand
 
   def doctor(argv)
     return refuse("usage: road doctor", 2) unless argv.empty?
+
     missing = 0
     line = lambda do |label, ok, detail|
       missing += 1 unless ok
@@ -462,7 +477,7 @@ module RoadCommand
     ruby_ok = Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
     line.call("Ruby", ruby_ok, ruby_ok ? RUBY_VERSION : "#{RUBY_VERSION}, Road needs 3.3 or later")
     line.call("road", true, Road::VERSION)
-    {"spin-off" => "Road::SQLite, Spinoff and migrations", "rack" => "serving on CRuby", "puma" => "serving on CRuby"}.each do |gem, use|
+    { "spin-off" => "Road::SQLite, Spinoff and migrations", "rack" => "serving on CRuby", "puma" => "serving on CRuby" }.each do |gem, use|
       version = gem_version(gem)
       line.call(gem, !version.nil?, version || "not in this bundle (needed for #{use})")
     end
@@ -521,6 +536,7 @@ module RoadCommand
                /usr/lib/x86_64-linux-gnu/libsqlite3.so.0 /usr/lib/aarch64-linux-gnu/libsqlite3.so.0
                /usr/lib64/libsqlite3.so.0 /usr/lib/libsqlite3.so.0].find { |path| File.exist?(path) }
     return found if found
+
     RbConfig::CONFIG["host_os"].include?("darwin") ? "the system libsqlite3" : nil # macOS keeps it in the dyld cache
   end
 end

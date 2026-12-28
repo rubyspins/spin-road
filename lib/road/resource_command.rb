@@ -38,6 +38,7 @@ class Road
     def self.pluralize(name)
       return "#{name}es" if name.match?(/(?:s|x|z|ch|sh)\z/)
       return "#{name[0..-2]}ies" if name.match?(/[^aeiou]y\z/)
+
       "#{name}s"
     end
 
@@ -103,48 +104,41 @@ class Road
         return 2
       end
 
-      generate(name, fields, plural: plural, html: html, dry: dry, out: out, err: err)
+      generate(name, fields, plural:, html:, dry:, out:, err:)
     end
 
-    def self.generate(name, fields, plural: nil, html:, dry:, out:, err:)
+    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil)
       dir = File.join("db", "migrations")
       index = File.join("db", "migrations.rb")
       app_path = "app.rb"
-      unless File.file?(index)
-        return refuse(err, "no #{index} here: run this in the directory of an app made by road new")
-      end
-      unless File.readable?(index)
-        return refuse(err, "cannot read #{index}: check its permissions")
-      end
-      unless File.file?(app_path)
-        return refuse(err, "no #{app_path} here: run this in the directory of an app made by road new")
-      end
-      unless File.readable?(app_path)
-        return refuse(err, "cannot read #{app_path}: check its permissions")
-      end
+      return refuse(err, "no #{index} here: run this in the directory of an app made by road new") unless File.file?(index)
+      return refuse(err, "cannot read #{index}: check its permissions") unless File.readable?(index)
+      return refuse(err, "no #{app_path} here: run this in the directory of an app made by road new") unless File.file?(app_path)
+      return refuse(err, "cannot read #{app_path}: check its permissions") unless File.readable?(app_path)
 
       File.open(index, "r:UTF-8") do |file|
         file.flock(File::LOCK_EX)
         return refuse(err, "#{index} changed during generation: retry the command") unless File.identical?(file, index)
-        plan_and_write(name, fields, plural: plural, html: html, dry: dry, dir: dir, index: index,
-                       index_text: file.read, app_path: app_path, out: out, err: err)
+
+        plan_and_write(name, fields, plural:, html:, dry:, dir:, index:,
+          index_text: file.read, app_path:, out:, err:)
       end
     rescue SystemCallError, IOError => e
       refuse(err, "cannot inspect app files (#{e.message}): check directory permissions")
     end
 
-    def self.plan_and_write(name, fields, plural: nil, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:)
+    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, plural: nil)
       plural ||= pluralize(name)
       model_class = camel(name)
       routes_class = "#{camel(plural)}Routes"
       migration_name = "create_#{plural}"
 
-      plan, problem = MigrationPlan.make(migration_name, index_text, dir: dir, index: index)
+      plan, problem = MigrationPlan.make(migration_name, index_text, dir:, index:)
       return refuse(err, problem) if problem
 
       app_text = File.read(app_path, encoding: "UTF-8")
-      app_info, problem = inspect_app(app_text, name: name, plural: plural,
-                                      model_class: model_class, routes_class: routes_class)
+      app_info, problem = inspect_app(app_text, name:, plural:,
+        model_class:, routes_class:)
       return refuse(err, problem) if problem
 
       model_path = File.join("models", "#{name}.rb")
@@ -161,13 +155,26 @@ class Road
 
       creates = []
       creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields)]
-      creates << [model_path, ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html: html)]
-      creates << [routes_path, html ? ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields) : ResourceTemplates.render_json_routes(routes_class, model_class, plural)]
-      creates << [test_path, html ? ResourceTemplates.render_html_test(model_class, plural, app_info, fields) : ResourceTemplates.render_json_test(model_class, plural, app_info, fields)]
+      creates << [model_path, ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:)]
+      creates << [routes_path,
+                  if html
+                    ResourceTemplates.render_html_routes(routes_class, model_class, plural,
+                      fields)
+                  else
+                    ResourceTemplates.render_json_routes(routes_class, model_class, plural)
+                  end]
+      creates << [test_path,
+                  if html
+                    ResourceTemplates.render_html_test(model_class, plural, app_info,
+                      fields)
+                  else
+                    ResourceTemplates.render_json_test(model_class, plural, app_info, fields)
+                  end]
 
       views_replace = nil
       if html
         return refuse(err, "views.rb is a directory, not a file: move it away, then run this again") if File.directory?("views.rb")
+
         layout_path = File.join("views", "layout.erb")
         new_views = {
           File.join(plural, "index.erb") => ResourceTemplates.render_index_erb(model_class, plural, fields),
@@ -180,6 +187,7 @@ class Road
         end
         compiled_views, problem = compile_views_with(new_views)
         return refuse(err, problem) if problem
+
         if File.exist?("views.rb")
           views_replace = ["views.rb", File.read("views.rb", encoding: "UTF-8"), compiled_views]
         else
@@ -188,12 +196,10 @@ class Road
       end
 
       existing = creates.map(&:first).select { |path| File.exist?(path) }
-      unless existing.empty?
-        return refuse(err, "destination already exists: #{existing.join(", ")}. Remove or rename it before running again")
-      end
+      return refuse(err, "destination already exists: #{existing.join(", ")}. Remove or rename it before running again") unless existing.empty?
 
-      new_app_text = patch_app(app_text, app_info, name: name, plural: plural,
-                               routes_class: routes_class, html: html)
+      new_app_text = patch_app(app_text, app_info, name:, plural:,
+        routes_class:, html:)
 
       dirs_to_create = needed_dirs.reject { |d| File.directory?(d) }
       report = lambda do |verb_create, verb_update|
@@ -233,14 +239,14 @@ class Road
     # and checks for collisions with the resource being generated.
     def self.inspect_app(text, name:, plural:, model_class:, routes_class:)
       return [nil, "app.rb must be UTF-8: fix its encoding"] unless text.valid_encoding?
+
       app_module = text[/^module ([A-Z][A-Za-z0-9_]*)\b/, 1]
       unless app_module && text.match?(/^\s*def self\.db\b/)
         return [nil, "app.rb must define an app module with `def self.db` (as road new writes it)"]
       end
+
       app_class = text[/^class ([A-Z][A-Za-z0-9_]*) < Road\b/, 1]
-      unless app_class
-        return [nil, "app.rb must define `class <Name> < Road` (as road new writes it)"]
-      end
+      return [nil, "app.rb must define `class <Name> < Road` (as road new writes it)"] unless app_class
       if model_class == app_module || model_class == app_class || model_class == "Views"
         return [nil, "resource class #{model_class} clashes with #{app_module}/#{app_class}/Views: choose another name"]
       end
@@ -253,8 +259,9 @@ class Road
       if text.include?(%(require_relative "models/#{name}")) || text.include?(%(require_relative "routes/#{plural}"))
         return [nil, "app.rb already requires #{name}/#{plural}: remove it or choose another name"]
       end
+
       db_env = text[/ENV\.fetch\(\s*["']([A-Z][A-Z0-9_]+)["']/, 1] || "#{app_module.upcase}_DB"
-      [{app_module: app_module, app_class: app_class, db_env: db_env}, nil]
+      [{ app_module:, app_class:, db_env: }, nil]
     end
 
     # Inserts literal requires, optional sessions setup and `mount "/<plural>", <RoutesClass>`
@@ -332,6 +339,5 @@ class Road
     rescue ArgumentError => e
       [nil, "cannot compile views (#{e.message})"]
     end
-
   end
 end

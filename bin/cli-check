@@ -3,7 +3,7 @@
 #
 #   SPINEL_ROOT=/path/to/spinel bin/cli-check
 #
-# Builds and installs the road (this checkout's HEAD) and spin-off (v0.14.0) packages into
+# Builds and installs the road (this checkout's HEAD) and spin-off (v0.16.0) packages into
 # a scratch gem home, as bin/installed-pair does, and runs road from a bundle in
 # "my tools", making apps in "my apps" (paths with spaces). Checks:
 #
@@ -44,7 +44,7 @@ set -euo pipefail
 export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${SPINOFF_REF:-v0.14.0}
+SPINOFF_REF=${SPINOFF_REF:-v0.16.0}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/cli-check.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)
@@ -92,7 +92,7 @@ done
 ruby -r "$ROAD_ROOT/lib/road/version" -e '
   path, version, registry = ARGV
   lines = %(source #{registry.inspect} do\n  gem "spin-road", "#{version}"\n  gem "spin-off", #{Road::SPINOFF.inspect}\nend\n)
-  text = File.read(path).sub(/^# road new writes.*\n(?:#.*\n)*gem "spin-road",.*\ngem "spin-off",.*\n/) { lines }
+  text = File.read(path).gsub(/^gem "spin-(?:road|off)",.*\n/, "").sub(/^# road new writes.*\n/) { lines }
   File.write(path, text)' "$EXPECTED/Gemfile" "$ROAD_VERSION" "$REGISTRY"
 diff -r "$EXPECTED" "$APP" > "$WORK/new.diff" || { cat "$WORK/new.diff"; fail "road new differs from the starter with its names replaced"; }
 [ -x "$APP/bin/check" ] || fail "bin/check is not executable"
@@ -108,7 +108,7 @@ echo "  generated Gemfile resolves road $ROAD_VERSION from the --source gem serv
 road_in_app doctor | tee "$WORK/doctor.txt" | sed 's/^/    /'
 grep -q '^doctor: all checks pass$' "$WORK/doctor.txt" || fail "road doctor found something missing"
 if grep -qF "$SPINEL_ROOT" "$WORK/doctor.txt"; then fail "road doctor printed SPINEL_ROOT's value"; fi
-(cd "$TOOLS" && BUNDLE_APP_CONFIG="$TOOLS/.bundle" SPINEL_ROOT= bundle exec road doctor > "$WORK/doctor-bare.txt" 2>&1) && fail "road doctor passed without spin-off and SPINEL_ROOT"
+(cd "$TOOLS" && BUNDLE_APP_CONFIG="$TOOLS/.bundle" SPINEL_ROOT='' bundle exec road doctor > "$WORK/doctor-bare.txt" 2>&1) && fail "road doctor passed without spin-off and SPINEL_ROOT"
 echo "  in a bundle without spin-off or SPINEL_ROOT: $(tail -n 1 "$WORK/doctor-bare.txt")"
 
 echo "== 3. the app boots"
@@ -443,7 +443,7 @@ printf '# keep untouched\n' > "$ISO_HOME/.zshrc"
 printf '#!/bin/sh\necho wrong-global-compiler\nexit 99\n' > "$BAD_BIN/spinel"
 chmod +x "$BAD_BIN/spinel"
 iso_road_in_app() {
-  (cd "$APP" && HOME="$ISO_HOME" XDG_CACHE_HOME= SPINEL_ROOT= PATH="$BAD_BIN:$PATH" \
+  (cd "$APP" && HOME="$ISO_HOME" XDG_CACHE_HOME='' SPINEL_ROOT='' PATH="$BAD_BIN:$PATH" \
     BUNDLE_APP_CONFIG="$APP/.bundle" bundle exec road "$@")
 }
 
@@ -454,7 +454,7 @@ expect_status 0 "road test --offline before setup (CRuby only)" iso_road_in_app 
 grep -q '^native: skipped' "$WORK/out.txt" || fail "road test --offline before setup did not skip native"
 expect_status 1 "road build --offline before setup" iso_road_in_app build server.rb -o build/offline --offline
 [ ! -e "$APP/build/offline" ] || fail "road build --offline wrote output without a compiler"
-expect_status 1 "road build with ROAD_OFFLINE=1 before setup" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME= SPINEL_ROOT= ROAD_OFFLINE=1 BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road build server.rb -o build/offline"
+expect_status 1 "road build with ROAD_OFFLINE=1 before setup" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME='' SPINEL_ROOT='' ROAD_OFFLINE=1 BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road build server.rb -o build/offline"
 [ "$(ls -A "$ISO_HOME")" = ".zshrc" ] || fail "an offline native command wrote into HOME"
 
 WRONG_SPINEL="$WORK/wrong spinel"
@@ -465,13 +465,13 @@ git -C "$WRONG_SPINEL" config user.name Test
 printf 'x\n' > "$WRONG_SPINEL/README"
 git -C "$WRONG_SPINEL" add README && git -C "$WRONG_SPINEL" commit -q -m wrong
 WRONG_HEAD=$(git -C "$WRONG_SPINEL" rev-parse HEAD)
-expect_status 1 "setup refuses mismatched explicit SPINEL_ROOT" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME= SPINEL_ROOT=\"$WRONG_SPINEL\" BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road setup"
-expect_status 1 "road test refuses mismatched explicit SPINEL_ROOT (no download)" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME= SPINEL_ROOT=\"$WRONG_SPINEL\" BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road test"
+expect_status 1 "setup refuses mismatched explicit SPINEL_ROOT" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME='' SPINEL_ROOT=\"$WRONG_SPINEL\" BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road setup"
+expect_status 1 "road test refuses mismatched explicit SPINEL_ROOT (no download)" bash -c "cd \"$APP\" && HOME=\"$ISO_HOME\" XDG_CACHE_HOME='' SPINEL_ROOT=\"$WRONG_SPINEL\" BUNDLE_APP_CONFIG=\"$APP/.bundle\" bundle exec road test"
 [ "$(git -C "$WRONG_SPINEL" rev-parse HEAD)" = "$WRONG_HEAD" ] || fail "mismatched SPINEL_ROOT checkout was modified"
 
 # Populate the managed cache offline from the verified SPINEL_ROOT checkout, then run
 # setup (offline cache hit), doctor, build and test with SPINEL_ROOT completely unset.
-CACHE_DIR=$(cd "$APP" && HOME="$ISO_HOME" XDG_CACHE_HOME= BUNDLE_APP_CONFIG="$APP/.bundle" bundle exec ruby -rroad/toolchain -e 'print Road::Toolchain.cache_dir')
+CACHE_DIR=$(cd "$APP" && HOME="$ISO_HOME" XDG_CACHE_HOME='' BUNDLE_APP_CONFIG="$APP/.bundle" bundle exec ruby -rroad/toolchain -e 'print Road::Toolchain.cache_dir')
 mkdir -p "$(dirname "$CACHE_DIR")"
 cp -R "$SPINEL_ROOT" "$CACHE_DIR"
 
@@ -512,13 +512,13 @@ grep -q 'next: cd .* && road spin-up$' "$WORK/out.txt" || fail "road new did not
 
 before=$(tree_sum "$SPINUP_APP")
 expect_status 1 "refuse production" bash -c "cd \"$SPINUP_APP\" && PATH=\"$GEM_HOME/bin:$PATH\" RACK_ENV=production road spin-up"
-expect_status 0 "dry run offline" bash -c "cd \"$SPINUP_APP\" && PATH=\"$GEM_HOME/bin:$PATH\" HOME=\"$SPINUP_HOME\" XDG_CACHE_HOME= SPINEL_ROOT= road spin-up --dry-run"
+expect_status 0 "dry run offline" bash -c "cd \"$SPINUP_APP\" && PATH=\"$GEM_HOME/bin:$PATH\" HOME=\"$SPINUP_HOME\" XDG_CACHE_HOME='' SPINEL_ROOT='' road spin-up --dry-run"
 [ ! -e "$SPINUP_APP/Gemfile.lock" ] || fail "dry run created Gemfile.lock"
 [ ! -e "$SPINUP_DB" ] || fail "dry run created database"
 [ "$(tree_sum "$SPINUP_APP")" = "$before" ] || fail "production refusal or dry run changed files"
 
 su_port=$(free_port)
-(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$SPINUP_HOME" XDG_CACHE_HOME= SPINEL_ROOT= SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --port "$su_port" --poll 0.05 > "$WORK/spinup-cold.log" 2>&1) &
+(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$SPINUP_HOME" XDG_CACHE_HOME='' SPINEL_ROOT='' SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --port "$su_port" --poll 0.05 > "$WORK/spinup-cold.log" 2>&1) &
 SU_PID=$!
 wait_ready_log "$WORK/spinup-cold.log" "listening on http://127.0.0.1:$su_port"
 su_post=$(request "$su_port" POST /items '{"name":"Compass","quantity":4}')
@@ -529,7 +529,7 @@ kill -INT "$SU_PID" 2> /dev/null || true
 wait "$SU_PID" || fail "cold spin-up did not exit 0 on SIGINT"
 
 su_port2=$(free_port)
-(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$SPINUP_HOME" XDG_CACHE_HOME= SPINEL_ROOT= SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --port "$su_port2" --poll 0.05 > "$WORK/spinup-warm.log" 2>&1) &
+(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$SPINUP_HOME" XDG_CACHE_HOME='' SPINEL_ROOT='' SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --port "$su_port2" --poll 0.05 > "$WORK/spinup-warm.log" 2>&1) &
 SU_PID=$!
 wait_ready_log "$WORK/spinup-warm.log" "listening on http://127.0.0.1:$su_port2"
 grep -q "spin-up: bundle up to date" "$WORK/spinup-warm.log" || fail "warm spin-up did not reuse bundle"
@@ -541,7 +541,7 @@ kill -TERM "$SU_PID" 2> /dev/null || true
 wait "$SU_PID" || fail "warm spin-up did not exit 0 on SIGTERM"
 
 su_port3=$(free_port)
-(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$ISO_HOME" XDG_CACHE_HOME= SPINEL_ROOT= SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --check-native --port "$su_port3" --poll 0.05 > "$WORK/spinup-native.log" 2>&1) &
+(cd "$SPINUP_APP" && PATH="$GEM_HOME/bin:$PATH" HOME="$ISO_HOME" XDG_CACHE_HOME='' SPINEL_ROOT='' SHOP_DB="$SPINUP_DB" BUNDLE_APP_CONFIG="$SPINUP_APP/.bundle" exec road spin-up --check-native --port "$su_port3" --poll 0.05 > "$WORK/spinup-native.log" 2>&1) &
 SU_PID=$!
 wait_ready_log "$WORK/spinup-native.log" "listening on http://127.0.0.1:$su_port3"
 grep -q "spin-up: native compiler ready" "$WORK/spinup-native.log" || fail "spin-up --check-native did not confirm native compiler"

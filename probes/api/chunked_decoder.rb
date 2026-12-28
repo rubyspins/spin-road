@@ -6,7 +6,8 @@ require_relative "../../lib/road/server"
 def framing_tag(headers, version = "HTTP/1.1")
   f = Road::Server.parse_framing(headers, version)
   return f.error.to_s if f.error
-  "#{f.chunked ? "chunked" : "len=#{f.length}"}#{f.expect_continue ? "+100" : ""}"
+
+  "#{f.chunked ? "chunked" : "len=#{f.length}"}#{"+100" if f.expect_continue}"
 end
 
 def decode_once(raw, step:, limit: 1024, spool_at: 4096)
@@ -37,13 +38,20 @@ def decode_once(raw, step:, limit: 1024, spool_at: 4096)
   data = spooled ? File.binread(dec.path) : dec.body
   headers_kept = dec.headers == "Host: x"
   dec.discard
-  "ok:bytes=#{data.bytesize}:spooled=#{spooled}:headers_kept=#{headers_kept}:rest=#{rest.bytesize}:data=#{data.bytesize <= 32 ? data.inspect : data.byteslice(0, 8).inspect}"
+  "ok:bytes=#{data.bytesize}:spooled=#{spooled}:headers_kept=#{headers_kept}:rest=#{rest.bytesize}:data=#{if data.bytesize <= 32
+                                                                                                            data.inspect
+else
+  data.byteslice(
+    0, 8
+).inspect
+                                                                                                          end}"
 end
 
 def check_decode(label, raw, limit: 1024, spool_at: 4096)
-  whole = decode_once(raw, step: raw.bytesize > 0 ? raw.bytesize : 1, limit: limit, spool_at: spool_at)
-  by_one = decode_once(raw, step: 1, limit: limit, spool_at: spool_at)
+  whole = decode_once(raw, step: raw.bytesize > 0 ? raw.bytesize : 1, limit:, spool_at:)
+  by_one = decode_once(raw, step: 1, limit:, spool_at:)
   raise "#{label}: whole=#{whole} != by_one=#{by_one}" unless whole == by_one
+
   puts "#{label}: #{whole}"
 end
 
@@ -144,6 +152,14 @@ begin
   puts "mid-spool disconnect: had_file=#{had_file} left=#{Dir.children(tmp).size}"
 ensure
   ENV["TMPDIR"] = prev_tmp
-  Dir.children(tmp).each { |f| File.delete("#{tmp}/#{f}") rescue nil }
-  Dir.rmdir(tmp) rescue nil
+  Dir.children(tmp).each do |f|
+    File.delete("#{tmp}/#{f}")
+  rescue StandardError
+    nil
+  end
+  begin
+    Dir.rmdir(tmp)
+  rescue StandardError
+    nil
+  end
 end

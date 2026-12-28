@@ -26,9 +26,7 @@ class Road
     def stopping? = @stopping
 
     # Ends the loop after the pass in progress; safe in a signal trap.
-    def stop
-      @stopping = true
-    end
+    def stop = @stopping = true
 
     # Runs the block until stopped. Returns the exit status, 0.
     def run(&block)
@@ -40,6 +38,7 @@ class Road
       until @stopping
         busy = pass
         next if busy
+
         rest
       end
       $stdout.puts "#{@name}: stopped"
@@ -53,7 +52,7 @@ class Road
       @passes += 1
       @work.call == true
     rescue StandardError => e
-      $stderr.puts "#{@name}: #{e.message} (#{e.class})"
+      warn "#{@name}: #{e.message} (#{e.class})"
       $stderr.flush
       false
     end

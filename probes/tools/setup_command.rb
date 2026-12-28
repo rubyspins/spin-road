@@ -63,7 +63,7 @@ def make_mock_repo(dir, count_file:, slow: false, bad_version: false, bad_smoke:
 end
 
 def run_cli(env, label, *args, chdir: ROOT, reps: [])
-  out, err, status = Open3.capture3(env, RbConfig.ruby, ROAD, *args, chdir: chdir, unsetenv_others: true)
+  out, err, status = Open3.capture3(env, RbConfig.ruby, ROAD, *args, chdir:, unsetenv_others: true)
   puts "#{label}: exit #{status.exitstatus}"
   clean(out + err, reps).each_line { |line| puts "  #{line.rstrip}" }
 end
@@ -96,11 +96,11 @@ Dir.mktmpdir do |base|
     [Road::VERSION, "<road-version>"]
   ]
 
-  run_cli(base_env, "help setup", "help", "setup", reps: reps)
-  run_cli(base_env, "reject url flag", "setup", "--url", "https://evil.example/spinel.git", reps: reps)
-  run_cli(base_env, "reject extra arg", "setup", "extra", reps: reps)
-  run_cli(base_env.merge("PATH" => ""), "missing tools dry run", "setup", "--dry-run", reps: reps)
-  run_cli(base_env, "offline dry run", "setup", "--dry-run", reps: reps)
+  run_cli(base_env, "help setup", "help", "setup", reps:)
+  run_cli(base_env, "reject url flag", "setup", "--url", "https://evil.example/spinel.git", reps:)
+  run_cli(base_env, "reject extra arg", "setup", "extra", reps:)
+  run_cli(base_env.merge("PATH" => ""), "missing tools dry run", "setup", "--dry-run", reps:)
+  run_cli(base_env, "offline dry run", "setup", "--dry-run", reps:)
   puts "home untouched after dry run: #{Dir.children(home).sort.inspect}"
 
   # Explicit SPINEL_ROOT with wrong revision must fail visibly without modifying it.
@@ -108,8 +108,8 @@ Dir.mktmpdir do |base|
   wrong_sha = make_mock_repo(wrong_root, count_file: File.join(tmp, "wrong.count"))
   reps << [wrong_sha, "<wrong-sha>"] << [wrong_sha[0, 12], "<wrong-sha12>"]
   wrong_env = base_env.merge("SPINEL_ROOT" => wrong_root)
-  run_cli(wrong_env, "mismatched SPINEL_ROOT setup", "setup", reps: reps)
-  run_cli(wrong_env, "mismatched SPINEL_ROOT dry run", "setup", "--dry-run", reps: reps)
+  run_cli(wrong_env, "mismatched SPINEL_ROOT setup", "setup", reps:)
+  run_cli(wrong_env, "mismatched SPINEL_ROOT dry run", "setup", "--dry-run", reps:)
   puts "wrong checkout untouched: #{IO.popen(["git", "-C", wrong_root, "rev-parse", "HEAD"], &:read).strip == wrong_sha}"
 
   # Starter app: road test --offline runs CRuby only before setup; mismatched SPINEL_ROOT fails.
@@ -117,6 +117,7 @@ Dir.mktmpdir do |base|
   FileUtils.mkdir_p(app)
   File.readlines(File.join(ROOT, "examples/starter/FILES"), chomp: true).each do |rel|
     next if rel.empty? || rel.start_with?("#")
+
     src = File.join(ROOT, "examples/starter", rel)
     dst = File.join(app, rel)
     FileUtils.mkdir_p(File.dirname(dst))
@@ -132,19 +133,19 @@ Dir.mktmpdir do |base|
   # under vendor/bundle, which the environment from before any bundle does not name).
   gem_paths = (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR)
   app_env = base_env.merge("BUNDLE_GEMFILE" => File.join(app, "Gemfile"), "GEM_PATH" => gem_paths,
-                           "INVENTORY_DB" => nil)
-  run_cli(app_env, "road test --offline before setup (CRuby only)", "test", "--offline", chdir: app, reps: reps)
-  run_cli(app_env.merge("SPINEL_ROOT" => wrong_root), "road test with mismatched SPINEL_ROOT", "test", chdir: app, reps: reps)
+    "INVENTORY_DB" => nil)
+  run_cli(app_env, "road test --offline before setup (CRuby only)", "test", "--offline", chdir: app, reps:)
+  run_cli(app_env.merge("SPINEL_ROOT" => wrong_root), "road test with mismatched SPINEL_ROOT", "test", chdir: app, reps:)
 
   # Cold install into isolated HOME with spaces via Road::SetupCommand.ensure.
   count_file = File.join(tmp, "build.count")
   good_repo = File.join(tmp, "mock spinel")
-  good_sha = make_mock_repo(good_repo, count_file: count_file)
+  good_sha = make_mock_repo(good_repo, count_file:)
   reps << [good_sha, "<good-sha>"] << [good_sha[0, 12], "<good-sha12>"]
 
   out = StringIO.new
   err = StringIO.new
-  status, res = Road::SetupCommand.ensure(out: out, err: err, env: base_env, revision: good_sha, repo: "file://#{good_repo}")
+  status, res = Road::SetupCommand.ensure(out:, err:, env: base_env, revision: good_sha, repo: "file://#{good_repo}")
   puts "cold setup: exit #{status}, source #{res.source}, ok #{res.ok?}, builds #{File.exist?(count_file) ? File.readlines(count_file).length : 0}"
   clean(out.string + err.string, reps).each_line { |line| puts "  #{line.rstrip}" }
 
@@ -164,15 +165,15 @@ Dir.mktmpdir do |base|
   reps << [auto_sha, "<auto-sha>"] << [auto_sha[0, 12], "<auto-sha12>"]
   auto_builds = -> { File.exist?(auto_count) ? File.readlines(auto_count).length : 0 }
   [
-    ["native use offline", base_env, {offline: true}],
+    ["native use offline", base_env, { offline: true }],
     ["native use with ROAD_OFFLINE=1", base_env.merge("ROAD_OFFLINE" => "1"), {}],
     ["native use with mismatched SPINEL_ROOT", wrong_env, {}],
     ["first native use", base_env, {}],
     ["second native use", base_env, {}]
   ].each do |label, env, opts|
     err_auto = StringIO.new
-    res = Road::SetupCommand.ensure_for_native(err: err_auto, env: env, revision: auto_sha,
-                                               repo: "file://#{auto_repo}", **opts)
+    res = Road::SetupCommand.ensure_for_native(err: err_auto, env:, revision: auto_sha,
+      repo: "file://#{auto_repo}", **opts)
     puts "#{label}: source #{res.source}, ok #{res.ok?}, builds #{auto_builds.call}"
     clean(err_auto.string, reps).each_line { |line| puts "  #{line.rstrip}" }
   end
@@ -180,7 +181,7 @@ Dir.mktmpdir do |base|
   # Last working cache survives: failed fetch, wrong revision, bad binary version, bad smoke compile.
   err_fetch = StringIO.new
   s_fetch, = Road::SetupCommand.ensure(out: StringIO.new, err: err_fetch, env: base_env,
-                                       revision: "a" * 40, repo: "file://#{File.join(tmp, "missing-repo")}")
+    revision: "a" * 40, repo: "file://#{File.join(tmp, "missing-repo")}")
   puts "failed fetch: exit #{s_fetch}"
   puts "  #{err_fetch.string.lines.first.to_s.strip}"
 
@@ -190,8 +191,8 @@ Dir.mktmpdir do |base|
   silent = TCPServer.new("127.0.0.1", 0)
   err_stall = StringIO.new
   s_stall, = Road::SetupCommand.ensure(out: StringIO.new, err: err_stall, revision: "c" * 40,
-                                       env: base_env.merge("GIT_HTTP_LOW_SPEED_TIME" => "1", "no_proxy" => "127.0.0.1"),
-                                       repo: "http://127.0.0.1:#{silent.addr[1]}/spinel.git")
+    env: base_env.merge("GIT_HTTP_LOW_SPEED_TIME" => "1", "no_proxy" => "127.0.0.1"),
+    repo: "http://127.0.0.1:#{silent.addr[1]}/spinel.git")
   silent.close
   puts "stalled download: exit #{s_stall}, too slow: #{err_stall.string.include?("too slow")}"
   puts "  #{err_stall.string.lines.first.to_s.strip}"
@@ -201,7 +202,7 @@ Dir.mktmpdir do |base|
   make_mock_repo(unmatched_repo, count_file: unmatched_count)
   err_rev = StringIO.new
   s_rev, = Road::SetupCommand.ensure(out: StringIO.new, err: err_rev, env: base_env,
-                                     revision: "b" * 40, repo: "file://#{unmatched_repo}")
+    revision: "b" * 40, repo: "file://#{unmatched_repo}")
   puts "wrong revision in repo: exit #{s_rev}, make ran: #{File.exist?(unmatched_count)}"
   puts "  #{err_rev.string.lines.first.to_s.strip}"
 
@@ -210,7 +211,7 @@ Dir.mktmpdir do |base|
   reps << [badver_sha, "<badver-sha>"] << [badver_sha[0, 12], "<badver-sha12>"]
   err_bv = StringIO.new
   s_bv, = Road::SetupCommand.ensure(out: StringIO.new, err: err_bv, env: base_env,
-                                    revision: badver_sha, repo: "file://#{badver_repo}")
+    revision: badver_sha, repo: "file://#{badver_repo}")
   puts "bad binary version: exit #{s_bv}, published: #{File.exist?(Road::Toolchain.cache_dir(badver_sha, env: base_env))}"
   puts "  #{clean(err_bv.string.lines.first.to_s.strip, reps)}"
 
@@ -218,14 +219,14 @@ Dir.mktmpdir do |base|
   badsmoke_sha = make_mock_repo(badsmoke_repo, count_file: File.join(tmp, "badsmoke.count"), bad_smoke: true)
   err_bs = StringIO.new
   s_bs, = Road::SetupCommand.ensure(out: StringIO.new, err: err_bs, env: base_env,
-                                    revision: badsmoke_sha, repo: "file://#{badsmoke_repo}")
+    revision: badsmoke_sha, repo: "file://#{badsmoke_repo}")
   puts "failed smoke compile: exit #{s_bs}, published: #{File.exist?(Road::Toolchain.cache_dir(badsmoke_sha, env: base_env))}"
   puts "  #{err_bs.string.lines.first.to_s.strip}"
 
   # Interrupted build: SIGTERM during make kills grandchild and leaves no staging dir.
   sleep_pid_file = File.join(tmp, "slow.pid")
   slow_repo = File.join(tmp, "slow repo")
-  slow_sha = make_mock_repo(slow_repo, count_file: File.join(tmp, "slow.count"), slow: true, sleep_pid_file: sleep_pid_file)
+  slow_sha = make_mock_repo(slow_repo, count_file: File.join(tmp, "slow.count"), slow: true, sleep_pid_file:)
   script = <<~RUBY
     require #{File.join(ROOT, "lib/road/setup_command").inspect}
     status, = Road::SetupCommand.ensure(out: $stdout, err: $stderr, revision: #{slow_sha.inspect}, repo: #{"file://#{slow_repo}".inspect})
@@ -234,6 +235,7 @@ Dir.mktmpdir do |base|
   int_pid = Process.spawn(base_env, RbConfig.ruby, "-e", script, out: File::NULL, err: File::NULL, unsetenv_others: true)
   100.times do
     break if File.exist?(sleep_pid_file) && !File.read(sleep_pid_file).strip.empty?
+
     sleep 0.05
   end
   grandchild = File.exist?(sleep_pid_file) ? File.read(sleep_pid_file).strip.to_i : 0
@@ -246,7 +248,9 @@ Dir.mktmpdir do |base|
     false
   end
   staging_left = Dir.children(Road::Toolchain.cache_root(env: base_env)).select { |e| e.start_with?(".staging-") }
-  puts "interrupted build: exit_ok #{!int_status.success?}, grandchild_alive #{grandchild_alive}, staging_left #{staging_left.length}, published #{File.exist?(Road::Toolchain.cache_dir(slow_sha, env: base_env))}"
+  puts "interrupted build: exit_ok #{!int_status.success?}, grandchild_alive #{grandchild_alive}, staging_left #{staging_left.length}, published #{File.exist?(Road::Toolchain.cache_dir(
+    slow_sha, env: base_env
+))}"
 
   # Verify the earlier working cache survived every failure and interrupt above.
   survived = Road::Toolchain.resolve(env: base_env, revision: good_sha)
@@ -269,5 +273,6 @@ Dir.mktmpdir do |base|
   puts "simultaneous setup: statuses [#{s1.exitstatus}, #{s2.exitstatus}], builds #{File.readlines(race_count).length}, ok #{race_res.ok?}"
 
   # Shell files untouched and conflicting global compiler never touched.
-  puts "shell files untouched: #{File.read(File.join(home, ".zshrc")) == "# keep untouched\n" && File.read(File.join(home, ".bashrc")) == "# keep untouched\n"}"
+  puts "shell files untouched: #{File.read(File.join(home,
+    ".zshrc")) == "# keep untouched\n" && File.read(File.join(home, ".bashrc")) == "# keep untouched\n"}"
 end

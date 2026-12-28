@@ -24,13 +24,14 @@ def copy_starter(dest)
   FileUtils.mkdir_p(dest)
   File.readlines(File.join(ROOT, "examples/starter/FILES"), chomp: true).each do |rel|
     next if rel.empty? || rel.start_with?("#")
+
     src = File.join(ROOT, "examples/starter", rel)
     dst = File.join(dest, rel)
     FileUtils.mkdir_p(File.dirname(dst))
     FileUtils.cp(src, dst)
     File.chmod(File.stat(src).mode & 0o777, dst)
   end
-  gemfile = +%(gem "spin-road", path: #{ROOT.inspect}\n)
+  gemfile = %(gem "spin-road", path: #{ROOT.inspect}\n)
   gemfile << %(gem "spin-off", path: #{SPINOFF.inspect}\n)
   gemfile << %(gem "sqlite3"\n)
   File.write(File.join(dest, "Gemfile"), gemfile)
@@ -38,17 +39,15 @@ end
 
 def tree_snapshot(dir)
   Dir.glob("**/*", File::FNM_DOTMATCH, base: dir)
-     .reject { |p| p == "." || p == ".." || p.end_with?("/.", "/..") }
-     .sort
-     .map do |rel|
-       full = File.join(dir, rel)
-       File.directory?(full) ? "d:#{rel}" : "f:#{rel}:#{File.size(full)}"
-     end
+    .reject { |p| p == "." || p == ".." || p.end_with?("/.", "/..") }
+    .sort
+    .map do |rel|
+      full = File.join(dir, rel)
+      File.directory?(full) ? "d:#{rel}" : "f:#{rel}:#{File.size(full)}"
+    end
 end
 
-def free_port
-  TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-end
+def free_port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
 
 def port_closed?(port)
   TCPSocket.new("127.0.0.1", port).close
@@ -60,9 +59,7 @@ end
 def read_until(io, pattern, timeout: 15)
   buf = +""
   Timeout.timeout(timeout) do
-    until buf.include?(pattern)
-      buf << io.readpartial(4096)
-    end
+    buf << io.readpartial(4096) until buf.include?(pattern)
   end
   buf
 end
@@ -179,8 +176,8 @@ Dir.mktmpdir("road-spinup-fe") do |base|
   FileUtils.mkdir_p(fe)
   File.write(File.join(fe, "package.json"), JSON.generate({
     "name" => "bookstore-frontend",
-    "engines" => {"node" => ">=22.12.0", "pnpm" => ">=10.0.0"},
-    "scripts" => {"dev" => "vite"}
+    "engines" => { "node" => ">=22.12.0", "pnpm" => ">=10.0.0" },
+    "scripts" => { "dev" => "vite" }
   }))
 
   # 1. Untrusted manifest refused before side effects
@@ -220,7 +217,7 @@ Dir.mktmpdir("road-spinup-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   pid = Process.spawn(env_with_fe.merge("INVENTORY_DB" => db), RbConfig.ruby, ROAD, "spin-up", "--port", p_cold.to_s, "--poll", "0.05",
-                      chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   begin
@@ -234,8 +231,16 @@ Dir.mktmpdir("road-spinup-fe") do |base|
     puts "cold: exit=#{st.exitstatus} fe_installed=#{cold_log.include?("installing frontend dependencies")} html=#{html.include?("SpinUpFE")} post=#{created} get=#{fetched} closed=#{port_closed?(p_cold)}"
   ensure
     if pid
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close
@@ -246,7 +251,7 @@ Dir.mktmpdir("road-spinup-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   pid = Process.spawn(env_with_fe.merge("INVENTORY_DB" => db), RbConfig.ruby, ROAD, "spin-up", "--port", p_warm.to_s, "--poll", "0.05",
-                      chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    chdir: app, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   begin
@@ -258,8 +263,16 @@ Dir.mktmpdir("road-spinup-fe") do |base|
     puts "warm: exit=#{st.exitstatus} bundle_cached=#{warm_log.include?("bundle up to date")} fe_cached=#{warm_log.include?("frontend dependencies up to date")} no_reinstall=#{!warm_log.include?("installing frontend dependencies")} row=#{fetched} closed=#{port_closed?(p_warm)}"
   ensure
     if pid
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close
@@ -273,7 +286,7 @@ Dir.mktmpdir("road-spinup-fe") do |base|
   out_r, out_w = IO.pipe
   err_r, err_w = IO.pipe
   pid = Process.spawn(env_no_fe.merge("INVENTORY_DB" => plain_db), RbConfig.ruby, ROAD, "spin-up", "--port", p_plain.to_s, "--poll", "0.05",
-                      chdir: plain, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
+    chdir: plain, out: out_w, err: err_w, pgroup: true, unsetenv_others: true)
   out_w.close
   err_w.close
   begin
@@ -285,8 +298,16 @@ Dir.mktmpdir("road-spinup-fe") do |base|
     puts "plain_no_pnpm: exit=#{st.exitstatus} res=#{res} closed=#{port_closed?(p_plain)}"
   ensure
     if pid
-      Process.kill("KILL", -pid) rescue nil
-      Process.wait(pid) rescue nil
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
+      end
     end
     out_r.close
     err_r.close

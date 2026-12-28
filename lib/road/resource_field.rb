@@ -37,7 +37,7 @@ class Road
         default = desc.default
         limit = desc.limit
       end
-      new(name: name.to_s, type: type, null: !!null, default: default, limit: limit)
+      new(name: name.to_s, type:, null: !!null, default:, limit:)
     end
 
     # Emits a literal `Spinoff::Model` column macro from any descriptor.
@@ -53,12 +53,14 @@ class Road
 
     def self.parse_all(specs)
       return [nil, "at least one FIELD:TYPE is required (for example title:string body:text)"] if specs.empty?
+
       fields = []
       seen = {}
       specs.each do |spec|
         field, problem = parse(spec)
         return [nil, problem] if problem
         return [nil, "duplicate field name #{field.name.inspect}"] if seen[field.name]
+
         seen[field.name] = true
         fields << field
       end
@@ -70,28 +72,30 @@ class Road
       unless (parts.length == 2 || parts.length == 3) && !parts[0].empty? && !parts[1].empty?
         return [nil, "expected FIELD:TYPE or FIELD:TYPE:optional (got #{spec.inspect}); supported types: #{TYPES.join(", ")}"]
       end
+
       raw_name, raw_type, modifier = parts
       unless NAME.match?(raw_name)
         return [nil, "a field name is lowercase letters, digits and _, starting with a letter, up to 40 (got #{raw_name.inspect})"]
       end
-      if RESERVED.include?(raw_name)
-        return [nil, "field name #{raw_name.inspect} is reserved by Spinoff::Model or the table key: choose another"]
-      end
+      return [nil, "field name #{raw_name.inspect} is reserved by Spinoff::Model or the table key: choose another"] if RESERVED.include?(raw_name)
+
       null = raw_type.end_with?("?")
       type_name = null ? raw_type.delete_suffix("?") : raw_type
       if modifier
-        if modifier == "optional" || modifier == "nullable"
-          null = true
-        else
+        unless modifier == "optional" || modifier == "nullable"
           return [nil, "unknown modifier #{modifier.inspect} for #{raw_name}: use :optional for nullable fields"]
         end
+
+        null = true
+
       end
       type = type_name.to_sym
       unless TYPES.include?(type)
         return [nil, "unknown field type #{raw_type.inspect} for #{raw_name}: supported types are #{TYPES.join(", ")} (add :optional for nullable)"]
       end
+
       limit = type == :string ? 255 : nil
-      [new(name: raw_name, type: type, null: null, default: nil, limit: limit), nil]
+      [new(name: raw_name, type:, null:, default: nil, limit:), nil]
     end
 
     def initialize(name:, type:, null: false, default: nil, limit: nil)
@@ -106,9 +110,7 @@ class Road
     def required? = !@null
     def label = @name.split("_").map(&:capitalize).join(" ")
 
-    def to_h
-      {name: @name, type: @type, null: @null, default: @default, limit: @limit}
-    end
+    def to_h = { name: @name, type: @type, null: @null, default: @default, limit: @limit }
 
     def migration_line
       sql_type = @type == :json ? :text : @type
@@ -204,7 +206,7 @@ class Road
       when :boolean then true
       when :date then "2026-12-15"
       when :datetime then "2026-12-15 10:30:00.000000"
-      when :json then {"ok" => true}
+      when :json then { "ok" => true }
       end
     end
 
@@ -217,7 +219,7 @@ class Road
       when :boolean then false
       when :date then "2026-12-20"
       when :datetime then "2026-12-20 12:00:00.000000"
-      when :json then {"ok" => false}
+      when :json then { "ok" => false }
       end
     end
 

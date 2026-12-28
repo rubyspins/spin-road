@@ -19,31 +19,32 @@ end
 
 client = Road::Testing::Client.new(WebHelpersApp)
 
-r1 = client.get("/info?user_ids[]=1&user_ids[]=2", headers: {"host" => "chat.example", "x-forwarded-proto" => "https", "x-forwarded-for" => "198.51.100.7"})
+r1 = client.get("/info?user_ids[]=1&user_ids[]=2",
+  headers: { "host" => "chat.example", "x-forwarded-proto" => "https", "x-forwarded-for" => "198.51.100.7" })
 puts "info: #{r1.status} #{r1.body}"
 
-r2 = client.request("PATCH", "/items/9", body: "user_ids[]=3&user_ids[]=4", headers: {"host" => "chat.example", "sec-fetch-site" => "same-origin"})
+r2 = client.request("PATCH", "/items/9", body: "user_ids[]=3&user_ids[]=4", headers: { "host" => "chat.example", "sec-fetch-site" => "same-origin" })
 puts "patch: #{r2.status} #{r2.body}"
 
-r3 = client.request("PUT", "/items/9", body: "user_ids[]=5", headers: {"host" => "chat.example", "origin" => "http://chat.example"})
+r3 = client.request("PUT", "/items/9", body: "user_ids[]=5", headers: { "host" => "chat.example", "origin" => "http://chat.example" })
 puts "put: #{r3.status} #{r3.body}"
 
-r4 = client.request("PATCH", "/items/9", headers: {"host" => "chat.example", "sec-fetch-site" => "cross-site"})
+r4 = client.request("PATCH", "/items/9", headers: { "host" => "chat.example", "sec-fetch-site" => "cross-site" })
 puts "cross_site_fetch: #{r4.status} #{r4.body}"
 
-r5 = client.request("PUT", "/items/9", headers: {"host" => "chat.example", "origin" => "https://evil.example"})
+r5 = client.request("PUT", "/items/9", headers: { "host" => "chat.example", "origin" => "https://evil.example" })
 puts "cross_site_origin: #{r5.status} #{r5.body}"
 
-https = {"host" => "chat.example", "origin" => "https://chat.example"}
+https = { "host" => "chat.example", "origin" => "https://chat.example" }
 [
-  ["other_subdomain", "PUT", {"host" => "chat.example", "sec-fetch-site" => "same-site", "origin" => "https://blog.example"}],
-  ["neither_header", "PUT", {"host" => "chat.example"}],
-  ["null_origin", "PUT", {"host" => "chat.example", "origin" => "null"}],
+  ["other_subdomain", "PUT", { "host" => "chat.example", "sec-fetch-site" => "same-site", "origin" => "https://blog.example" }],
+  ["neither_header", "PUT", { "host" => "chat.example" }],
+  ["null_origin", "PUT", { "host" => "chat.example", "origin" => "null" }],
   ["https_proxy", "PUT", https.merge("x-forwarded-proto" => "https")],
   ["https_proxy_unnamed", "PUT", https],
-  ["cross_site_read", "GET", {"host" => "chat.example", "sec-fetch-site" => "cross-site"}]
+  ["cross_site_read", "GET", { "host" => "chat.example", "sec-fetch-site" => "cross-site" }]
 ].each do |name, verb, headers|
-  puts "#{name}: #{client.request(verb, verb == "GET" ? "/info" : "/items/9", headers: headers).status}"
+  puts "#{name}: #{client.request(verb, verb == "GET" ? "/info" : "/items/9", headers:).status}"
 end
 
 class OneOriginApp < Road
@@ -54,11 +55,11 @@ end
 
 one_origin = Road::Testing::Client.new(OneOriginApp)
 [
-  ["same_origin", {"sec-fetch-site" => "same-origin"}],
-  ["other_subdomain", {"sec-fetch-site" => "same-site"}],
-  ["cross_site", {"sec-fetch-site" => "cross-site"}],
-  ["own_origin_header", {"origin" => "http://chat.example"}],
-  ["subdomain_origin_header", {"origin" => "http://blog.chat.example"}],
+  ["same_origin", { "sec-fetch-site" => "same-origin" }],
+  ["other_subdomain", { "sec-fetch-site" => "same-site" }],
+  ["cross_site", { "sec-fetch-site" => "cross-site" }],
+  ["own_origin_header", { "origin" => "http://chat.example" }],
+  ["subdomain_origin_header", { "origin" => "http://blog.chat.example" }],
   ["neither_header", {}]
 ].each do |name, headers|
   puts "subdomains_false #{name}: #{one_origin.request("POST", "/items", headers: headers.merge("host" => "chat.example")).status}"

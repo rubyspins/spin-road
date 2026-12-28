@@ -9,18 +9,16 @@ pid = Process.spawn({ "PORT" => port.to_s, "BIND" => "127.0.0.1", "WORKERS" => "
 def connect(port)
   Timeout.timeout(5) do
     loop do
-      begin
-        break TCPSocket.new("127.0.0.1", port)
-      rescue Errno::ECONNREFUSED
-        sleep 0.025
-      end
+      break TCPSocket.new("127.0.0.1", port)
+    rescue Errno::ECONNREFUSED
+      sleep 0.025
     end
   end
 end
 
 def handshake(port, path, origin: nil, protocol: "actioncable-v1-json, actioncable-unsupported")
   sock = connect(port)
-  req = +"GET #{path} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n" \
+  req = "GET #{path} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n" \
          "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" \
          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
   req << "Origin: #{origin}\r\n" if origin
@@ -96,6 +94,7 @@ begin
     proto = hdrs.find { |h| h.start_with?("sec-websocket-protocol:") }
     puts "array origin ok: #{hdrs.first} #{proto}"
     raise "expected welcome" unless next_json(s) == [:text, { "type" => "welcome" }]
+
     hb = JSON.generate({ "channel" => "HeartbeatChannel" })
     send_text(s, JSON.generate({ "command" => "subscribe", "identifier" => hb }))
     puts "default cable confirm: #{next_json(s).last["type"]}"
@@ -124,7 +123,8 @@ begin
     send_text(s, JSON.generate({ "command" => "message", "identifier" => room_id, "data" => JSON.generate({ "action" => "echo", "text" => "hi" }) }))
     puts "echo: #{JSON.generate(next_json(s).last["message"])}"
 
-    send_text(s, JSON.generate({ "command" => "message", "identifier" => room_id, "data" => JSON.generate({ "action" => "say", "text" => "hello" }) }))
+    send_text(s,
+      JSON.generate({ "command" => "message", "identifier" => room_id, "data" => JSON.generate({ "action" => "say", "text" => "hello" }) }))
     puts "broadcast: #{next_json(s).last["message"].inspect}"
 
     # Unknown identifier / non-Hash data / unknown command keep socket alive.
@@ -185,6 +185,7 @@ begin
     # 3. Subscription cap of 32.
     s, = handshake(port, "/cable-open")
     raise "expected welcome" unless next_json(s) == [:text, { "type" => "welcome" }]
+
     32.times do |i|
       id = JSON.generate({ "channel" => "HeartbeatChannel", "i" => i })
       send_text(s, JSON.generate({ "command" => "subscribe", "identifier" => id }))
@@ -201,9 +202,11 @@ begin
     [["nonsense", 1003], ["[1]", 1003], ["x" * 17_000, 1009]].each do |bad, code|
       s, = handshake(port, "/cable-open")
       raise "expected welcome" unless next_json(s) == [:text, { "type" => "welcome" }]
+
       send_text(s, bad)
       got = next_json(s)
       raise "expected close #{code}, got #{got.inspect}" unless got == [:close, code]
+
       s.close
     end
     puts "damaged commands closed with 1003/1009"
@@ -211,6 +214,7 @@ begin
     # 5. Disconnect: remote (reconnect: true) and unauthorized via tick (reconnect: false).
     s, = handshake(port, "/cable?token=t2")
     raise "expected welcome" unless next_json(s) == [:text, { "type" => "welcome" }]
+
     http(port, "POST /broadcast?ch=control&msg=reset:t2")
     frame = next_json(s).last
     close = next_json(s)
@@ -219,6 +223,7 @@ begin
 
     s, = handshake(port, "/cable?token=t3")
     raise "expected welcome" unless next_json(s) == [:text, { "type" => "welcome" }]
+
     http(port, "POST /broadcast?ch=control&msg=revoke:t3")
     frame = next_json(s).last
     close = next_json(s)

@@ -3,7 +3,13 @@
 require "socket"
 
 SPAWNED = []
-at_exit { SPAWNED.each { |pid| Process.kill("KILL", -pid) rescue nil } }
+at_exit do
+  SPAWNED.each do |pid|
+    Process.kill("KILL", -pid)
+  rescue StandardError
+    nil
+  end
+end
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 def check(label, value) = puts("#{label}: #{value}")
@@ -16,6 +22,7 @@ def wait_until(timeout)
   deadline = now + timeout
   until yield
     return false if now > deadline
+
     sleep 0.01
   end
   true
@@ -24,9 +31,9 @@ end
 def start(command, workers = "1")
   PORT[0] = free_port
   log = "build/loop_routes-server.log"
-  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => workers, "THREADS" => "4",
+  env = { "BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => workers, "THREADS" => "4",
          "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2", "PROBE_FILE" => PROBE_FILE,
-         "SPOOL_AT" => "4096"}
+         "SPOOL_AT" => "4096" }
   pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
   SPAWNED << pid
   ok = wait_until(10) do
@@ -47,11 +54,23 @@ def start(command, workers = "1")
 end
 
 def stop(pid)
-  Process.kill("TERM", pid) rescue nil
+  begin
+    Process.kill("TERM", pid)
+  rescue StandardError
+    nil
+  end
   return if wait_until(10) { Process.wait2(pid, Process::WNOHANG) }
 
-  Process.kill("KILL", pid) rescue nil
-  Process.wait(pid) rescue nil
+  begin
+    Process.kill("KILL", pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid)
+  rescue StandardError
+    nil
+  end
 end
 
 def exchange(raw, timeout: 5)
@@ -60,7 +79,11 @@ def exchange(raw, timeout: 5)
   out = +"".b
   deadline = now + timeout
   while (left = deadline - now) > 0 && IO.select([sock], nil, nil, left)
-    chunk = sock.readpartial(65536) rescue break
+    chunk = begin
+      sock.readpartial(65_536)
+    rescue StandardError
+      break
+    end
     out << chunk
   end
   out
@@ -81,18 +104,14 @@ def parse(out)
   [lines[0].split(" ")[1].to_i, headers, out.byteslice(sep + 4, out.bytesize - sep - 4)]
 end
 
-def get(path, head = "")
-  parse(exchange("GET #{path} HTTP/1.1\r\nHost: x\r\n#{head}Connection: close\r\n\r\n"))
-end
+def get(path, head = "") = parse(exchange("GET #{path} HTTP/1.1\r\nHost: x\r\n#{head}Connection: close\r\n\r\n"))
 
 def post(path, body, head = "", type = "application/x-www-form-urlencoded")
   parse(exchange("POST #{path} HTTP/1.1\r\nHost: x\r\ncontent-type: #{type}\r\n" \
                  "content-length: #{body.bytesize}\r\n#{head}Connection: close\r\n\r\n#{body}"))
 end
 
-def verb(method, path)
-  parse(exchange("#{method} #{path} HTTP/1.1\r\nHost: x\r\ncontent-length: 0\r\nConnection: close\r\n\r\n"))
-end
+def verb(method, path) = parse(exchange("#{method} #{path} HTTP/1.1\r\nHost: x\r\ncontent-length: 0\r\nConnection: close\r\n\r\n"))
 
 Dir.mkdir("build") unless File.directory?("build")
 File.write(PROBE_FILE, "from a file\n")
@@ -188,8 +207,8 @@ ENV["THREADS"] = "0"
 def start_no_threads(command)
   PORT[0] = free_port
   log = "build/loop_routes-server0.log"
-  env = {"BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1", "THREADS" => "0",
-         "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2", "PROBE_FILE" => PROBE_FILE}
+  env = { "BIND" => "127.0.0.1", "PORT" => PORT[0].to_s, "WORKERS" => "1", "THREADS" => "0",
+         "IDLE_TIMEOUT" => "5", "SHUTDOWN_TIMEOUT" => "2", "PROBE_FILE" => PROBE_FILE }
   pid = Process.spawn(env, *command, out: log, err: %i[child out], pgroup: true)
   SPAWNED << pid
   ok = wait_until(10) do

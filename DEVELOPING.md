@@ -56,7 +56,7 @@ and must bump MAJOR from 1.0.0.
   a failing test, and `road build` next to `road-build`. docs/road-cli.md holds a
   transcript.
 - `SPINEL_ROOT=... bin/guide-check` runs docs/guide.md from the installed packages
-  (spin-off `main`, for `db.fetch_all`): road new, a migration, views and `--check`,
+  (the spin-off that Road supports): road new, a migration, views and `--check`,
   `road test`, and one replay on Rack and native with a restart, against
   examples/guide/expected.txt.
 - `Road::SPINEL` in lib/road/version.rb is the Spinel revision a release is verified on;
@@ -87,6 +87,8 @@ To check one probe directly, for example Road's:
     ruby probes/road/probe.rb > build/road-ruby.txt
     $SPINEL_ROOT/bin/spinel --strict-require probes/road/probe.rb -o build/road-probe
     build/road-probe | diff build/road-ruby.txt -
+
+`bin/lint` checks the style with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint); `bin/lint -a` fixes what it safely can. The todo files only shrink.
 
 ## Working in this repository
 

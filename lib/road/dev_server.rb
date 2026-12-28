@@ -58,6 +58,7 @@ class Road
         when "--poll"
           poll_str = args.shift
           return usage(program, err, "--poll needs seconds") if poll_str.nil?
+
           poll = parse_poll(poll_str)
           return usage(program, err, "invalid --poll #{poll_str.inspect}") if poll.nil?
         when /\A--poll=(.*)\z/
@@ -68,12 +69,13 @@ class Road
         end
       end
       return usage(program, err, "expected at most one ENTRY path") if positional.length > 1
-      unless port.to_s.match?(/\A\d+\z/) && (0..65535).cover?(port.to_i)
+      unless port.to_s.match?(/\A\d+\z/) && (0..65_535).cover?(port.to_i)
         return usage(program, err, "invalid --port #{port.inspect} (expected 0..65535)")
       end
+
       begin
-        server = new(dir: dir, entry: positional.first, host: host, port: port.to_i,
-                     reload: reload, poll: poll, out: out, err: err, program: program)
+        server = new(dir:, entry: positional.first, host:, port: port.to_i,
+          reload:, poll:, out:, err:, program:)
       rescue ArgumentError => e
         err.puts "#{program}: #{e.message}"
         return 1
@@ -83,6 +85,7 @@ class Road
 
     def self.parse_poll(str)
       return nil unless str.match?(/\A\d+(?:\.\d+)?\z/)
+
       val = str.to_f
       val > 0.0 && val <= 60.0 ? val : nil
     end
@@ -105,6 +108,7 @@ class Road
       if @frontend && !Road::Frontend.loopback_host?(@host)
         raise ArgumentError, "frontend dev server only binds to loopback addresses (got #{@host.inspect}; use 127.0.0.1, localhost or ::1)"
       end
+
       @port = port == 0 ? pick_port(@host) : port
       @url = "http://#{@host}:#{@port}"
       if @frontend
@@ -135,9 +139,7 @@ class Road
       prev_term = Signal.trap("TERM") { @stopping = true }
       @snapshot = take_snapshot if @reload
 
-      unless start_checked(initial: true)
-        return 1
-      end
+      return 1 unless start_checked(initial: true)
 
       until @stopping
         sleep_step(@poll)
@@ -164,9 +166,11 @@ class Road
         end
 
         next unless @reload
+
         current = take_snapshot
         changed = diff_snapshots(@snapshot, current)
         next if changed.empty?
+
         @snapshot = current
         @on_change&.call(changed)
 
@@ -204,11 +208,13 @@ class Road
 
     def child_alive?
       return false if @child_pid.nil?
+
       !reaped?(@child_pid)
     end
 
     def frontend_alive?
       return false if @frontend_pid.nil?
+
       !reaped?(@frontend_pid)
     end
 
@@ -217,8 +223,10 @@ class Road
     def resolve_frontend(frontend)
       return nil if frontend.nil? || frontend == false
       return frontend unless frontend == :auto
+
       spec, fe_err = Road::Frontend.load(@dir)
       raise ArgumentError, fe_err if fe_err
+
       spec
     end
 
@@ -226,16 +234,16 @@ class Road
       if entry
         full = File.expand_path(entry, @dir)
         raise ArgumentError, "no such entry file #{entry}" unless File.file?(full)
+
         return entry
       end
       return "server.rb" if File.file?(File.join(@dir, "server.rb"))
       return "config.ru" if File.file?(File.join(@dir, "config.ru"))
+
       raise ArgumentError, "no server.rb or config.ru in #{@dir} (pass ENTRY)"
     end
 
-    def pick_port(host)
-      TCPServer.open(host, 0) { |s| s.addr[1] }
-    end
+    def pick_port(host) = TCPServer.open(host, 0) { |s| s.addr[1] }
 
     def pick_port_distinct(host, avoid_port)
       10.times do
@@ -322,10 +330,10 @@ class Road
         env["BIND"] = @backend_host
         env["PORT"] = @backend_port.to_s
         env["WORKERS"] = "1"
-        @child_pid = Process.spawn(env, *cmd, chdir: @dir, out: out, err: err, pgroup: true, unsetenv_others: true)
+        @child_pid = Process.spawn(env, *cmd, chdir: @dir, out:, err:, pgroup: true, unsetenv_others: true)
       else
-        env = {"BIND" => @backend_host, "PORT" => @backend_port.to_s, "WORKERS" => "1"}
-        @child_pid = Process.spawn(env, *cmd, chdir: @dir, out: out, err: err, pgroup: true)
+        env = { "BIND" => @backend_host, "PORT" => @backend_port.to_s, "WORKERS" => "1" }
+        @child_pid = Process.spawn(env, *cmd, chdir: @dir, out:, err:, pgroup: true)
       end
     end
 
@@ -335,8 +343,8 @@ class Road
       err = @err.respond_to?(:fileno) && @err.fileno ? @err : File::NULL
       env = ENV.to_h.reject { |k, _| BUNDLER_KEY.call(k) }
       env.merge!(extra_env)
-      @frontend_pid = Process.spawn(env, *cmd, chdir: @frontend.full_dir, in: File::NULL, out: out, err: err,
-                                    pgroup: true, unsetenv_others: true)
+      @frontend_pid = Process.spawn(env, *cmd, chdir: @frontend.full_dir, in: File::NULL, out:, err:,
+        pgroup: true, unsetenv_others: true)
     end
 
     BUNDLER_KEY = ->(k) { k.start_with?("BUNDLE_", "BUNDLER_") || k == "RUBYOPT" || k == "RUBYLIB" }
@@ -351,9 +359,7 @@ class Road
       end
       # Keep an explicit BUNDLE_APP_CONFIG only when it belongs to this project.
       app_cfg = env["BUNDLE_APP_CONFIG"]
-      if app_cfg && !app_cfg.empty? && safe_realpath(File.dirname(app_cfg)).start_with?(safe_realpath(dir))
-        merged["BUNDLE_APP_CONFIG"] = app_cfg
-      end
+      merged["BUNDLE_APP_CONFIG"] = app_cfg if app_cfg && !app_cfg.empty? && safe_realpath(File.dirname(app_cfg)).start_with?(safe_realpath(dir))
       merged["BUNDLE_GEMFILE"] = File.join(dir, "Gemfile")
       merged
     end
@@ -380,6 +386,7 @@ class Road
       while monotonic < deadline && !@stopping
         return false if pid.nil? || reaped?(pid)
         return false if companion_pid && reaped?(companion_pid)
+
         begin
           TCPSocket.new(host, port).close
           return true
@@ -401,28 +408,50 @@ class Road
       @child_pid = nil
       return if pids.empty?
 
-      pids.each { |pid| Process.kill("TERM", -pid) rescue nil }
-      deadline = monotonic + STOP_TIMEOUT
-      until pids.all? { |pid| reaped?(pid) } || monotonic >= deadline
-        sleep 0.02
+      pids.each do |pid|
+        Process.kill("TERM", -pid)
+      rescue StandardError
+        nil
       end
+      deadline = monotonic + STOP_TIMEOUT
+      sleep 0.02 until pids.all? { |pid| reaped?(pid) } || monotonic >= deadline
       pids.each do |pid|
         next if reaped?(pid)
-        Process.kill("KILL", -pid) rescue nil
-        Process.wait(pid) rescue nil
+
+        begin
+          Process.kill("KILL", -pid)
+        rescue StandardError
+          nil
+        end
+        begin
+          Process.wait(pid)
+        rescue StandardError
+          nil
+        end
       end
     end
 
     def stop_group(pid)
       return if pid.nil?
-      Process.kill("TERM", -pid) rescue nil
-      deadline = monotonic + STOP_TIMEOUT
-      until reaped?(pid) || monotonic >= deadline
-        sleep 0.02
+
+      begin
+        Process.kill("TERM", -pid)
+      rescue StandardError
+        nil
       end
-      unless reaped?(pid)
-        Process.kill("KILL", -pid) rescue nil
-        Process.wait(pid) rescue nil
+      deadline = monotonic + STOP_TIMEOUT
+      sleep 0.02 until reaped?(pid) || monotonic >= deadline
+      return if reaped?(pid)
+
+      begin
+        Process.kill("KILL", -pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(pid)
+      rescue StandardError
+        nil
       end
     end
 
@@ -450,14 +479,20 @@ class Road
     def scan_dir(abs, rel, snap)
       Dir.children(abs).sort.each do |name|
         next if name.start_with?(".")
+
         child_rel = rel.empty? ? name : "#{rel}/#{name}"
         child_abs = File.join(abs, name)
         if File.directory?(child_abs)
           next if SKIP_DIRS.include?(name)
           next if @frontend && child_rel == @frontend.dir
+
           scan_dir(child_abs, child_rel, snap)
         elsif WATCH_EXTS.any? { |ext| name.end_with?(ext) }
-          stat = File.stat(child_abs) rescue next
+          stat = begin
+            File.stat(child_abs)
+          rescue StandardError
+            next
+          end
           snap[child_rel] = [stat.mtime.to_f, stat.size]
         end
       end
@@ -495,6 +530,7 @@ class Road
           err_buf = StringIO.new
           code = Road::ViewsCommand.run([views_dir, File.join(@dir, "views.rb")], "road views", @out, err_buf)
           return err_buf.string.strip unless code == 0
+
           recompiled = true
         end
       end
@@ -504,6 +540,7 @@ class Road
           err_buf = StringIO.new
           code = Road::I18nCommand.run([loc_dir, File.join(@dir, "locales.rb")], "road i18n", @out, err_buf)
           return err_buf.string.strip unless code == 0
+
           recompiled = true
         end
       end

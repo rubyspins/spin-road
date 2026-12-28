@@ -12,7 +12,8 @@ def shape(digest) = digest.gsub(/\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}\z/, "$<s
 
 puts "made on CRuby, default cost: #{Road::Password.verify(SECRET, MADE_ON_CRUBY)}"
 puts "made on CRuby, 1000: #{Road::Password.verify(SECRET, MADE_ON_CRUBY_FAST)}"
-puts "fixed salt gives the CRuby string: #{Road::Password.format_digest(SECRET, Road::Password.parse(MADE_ON_CRUBY_FAST)[0], 1000) == MADE_ON_CRUBY_FAST}"
+puts "fixed salt gives the CRuby string: #{Road::Password.format_digest(SECRET, Road::Password.parse(MADE_ON_CRUBY_FAST)[0],
+  1000) == MADE_ON_CRUBY_FAST}"
 puts "wrong password: #{Road::Password.verify("correct horse", MADE_ON_CRUBY_FAST)}"
 puts "decomposed vs composed é: #{Road::Password.verify("é", Road::Password.digest("é", iterations: 1000))}"
 
@@ -23,6 +24,7 @@ puts "two digests of one password differ: #{fresh != other}"
 puts "needs_rehash? today's cost #{Road::Password.needs_rehash?(fresh)}, 1000 #{Road::Password.needs_rehash?(MADE_ON_CRUBY_FAST)}"
 
 raise "would downgrade a stronger cost" if Road::Password.needs_rehash?(MADE_ON_CRUBY.sub("600000", "700000"))
+
 legacy = "pbkdf2-sha256$120000$00112233445566778899aabbccddeeff$" + "ab" * 32
 malformed = {
   "legacy Desk format" => legacy,
@@ -42,7 +44,7 @@ malformed.each do |label, stored|
 end
 
 [["", 1000], ["x" * 4097, 1000], [SECRET, 999], [SECRET, 10_000_001]].each do |password, iterations|
-  Road::Password.digest(password, iterations: iterations)
+  Road::Password.digest(password, iterations:)
   puts "digest #{password.bytesize} bytes at #{iterations}: accepted (unexpected)"
 rescue ArgumentError => e
   puts "digest #{password.bytesize} bytes at #{iterations}: #{e.message}"

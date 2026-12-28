@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Drives probes/closed_connections.rb on CRuby or as a native binary: a connection closed
 # by the app must be hung up at once, after its last frames, whichever thread closed it.
 #
@@ -9,6 +11,7 @@ require "timeout"
 ROUNDS = 6
 PROMPT = ROUNDS * 0.25
 PORT = [0]
+KINDS = %w[ws sse].freeze
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
@@ -41,6 +44,7 @@ end
 def receive_frame(sock)
   start = sock.read(2)
   return nil if start.nil?
+
   opcode, length = start.unpack("CC")
   length = sock.read(2).unpack1("n") if length == 126
   length = sock.read(8).unpack1("Q>") if length == 127
@@ -59,6 +63,7 @@ def open_ws(name)
              "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
   raise "no upgrade" unless head(sock).first.include?("101")
   raise "not ready" unless receive_frame(sock) == [1, "ready"]
+
   sock
 end
 
@@ -67,6 +72,7 @@ def open_sse(name)
   sock.write("GET /sse/#{name} HTTP/1.1\r\nHost: x\r\n\r\n")
   raise "no stream" unless head(sock).first.include?("200")
   raise "not ready" unless receive_event(sock) == "ready"
+
   sock
 end
 
@@ -74,16 +80,30 @@ end
 def receive_event(sock)
   line = sock.gets("\r\n")
   return nil if line.nil?
+
   data = sock.read(line.to_i(16) + 2)
   data.bytesize == 2 ? "" : data[/\Adata: (.*)\n\n\r\n\z/m, 1]
 end
 
-# What arrives until the server hangs up, long texts by their size.
-def rest(sock, sse)
+def open_stream(kind, name) = kind == "sse" ? open_sse(name) : open_ws(name)
+
+# The next frame or event as text, long ones by their size, or nil once the server hangs up.
+def receive_text(sock, kind)
+  if kind == "sse"
+    data = receive_event(sock)
+    return "close" if data == ""
+  else
+    opcode, data = receive_frame(sock)
+    return "close" if opcode == 8
+  end
+  data && data.bytesize > 100 ? "#{data.bytesize} bytes" : data
+end
+
+# What arrives until the server hangs up.
+def rest(sock, kind)
   got = []
-  while (item = sse ? receive_event(sock) : receive_frame(sock))
-    kind, data = sse ? [item.empty? ? 8 : 1, item] : item
-    got << (kind == 8 ? "close" : (data.bytesize > 100 ? "#{data.bytesize} bytes" : data))
+  while (text = receive_text(sock, kind))
+    got << text
   end
   got.empty? ? "nothing" : got.join(", ")
 rescue Errno::ECONNRESET
@@ -94,33 +114,33 @@ end
 def closed_count(name)
   40.times do
     return get("/closed/#{name}") unless get("/closed/#{name}") == "0"
+
     sleep 0.025
   end
   "0"
 end
 
 # Opens a connection, has it closed by the block, and reports what came before the hang-up.
-def closes(label, name, sse: false, pause: 0, prompt: true)
+def closes(label, name, kind = "ws")
   took = 0.0
   seen = Array.new(ROUNDS) do |round|
     id = "#{name}#{round}"
-    sock = sse ? open_sse(id) : open_ws(id)
+    sock = open_stream(kind, id)
     yield id, sock
-    sleep pause if pause > 0
     began = now
-    got = rest(sock, sse)
+    got = rest(sock, kind)
     took += now - began
     sock.close
     "#{got}; closed #{closed_count(id)}"
   end
-  slow = prompt && took > PROMPT ? " LATE (#{took.round(2)} s)" : ""
+  slow = took > PROMPT ? " LATE (#{took.round(2)} s)" : ""
   puts "  #{label}: #{seen.uniq.join(" | ")}#{slow}"
 end
 
 # The descriptor of a connection that left goes to the next one. A late close of the old
 # connection must leave the new one alone.
-def reused(kind, sse)
-  old = sse ? open_sse("old_#{kind}") : open_ws("old_#{kind}")
+def reused(kind)
+  old = open_stream(kind, "old_#{kind}")
   old.close
   closed_count("old_#{kind}")
   fresh = open_ws("new_#{kind}")
@@ -134,7 +154,7 @@ end
 
 [0, 4].each do |threads|
   PORT[0] = TCPServer.open("127.0.0.1", 0) { |server| server.addr[1] }
-  env = {"PORT" => PORT[0].to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "THREADS" => threads.to_s, "IDLE_TIMEOUT" => "30"}
+  env = { "PORT" => PORT[0].to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "THREADS" => threads.to_s, "IDLE_TIMEOUT" => "30" }
   pid = Process.spawn(env, *ARGV, out: File::NULL, err: File::NULL)
   begin
     Timeout.timeout(50) do
@@ -145,31 +165,31 @@ end
       closes("ws in a tick", "tick_") { |_, _| nil }
       closes("ws by a request", "req_") { |id, _| get("/close_ws/#{id}") }
       closes("ws twice", "twice_") { |id, _| get("/close_ws_twice/#{id}") }
-      closes("sse while opening", "open_s", sse: true) { |_, _| nil }
-      closes("sse failing to open", "raise_s", sse: true) { |_, _| nil }
-      closes("sse failing in a tick", "tick_s", sse: true) { |_, _| nil }
-      closes("sse by a request", "req_s", sse: true) { |id, _| get("/close_sse/#{id}") }
-      closes("sse twice", "twice_s", sse: true) { |id, _| get("/close_sse_twice/#{id}") }
+      closes("sse while opening", "open_s", "sse") { |_, _| nil }
+      closes("sse failing to open", "raise_s", "sse") { |_, _| nil }
+      closes("sse failing in a tick", "tick_s", "sse") { |_, _| nil }
+      closes("sse by a request", "req_s", "sse") { |id, _| get("/close_sse/#{id}") }
+      closes("sse twice", "twice_s", "sse") { |id, _| get("/close_sse_twice/#{id}") }
       if threads > 0
         closes("ws by the app's thread", "later_") { |id, _| get("/close_ws_later/#{id}") }
-        closes("sse by the app's thread", "later_s", sse: true) { |id, _| get("/close_sse_later/#{id}") }
+        closes("sse by the app's thread", "later_s", "sse") { |id, _| get("/close_sse_later/#{id}") }
         closes("ws by many threads", "race_") { |id, _| get("/close_ws_race/#{id}") }
-        closes("sse by many threads", "race_s", sse: true) { |id, _| get("/close_sse_race/#{id}") }
+        closes("sse by many threads", "race_s", "sse") { |id, _| get("/close_sse_race/#{id}") }
       end
-      reused("ws", false)
-      reused("sse", true)
+      reused("ws")
+      reused("sse")
       send_text(bystander, "hello")
       puts "  bystander: #{receive_frame(bystander).inspect}, closed #{get("/closed/bystander")}"
       # Read only after the sweep has passed: it must not cut off what is still queued.
-      big = %w[ws sse].map do |kind|
-        sock = kind == "sse" ? open_sse("big_#{kind}") : open_ws("big_#{kind}")
+      big = KINDS.map do |kind|
+        sock = open_stream(kind, "big_#{kind}")
         get("/close_#{kind}_big/big_#{kind}")
         [kind, sock]
       end
       send_text(big[0][1], "more") # nor may what the client still says
       sleep 2.2
       big.each do |kind, sock|
-        puts "  #{kind} with frames queued: #{rest(sock, kind == "sse")}; closed #{closed_count("big_#{kind}")}"
+        puts "  #{kind} with frames queued: #{rest(sock, kind)}; closed #{closed_count("big_#{kind}")}"
       end
     end
   ensure

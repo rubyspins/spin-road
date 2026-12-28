@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 # Server under test for probes/closed_connections_check.rb: every way a WebSocket or SSE
 # connection becomes closed, with THREADS=0 and with a pool.
 require_relative "../lib/road"
@@ -20,9 +22,7 @@ class Peers
 end
 
 class NamedSocket
-  def initialize(name)
-    @name = name
-  end
+  def initialize(name) = @name = name
 
   def opened(socket)
     Peers.keep_socket(@name, socket)
@@ -59,9 +59,8 @@ class ClosedApp < Road
       stream.send_event("ready")
       stream.close if name.start_with?("open_")
       raise "no such feed" if name.start_with?("raise_")
-      if name.start_with?("tick_")
-        stream.every(0.05) { |_| raise "feed ended" }
-      end
+
+      stream.every(0.05) { |_| raise "feed ended" } if name.start_with?("tick_")
     end
   end
 

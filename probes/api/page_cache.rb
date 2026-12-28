@@ -24,13 +24,46 @@ class CacheApp < Road
 
   get("/room") { cached_page(etag: true, vary: ["turbo-frame"]) { page("room") } }
   get("/plain") { cached_page { page("plain") } }
-  get("/cookie") { cached_page { set_cookie "seen", "1"; page("cookie") } }
-  get("/flash") { cached_page { session.delete("alert"); page("flash") } }
-  get("/alert") { session["alert"] = "saved"; text "ok" }
-  get("/missing") { cached_page { status 404; page("missing") } }
-  get("/text") { cached_page { CacheApp.renders += 1; text "text" } }
-  get("/big") { cached_page { CacheApp.renders += 1; html "<p>" + ("x" * 600_000) + "</p>" } }
-  get("/big2") { cached_page { CacheApp.renders += 1; html "<p>" + ("y" * 600_000) + "</p>" } }
+  get("/cookie") do
+    cached_page do
+      set_cookie "seen", "1"
+      page("cookie")
+    end
+  end
+  get("/flash") do
+    cached_page do
+      session.delete("alert")
+      page("flash")
+    end
+  end
+  get("/alert") do
+    session["alert"] = "saved"
+    text "ok"
+  end
+  get("/missing") do
+    cached_page do
+      status 404
+      page("missing")
+    end
+  end
+  get("/text") do
+    cached_page do
+      CacheApp.renders += 1
+      text "text"
+    end
+  end
+  get("/big") do
+    cached_page do
+      CacheApp.renders += 1
+      html "<p>" + ("x" * 600_000) + "</p>"
+    end
+  end
+  get("/big2") do
+    cached_page do
+      CacheApp.renders += 1
+      html "<p>" + ("y" * 600_000) + "</p>"
+    end
+  end
 end
 
 class UncachedApp < Road
@@ -41,7 +74,12 @@ class UncachedApp < Road
   end
 
   page_cache(megabytes: 0) { 1 }
-  get("/") { cached_page(etag: true) { UncachedApp.renders += 1; html "<p>same</p>" } }
+  get("/") do
+    cached_page(etag: true) do
+      UncachedApp.renders += 1
+      html "<p>same</p>"
+    end
+  end
 end
 
 def expect_cache(label, actual, expected)
@@ -77,13 +115,14 @@ puts "gzip miss: #{status} #{headers["content-type"]} vary=#{headers["vary"]} et
 puts "gzip bytes: #{body.bytesize} sha256=#{OpenSSL::Digest::SHA256.hexdigest(body)}"
 
 added, status, headers, body = renders_for(ALICE + GZIP)
-expect_cache("gzip hit", [added, status, body, headers["content-encoding"], headers["cache-control"]], [0, 200, gzip_body, "gzip", "private, no-cache"])
+expect_cache("gzip hit", [added, status, body, headers["content-encoding"], headers["cache-control"]],
+  [0, 200, gzip_body, "gzip", "private, no-cache"])
 puts "gzip hit: #{status} vary=#{headers["vary"]} etag=#{headers["etag"]}"
 tag = headers["etag"]
 
-added, status, headers, body = renders_for(ALICE + GZIP + "If-None-Match: #{tag}\r\n")
+added, status, _, body = renders_for(ALICE + GZIP + "If-None-Match: #{tag}\r\n")
 expect_cache("304 from the cache", [added, status, body], [0, 304, ""])
-added, status, headers, body = renders_for(ALICE + GZIP + "If-None-Match: #{tag}\r\n", "/room", "HEAD")
+added, status, = renders_for(ALICE + GZIP + "If-None-Match: #{tag}\r\n", "/room", "HEAD")
 expect_cache("HEAD 304", [added, status], [0, 304])
 
 added, status, headers, plain = renders_for(ALICE)
@@ -153,8 +192,8 @@ expect_cache("spliced gzip magic", spliced_gz.byteslice(0, 3).bytes, [0x1f, 0x8b
 expect_cache("spliced gzip digest", OpenSSL::Digest::SHA256.hexdigest(spliced_gz).length, 64)
 puts "gzip of \"hello\": #{Road::Gzip.compress("hello").bytes.map { |b| b.to_s(16).rjust(2, "0") }.join}"
 
-status, headers, body = CacheApp.call({"REQUEST_METHOD" => "GET", "PATH_INFO" => "/room", "HTTP_COOKIE" => "who=alice",
-                                       "HTTP_ACCEPT_ENCODING" => "gzip"})
+status, headers, body = CacheApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/room", "HTTP_COOKIE" => "who=alice",
+                                       "HTTP_ACCEPT_ENCODING" => "gzip" })
 expect_cache("Rack hit", [status, headers["content-encoding"], body.join], [200, "gzip", renders_for(ALICE + GZIP)[3]])
 puts "Rack: #{status} #{headers["content-encoding"]}"
 
@@ -177,9 +216,17 @@ class GivenApp < Road
   page_cache(megabytes: 1) { GivenApp.data_version }
   get("/fresh") do
     seen = GivenApp.data_version
-    cached_page(version: seen) { GivenApp.renders += 1; html "<p>#{GivenApp.data}</p>" }
+    cached_page(version: seen) do
+      GivenApp.renders += 1
+      html "<p>#{GivenApp.data}</p>"
+    end
   end
-  get("/stale") { cached_page(version: 0) { GivenApp.renders += 1; html "<p>stale</p>" } }
+  get("/stale") do
+    cached_page(version: 0) do
+      GivenApp.renders += 1
+      html "<p>stale</p>"
+    end
+  end
 end
 
 fetch(GivenApp, "GET", "/fresh", "")

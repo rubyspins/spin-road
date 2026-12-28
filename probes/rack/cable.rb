@@ -6,9 +6,7 @@ require_relative "../../lib/road"
 require_relative "../../lib/road/cable"
 
 class RackCable < Road::Cable::Connection
-  def initialize
-    super(ping_seconds: 0.1)
-  end
+  def initialize = super(ping_seconds: 0.1)
 
   private
 

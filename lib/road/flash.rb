@@ -36,9 +36,7 @@ class Road
 
   class Flash
     class Now
-      def initialize(store)
-        @store = store
-      end
+      def initialize(store) = @store = store
 
       def [](key) = @store[key.to_s]
 
@@ -79,9 +77,7 @@ class Road
       end
     end
 
-    def now
-      @now_proxy ||= Now.new(@now)
-    end
+    def now = @now_proxy ||= Now.new(@now)
 
     def keep(key = nil)
       if key.nil?
@@ -115,13 +111,12 @@ class Road
       merged
     end
 
-    def each(&block)
-      to_h.each(&block)
-    end
+    def each(&) = to_h.each(&)
 
     def commit(ctx)
       sess = ctx.session
       return unless sess
+
       if @next.empty?
         sess.delete(FLASH_KEY)
       else
@@ -133,8 +128,10 @@ class Road
     # Parses the stored JSON safely; malformed or non-String entries are ignored.
     def self.parse(raw)
       return {} unless raw.is_a?(String) && !raw.empty?
+
       data = JSON.parse(raw)
       return {} unless data.is_a?(Hash)
+
       clean = {}
       data.each { |k, v| clean[k] = v if k.is_a?(String) && v.is_a?(String) }
       clean
@@ -148,6 +145,7 @@ class Road
       ctx = CURRENT
       existing = ctx.flash
       return existing if existing
+
       incoming = Flash.parse(session[FLASH_KEY])
       ctx.flash = Flash.new(incoming)
     end
