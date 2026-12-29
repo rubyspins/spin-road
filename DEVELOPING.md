@@ -49,7 +49,7 @@ and must bump MAJOR from 1.0.0.
   `bin/check`, then a replay on Rack and natively compared with
   probes/starter/replay.txt.
 - `bin/probe --ruby-only > build/ruby-only.json` is the fast CRuby gate: no compiler, every
-  probe against probes/expected/. Run it on each supported Ruby (3.3, 3.4, 4.0, 4.1). When a
+  probe against probes/expected/. Run it on each supported Ruby (3.4, 4.0, 4.1). When a
   probe's output changes on purpose, `bin/probe --ruby-only --record` rewrites the
   expected files; review that diff like code. docs/contract.md lists what each probe
   guards and which gates run where.

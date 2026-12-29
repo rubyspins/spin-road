@@ -17,6 +17,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- Needs Ruby 3.4 or later. Ruby 3.3 reaches the end of its life in March 2027.
 - Split `docs/road-api.md` into focused guides ([routing](docs/routing.md), [requests and responses](docs/requests-and-responses.md), [caching](docs/caching.md), [live pages](docs/live-pages.md), [workers and commands](docs/workers-and-commands.md), [testing](docs/testing.md), and [coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md)) with `docs/road-api.md` as a one-line-per-helper reference index, and moved Spinel API refusal notes to [DEVELOPING.md](DEVELOPING.md#refusals-that-shaped-the-api).
 - `Road::Upload#save_as`: creates missing parent directories automatically before saving the file.
 - `road build` passes gem `sig/` directories (`spin-road`, `spin-off`, `spin-move` and `--gem` gems that ship `.rbs` files) to Spinel as `--rbs`, deduplicated against `spin flags` and compiler flags after `--`. `--no-rbs` skips automatic signatures, including those from `spin flags`, while keeping explicit compiler arguments.

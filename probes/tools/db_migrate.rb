@@ -23,7 +23,6 @@ def road(app, label, *args, env: {})
   (out + err).gsub($tmp, "<tmp>").each_line do |line|
     next if line.match?(/^\s+from /) # a backtrace's paths vary by machine
 
-    # Ruby 3.3 labels frames `rescue in exec', 3.4 'Spinoff::SQLite#exec': keep the message.
     puts "  #{line.rstrip.gsub(%r{/\S+/(gems|lib/ruby)/\S+?:\d+:in [`'][^']*': }, "<gem>: ")}"
   end
 end

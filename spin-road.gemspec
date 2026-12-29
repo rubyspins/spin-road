@@ -22,7 +22,7 @@ Gem::Specification.new do |s|
              "examples/starter/FILES"] + starter
   s.bindir = "bin"
   s.executables = %w[road road-build road-views]
-  s.required_ruby_version = ">= 3.3"
+  s.required_ruby_version = ">= 3.4"
   # Reads config.ru before a native build. Not a default gem since Ruby 4.1.
   s.add_dependency "prism", ">= 0.19"
   # Optional: road/sqlite requires "spinoff/sqlite". Apps that use it add gem "spin-off" (Road::SPINOFF).

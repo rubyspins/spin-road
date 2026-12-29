@@ -50,10 +50,10 @@ class Road
       found
     end
 
-    def self.walk(node, &block)
+    def self.walk(node, &)
       node.compact_child_nodes.each do |child|
         yield child
-        walk(child, &block)
+        walk(child, &)
       end
     end
 

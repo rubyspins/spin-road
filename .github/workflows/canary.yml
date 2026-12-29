@@ -20,7 +20,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
       - run: git clone --filter=blob:none https://github.com/matz/spinel.git "$SPINEL_EDGE_ROOT"
       - run: mkdir -p build/edge && bin/probe --edge > build/edge/matrix.json
@@ -38,5 +38,5 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
       - run: bin/spinoff-check --latest
