@@ -50,3 +50,4 @@ rescue ArgumentError => e
   puts "digest #{password.bytesize} bytes at #{iterations}: #{e.message}"
 end
 puts "verify an empty password: #{Road::Password.verify("", MADE_ON_CRUBY_FAST)}"
+puts "refuse: #{[SECRET, "", "x" * 4097].map { |password| Road::Password.refuse(password) }}"

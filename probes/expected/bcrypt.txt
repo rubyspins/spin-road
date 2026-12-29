@@ -1,0 +1,24 @@
+made by Rails: true
+72 bytes: true
+71 bytes: false
+past 72 bytes nothing counts, as in Rails: true
+wrong password: false
+a wrong password keeps the digest: true
+the right one replaces it: true
+the new digest: right true, wrong false
+and stays: true
+$2b$: true
+$2y$: true
+$2x$, a broken old variant: false
+cost 3: false
+cost 17: false
+cut short: false
+a line more: false
+broken text: false
+another scheme: false
+empty: false
+a NUL and more text: false
+broken text as the password: false
+an empty password: false
+refuse: false
+8 threads, 160 checks: 0 wrong answers

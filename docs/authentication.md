@@ -25,6 +25,19 @@ before("/orders") { Authentication.require_sign_in }
 `Authentication.account` is the signed-in `Account`, or `nil`. Being signed in says who someone is, not what
 they may do: check that a record belongs to the account before showing it.
 
+## Coming from Rails
+
+People can keep their passwords: `road/bcrypt` checks the digests of `has_secure_password`. At someone's next
+sign-in, the app replaces theirs with one of Road's own.
+
+1. Add `gem "bcrypt", "~> 3.1"` to the `Gemfile`, and `bcrypt` to [`spin.toml`](road-cli.md#gems-that-bring-c-code)
+   for native builds.
+2. Add `require "road/bcrypt"` below `require "road/password"` in `app.rb`.
+3. Copy each user's address and `password_digest` to `accounts`. Addresses there are unique whatever their letter case.
+
+A refused sign-in then takes about twice as long: it does the work of both kinds of digest, so that the time does not
+tell whether an account exists or which kind it has. Once no digest in `accounts` starts with `$2`, undo steps 1 and 2.
+
 ## Before you deploy
 
 - **HTTPS.** Browsers send the cookie over HTTPS and to `localhost` only. For plain HTTP on another address in

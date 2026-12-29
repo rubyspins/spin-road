@@ -1,0 +1,6 @@
+an old digest, "wrong": bcrypt 12, pbkdf2 600000
+an old digest, "a\u0000b": bcrypt 12, pbkdf2 600000
+a new digest, "wrong": bcrypt 12, pbkdf2 600000
+a new digest, "a\u0000b": bcrypt 12, pbkdf2 600000
+no account, "wrong": bcrypt 12, pbkdf2 600000
+no account, "a\u0000b": bcrypt 12, pbkdf2 600000

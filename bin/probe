@@ -307,7 +307,7 @@ end
 # Expected files that no probe produces are failures too, so a deleted or renamed probe
 # cannot silently drop out of the gate.
 def stale_expected(matrix)
-  names = PARITY.map(&:first) + RUBY_PROBES.map(&:first)
+  names = PARITY.map(&:first) + RUBY_PROBES.map(&:first) + ["bcrypt"]
   Dir[(EXPECTED / "*.txt").to_s].sort.each do |file|
     name = File.basename(file, ".txt")
     next if names.include?(name)
@@ -350,20 +350,31 @@ def parity(matrix)
   end
 end
 
-# road build with a real C package, copied to a directory with a space in its name. Only
-# the pinned compiler: bin/road-build refuses any other.
-def c_package(matrix)
-  dir = OUT / "c package"
+# road build with real C packages, copied to directories with a space in their names. Only the
+# pinned compiler: bin/road-build refuses any other. bcrypt comes from GitHub, at the commit in its
+# spin.lock, and must answer as CRuby does.
+def c_packages(matrix)
+  c_package(matrix, "c_package", "app/server.rb", "42\n")
+  c_package(matrix, "bcrypt", "app.rb", File.binread(OUT / "ruby-bcrypt.log")) if matrix["ruby/bcrypt"]["status"] == "pass"
+end
+
+def ruby_bcrypt(matrix)
+  log = OUT / "ruby-bcrypt.log"
+  matrix["ruby/bcrypt"] = expect(run([*bundled_ruby, "-I", ROOT / "lib", ROOT / "probes/bcrypt/app.rb"], log, 60), "bcrypt", log)
+end
+
+def c_package(matrix, name, source, expected)
+  dir = OUT / "#{name} copy"
   dir.rmtree if dir.exist?
-  FileUtils.cp_r(ROOT / "probes/c_package", dir)
+  FileUtils.cp_r(ROOT / "probes" / name, dir)
   binary = dir / "answer app"
   env = { "SPINEL_ROOT" => SPIN.to_s, "SPIN_NATIVE_CACHE" => (dir / "cache").to_s }
-  build = run([*bundled_ruby, ROOT / "bin/road-build", dir / "app/server.rb", "-o", binary], OUT / "c_package.build.log", 90, env)
-  matrix["native/c_package"] = { "build" => build, "status" => build["status"] }
+  build = run([*bundled_ruby, ROOT / "bin/road-build", dir / source, "-o", binary], OUT / "#{name}.build.log", 90, env)
+  matrix["native/#{name}"] = { "build" => build, "status" => build["status"] }
   return unless build["status"] == "pass"
 
-  result = verify(["env", binary], "native-c_package", "42\n") # a lone path with a space would go to the shell
-  matrix["native/c_package"].update("run" => result, "status" => result["status"])
+  result = verify(["env", binary], "native-#{name}", expected) # a lone path with a space would go to the shell
+  matrix["native/#{name}"].update("run" => result, "status" => result["status"])
 end
 
 # Moves the edge checkout to upstream master and rebuilds the compiler; returns the revision.
@@ -417,6 +428,7 @@ def ruby_only_main
   matrix["meta/version"] = version_check
   matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
+  ruby_bcrypt(matrix)
   ruby_probes(matrix)
   stale_expected(matrix)
   puts JSON.pretty_generate(report)
@@ -438,7 +450,8 @@ def main
   matrix["meta/version"] = version_check
   matrix["meta/spinoff"] = spinoff_check
   parity(matrix)
-  c_package(matrix) unless EDGE || RBS
+  ruby_bcrypt(matrix)
+  c_packages(matrix) unless EDGE || RBS
   ruby_probes(matrix)
   stale_expected(matrix)
   puts JSON.pretty_generate(report)
