@@ -19,6 +19,7 @@ class Road
     READY_TIMEOUT = 10.0
     FRONTEND_READY_TIMEOUT = 20.0
     STOP_TIMEOUT = 3.0
+    NATIVE_BUILD_OPTION = /\A(?:--gem(?:=.*)?|-I.*)\z/
 
     def self.help(program = "road server")
       <<~TEXT
@@ -31,7 +32,8 @@ class Road
           local frontend dev server alongside Road on one loopback URL. Does not install
           gems, install frontend packages, or run migrations. With --check-native, reports
           background builds using an already prepared pinned Spinel. Combine with
-          --no-reload to check at startup only.
+          --no-reload to check at startup only. Repeat --gem NAME and -I DIR to add
+          search paths to the native build.
       TEXT
     end
 
@@ -40,6 +42,7 @@ class Road
       port = ENV.fetch("PORT", "4592")
       reload = true
       check_native = false
+      native_build_args = []
       poll = 0.3
       positional = []
       args = argv.dup
@@ -51,6 +54,11 @@ class Road
           return 0
         when "--no-reload" then reload = false
         when "--check-native" then check_native = true
+        when NATIVE_BUILD_OPTION
+          option = native_build_option(arg, args)
+          return usage(program, err, "#{arg} needs a gem name or include directory") unless option
+
+          native_build_args.concat(option)
         when "-p", "--port"
           port = args.shift
           return usage(program, err, "--port needs a port number") if port.nil?
@@ -72,6 +80,7 @@ class Road
         else positional << arg
         end
       end
+      return usage(program, err, "--gem and -I require --check-native") if !check_native && !native_build_args.empty?
       return usage(program, err, "expected at most one ENTRY path") if positional.length > 1
       unless port.to_s.match?(/\A\d+\z/) && (0..65_535).cover?(port.to_i)
         return usage(program, err, "invalid --port #{port.inspect} (expected 0..65535)")
@@ -79,12 +88,25 @@ class Road
 
       begin
         server = new(dir:, entry: positional.first, host:, port: port.to_i,
-          reload:, poll:, out:, err:, program:, check_native:)
+          reload:, poll:, out:, err:, program:, check_native:, native_build_args:)
       rescue ArgumentError => e
         err.puts "#{program}: #{e.message}"
         return 1
       end
       server.run
+    end
+
+    def self.native_build_option(arg, args)
+      flag = arg.start_with?("--gem") ? "--gem" : "-I"
+      value = if arg == flag
+                args.shift
+              else
+                attached = arg.delete_prefix(flag)
+                flag == "--gem" ? attached.delete_prefix("=") : attached
+              end
+      return if value.nil? || value.empty? || (arg == flag && value.start_with?("-"))
+
+      [flag, value]
     end
 
     def self.parse_poll(str)
@@ -104,7 +126,7 @@ class Road
 
     def initialize(dir: Dir.pwd, entry: nil, host: "127.0.0.1", port: 4592, reload: true,
                    poll: 0.3, out: $stdout, err: $stderr, program: "road server",
-                   on_ready: nil, on_change: nil, frontend: :auto, check_native: false)
+                   on_ready: nil, on_change: nil, frontend: :auto, check_native: false, native_build_args: [])
       @dir = File.expand_path(dir)
       @entry = resolve_entry(entry)
       @host = host
@@ -139,7 +161,7 @@ class Road
 
       require_relative "native_check"
       env = File.file?(File.join(@dir, "Gemfile")) ? DevServer.project_bundle_env(@dir) : ENV.to_h
-      @native_check = NativeCheck.new(dir: @dir, entry: @entry, env:) do |stream, message|
+      @native_check = NativeCheck.new(dir: @dir, entry: @entry, env:, build_args: native_build_args) do |stream, message|
         io = stream == :err ? err : out
         io.puts "#{program}: #{message}"
         io.flush

@@ -17,16 +17,17 @@ class Road
 
     BuildRun = Struct.new(:pid, :generation, :started_at)
 
-    def initialize(dir:, entry:, env:, &reporter)
+    def initialize(dir:, entry:, env:, build_args:, &reporter)
       @dir = dir
-      @entry = entry.end_with?(".ru") ? File.join(File.dirname(entry), "server.rb") : entry
-      unless @entry.end_with?(".rb") && File.file?(File.expand_path(@entry, dir))
+      entry = File.join(File.dirname(entry), "server.rb") if entry.end_with?(".ru")
+      unless entry.end_with?(".rb") && File.file?(File.expand_path(entry, dir))
         raise ArgumentError, "--check-native requires a Ruby entry file (pass ENTRY.rb or add server.rb beside the Rack entry)"
       end
 
       toolchain = Toolchain.resolve(env:)
       raise ArgumentError, "cannot start --check-native: #{toolchain.detail}; check with road doctor" unless toolchain.ok?
 
+      @build_args = [entry, "--offline", "--no-assets", *build_args]
       @env = env.merge("SPINEL_ROOT" => toolchain.root)
       @reporter = reporter
       @generation = 1
@@ -75,7 +76,7 @@ class Road
       started_at = Build.now
       ruby = [RbConfig.ruby]
       ruby << "-rbundler/setup" if File.file?(File.join(@dir, "Gemfile"))
-      pid = Process.spawn(@env.merge("TMPDIR" => @workspace), *ruby, BUILD, @entry, "-o", output, "--offline", "--no-assets",
+      pid = Process.spawn(@env.merge("TMPDIR" => @workspace), *ruby, BUILD, *@build_args, "-o", output,
         chdir: @dir, in: File::NULL, out: log, err: %i[child out], pgroup: true, unsetenv_others: true)
       @running = BuildRun.new(pid, @generation, started_at)
       report(:out, "checking native build for generation #{@generation}")

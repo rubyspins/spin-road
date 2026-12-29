@@ -41,7 +41,7 @@ road spin-up
 `road spin-up` installs the gems, prepares the database and starts a server that reloads as you edit.
 [Getting Started](docs/getting-started.md) goes on from here: your first route, a page backed by a table,
 a test, and the finished program. Add `--check-native` to `road spin-up` to check native builds
-in the background while CRuby serves requests.
+in the background while CRuby serves requests. See the [CLI guide](docs/road-cli.md#road-server) for native search paths.
 
 Road is still experimental. Until 1.0, a minor release may change the API, and the
 [changelog](CHANGELOG.md) says what to do about it.

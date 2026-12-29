@@ -18,6 +18,7 @@
 #
 # CRuby only, never required by an app.
 require "rbconfig"
+require "shellwords"
 require "socket"
 require_relative "version"
 require_relative "toolchain"
@@ -44,6 +45,7 @@ class Road
           environments and unsupported or ambiguous layouts before side effects.
           Defaults to CRuby; --check-native also prepares the pinned Spinel compiler via
           road setup (honoring SPINEL_ROOT) and checks native builds in the background.
+          Repeat --gem NAME and -I DIR to add search paths to the native build.
           --dry-run shows the plan offline without evaluating app code, writing files,
           opening the database or starting processes.
       TEXT
@@ -105,6 +107,7 @@ class Road
     def self.parse_options(argv, program, out, err, env)
       dry_run = false
       check_native = false
+      native_build_args = []
       host = env.fetch("BIND", "127.0.0.1")
       port = env.fetch("PORT", "4592")
       reload = true
@@ -121,6 +124,11 @@ class Road
           dry_run = true
         when "--check-native"
           check_native = true
+        when DevServer::NATIVE_BUILD_OPTION
+          option = DevServer.native_build_option(arg, args)
+          return usage(program, err, "#{arg} needs a gem name or include directory") unless option
+
+          native_build_args.concat(option)
         when "--no-reload"
           reload = false
         when "-p", "--port"
@@ -147,6 +155,8 @@ class Road
         end
       end
 
+      return usage(program, err, "--gem and -I require --check-native") if !check_native && !native_build_args.empty?
+
       unless port.to_s.match?(/\A\d+\z/) && (0..65_535).cover?(port.to_i)
         return usage(program, err, "invalid --port #{port.inspect} (expected 0..65535)")
       end
@@ -154,6 +164,7 @@ class Road
       {
         dry_run:,
         check_native:,
+        native_build_args:,
         host:,
         port: port.to_i,
         reload:,
@@ -307,6 +318,8 @@ class Road
         return setup_status unless setup_status == 0
       end
 
+      native_build_args = options[:native_build_args]
+      out.puts "  build:     would pass #{Shellwords.join(native_build_args)} to road-build" unless native_build_args.empty?
       out.puts "  checks:    would verify #{mode} development prerequisites"
       if layout[:db_mode] == :migrate
         out.puts "  migrate:   would run road db migrate (pending migrations only; existing data preserved)"
@@ -457,7 +470,8 @@ class Road
           err:,
           program:,
           frontend: layout[:frontend],
-          check_native: options[:check_native]
+          check_native: options[:check_native],
+          native_build_args: options[:native_build_args]
         }
         DevServer.new(**server_opts).run
       rescue ArgumentError => e

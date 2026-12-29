@@ -14,7 +14,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
 - A new guide, [Time zones and text](docs/time-and-text.md): local times in the browser or on the server, "3 hours ago", and shortened, wrapped and plural text.
-- `road server --check-native` checks pinned Spinel builds in the background while CRuby serves the app. It coalesces edits, discards obsolete build results and reports compiler errors with the last successful check. `road spin-up --check-native` prepares the compiler and enables the same watcher.
+- `road server --check-native` checks pinned Spinel builds in the background while CRuby serves the app. It coalesces edits, discards obsolete build results and reports compiler errors with the last successful check. `road spin-up --check-native` prepares the compiler and enables the same watcher. Both accept repeatable `--gem NAME` and `-I DIR` flags for native search paths.
 
 ### Changed
 

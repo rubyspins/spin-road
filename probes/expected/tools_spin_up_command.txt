@@ -7,6 +7,7 @@ help spin-up: exit 0
     environments and unsupported or ambiguous layouts before side effects.
     Defaults to CRuby; --check-native also prepares the pinned Spinel compiler via
     road setup (honoring SPINEL_ROOT) and checks native builds in the background.
+    Repeat --gem NAME and -I DIR to add search paths to the native build.
     --dry-run shows the plan offline without evaluating app code, writing files,
     opening the database or starting processes.
 spin-up --help: exit 0
@@ -18,6 +19,7 @@ spin-up --help: exit 0
     environments and unsupported or ambiguous layouts before side effects.
     Defaults to CRuby; --check-native also prepares the pinned Spinel compiler via
     road setup (honoring SPINEL_ROOT) and checks native builds in the background.
+    Repeat --gem NAME and -I DIR to add search paths to the native build.
     --dry-run shows the plan offline without evaluating app code, writing files,
     opening the database or starting processes.
 unknown flag: exit 2

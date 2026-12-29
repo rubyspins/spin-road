@@ -1,10 +1,12 @@
 # Run with SPINEL_ROOT set to the pinned build. Exercise the real compiler while
 # a development server serves requests, then compare the recovered native app.
+require "fileutils"
 require "net/http"
 require "open3"
 require "rbconfig"
 require "socket"
 require "tmpdir"
+require_relative "../../lib/road/dev_server"
 
 ROAD_ROOT = File.expand_path("../..", __dir__)
 RUBY_CODE = RbConfig.ruby
@@ -23,8 +25,8 @@ def wait_for(description, timeout: 180)
   end
 end
 
-def request(port)
-  response = Net::HTTP.start("127.0.0.1", port, nil, open_timeout: 1, read_timeout: 1) { |http| http.get("/") }
+def request(port, path = "/items/probe")
+  response = Net::HTTP.start("127.0.0.1", port, nil, open_timeout: 1, read_timeout: 1) { |http| http.get(path) }
   "#{response.code} #{response.body}"
 rescue SystemCallError, EOFError, Timeout::Error
   nil
@@ -35,9 +37,14 @@ def edit(dir, value, extra = "")
   File.write("#{file}.pending", <<~RUBY)
     require "road"
     require "road/server"
+    def native_dependencies
+      require "watch_probe_gem"
+      require "watch_probe_include"
+      require "watch_probe_second_include"
+    end
     #{extra}
     class WatchApp < Road
-      get("/") { text "#{value}" }
+      get("/items/probe") { text "#{value}" }
     end
     Road::Server.from_env(WatchApp.handler).run
   RUBY
@@ -69,22 +76,97 @@ rescue Errno::ESRCH
   false
 end
 
-Dir.mktmpdir("road-watch") do |dir|
+def setup_frontend(dir, fake_bin)
+  frontend = File.join(dir, "frontend")
+  FileUtils.mkdir_p(frontend)
+  File.write(File.join(dir, "road.frontend.json"), Road::Frontend.default_manifest(adapter: "demo"))
+  File.write(File.join(frontend, "package.json"), '{"name":"watch-probe","scripts":{"dev":"proxy"}}')
+  File.write(File.join(frontend, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n")
+  FileUtils.mkdir_p(File.join(frontend, "node_modules", ".bin"))
+  FileUtils.mkdir_p(fake_bin)
+  proxy = File.join(ROAD_ROOT, "probes/fixtures/frontend_proxy.rb")
+  File.write(File.join(fake_bin, "node"), "#!/bin/sh\necho v22.15.0\n", perm: 0o755)
+  File.write(File.join(fake_bin, "pnpm"), <<~SH, perm: 0o755)
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo 12.18.0; exit 0; fi
+    if [ "$1/$2" != "run/dev" ]; then exit 2; fi
+    shift 2
+    exec "#{RUBY_CODE}" "#{proxy}" "$@"
+  SH
+  frontend
+end
+
+def setup_build_inputs(root, dir)
+  gem_path = File.join(root, "local-gem")
+  FileUtils.mkdir_p(File.join(gem_path, "lib"))
+  File.write(File.join(gem_path, "watch-probe.gemspec"), <<~RUBY)
+    Gem::Specification.new do |spec|
+      spec.name = "watch-probe"
+      spec.version = "1.0.0"
+      spec.summary = "Local Road acceptance fixture"
+      spec.authors = ["Road contributors"]
+      spec.files = ["lib/watch_probe_gem.rb"]
+    end
+  RUBY
+  File.write(File.join(gem_path, "lib/watch_probe_gem.rb"), "WATCH_PROBE_GEM = 1\n")
+  File.write(File.join(dir, "Gemfile"), <<~RUBY)
+    source "https://rubygems.org"
+    gem "spin-road", path: #{ROAD_ROOT.inspect}
+    gem "watch-probe", path: "../local-gem"
+  RUBY
+  ["include dir", "other-include"].zip(%w[watch_probe_include watch_probe_second_include]).each do |folder, name|
+    FileUtils.mkdir_p(File.join(dir, folder))
+    File.write(File.join(dir, folder, "#{name}.rb"), "#{name.upcase} = 1\n")
+  end
+end
+
+Dir.mktmpdir("road-watch") do |root|
+  dir = File.join(root, "app")
+  fake_bin = File.join(root, "bin")
+  frontend = setup_frontend(dir, fake_bin)
+  setup_build_inputs(root, dir)
   port = free_port
   log = File.join(dir, "server.log")
   compiler = File.expand_path(ENV.fetch("SPINEL_ROOT"))
-  env = { "RUBYLIB" => File.join(ROAD_ROOT, "lib"), "TMPDIR" => dir, "SPINEL_ROOT" => compiler }
-  command = [RUBY_CODE, File.join(ROAD_ROOT, "bin/road"), "server", "--check-native", "--poll", "0.05", "--port", port.to_s]
+  fe_pid_file = File.join(root, "frontend.pid")
+  env = Road::DevServer.project_bundle_env(dir).merge(
+    "TMPDIR" => dir, "SPINEL_ROOT" => compiler, "PATH" => "#{fake_bin}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}",
+    "MOCK_FE_PID_FILE" => fe_pid_file
+  )
+  lock_output, lock_status = Open3.capture2e(env, "bundle", "lock", "--local", chdir: dir, unsetenv_others: true)
+  raise lock_output unless lock_status.success?
+
+  env["BUNDLE_FROZEN"] = "true"
+  road = [RUBY_CODE, File.join(ROAD_ROOT, "bin/road")]
+  options = ["--check-native", "--poll", "0.05", "--port", port.to_s, "--gem=watch-probe", "-I", "include dir", "-Iother-include"]
+  command = [*road, "server", *options]
   %w[build db views].each { |folder| Dir.mkdir(File.join(dir, folder)) }
   edit(dir, "initial")
-  output, status = Open3.capture2e(env.merge("SPINEL_ROOT" => dir), *command, chdir: dir)
+  output, status = Open3.capture2e(env.merge("SPINEL_ROOT" => dir), *command, chdir: dir, unsetenv_others: true)
   raise output unless status.exitstatus == 1 && output.include?("cannot start --check-native") && !output.include?("listening on")
 
-  server = Process.spawn(env, *command, chdir: dir, out: log, err: %i[child out])
+  %w[server spin-up].each do |mode|
+    output, status = Open3.capture2e(env, *road, mode, "--gem", "watch-probe", chdir: dir, unsetenv_others: true)
+    raise output unless status.exitstatus == 2 && output.include?("require --check-native")
+
+    output, status = Open3.capture2e(env, *road, mode, "--check-native", "-I", chdir: dir, unsetenv_others: true)
+    raise output unless status.exitstatus == 2 && output.include?("needs a gem name or include directory")
+  end
+  output, status = Open3.capture2e(env, *road, "spin-up", "--dry-run", *options, chdir: dir, unsetenv_others: true)
+  raise output unless status.success? && output.include?("would pass --gem watch-probe -I include\\ dir -I other-include to road-build")
+
+  server = Process.spawn(env, *command, chdir: dir, out: log, err: %i[child out], unsetenv_others: true)
   begin
     seen = ->(text, timeout = 180) { wait_for(text, timeout:) { File.read(log).include?(text) } }
     seen.call("native build passed for generation 1")
     raise "initial HTTP response" unless request(port) == "200 initial"
+
+    fe_pid = File.read(fe_pid_file).to_i
+    raise "frontend HTML missing" unless request(port, "/").include?("frontend pid=#{fe_pid}")
+
+    File.write(File.join(frontend, "dev-note.json"), '{"changed":true}')
+    sleep 0.35
+    raise "frontend edit triggered a native build" if File.read(log).include?("sources changed")
 
     File.write(File.join(dir, "build/generated.rb"), "def ignored_build_output(\n")
     started = edit(dir, "edited")
@@ -117,6 +199,8 @@ Dir.mktmpdir("road-watch") do |dir|
     response_seconds = now - started
     seen.call("native build passed for generation 8")
     recovery_seconds = now - started
+    raise "frontend restarted during reload" unless request(port, "/").include?("frontend pid=#{fe_pid}")
+
     transcript = File.read(log)
     raise transcript unless transcript.include?("discarded native result for generation 6")
     raise transcript if transcript.match?(/native build passed for generation [34567]\b/)
@@ -134,14 +218,25 @@ Dir.mktmpdir("road-watch") do |dir|
 
     edit(dir, "interrupt")
     seen.call("checking native build for generation 9")
-    pids = wait_for("backend, build command and compiler", timeout: 10) { children(server).then { |ids| ids if ids.size >= 3 } }
+    pids = wait_for("backend, frontend, build command and compiler", timeout: 10) do
+      ids = children(server)
+      ids if ids.size >= 4 && ids.include?(fe_pid)
+    end
     raise "server did not exit cleanly" unless stop(server)&.success?
 
     server = nil
     wait_for("all subprocesses to exit", timeout: 10) { pids.none? { |pid| alive?(pid) } }
     raise "private build directory survived shutdown" unless Dir.glob(File.join(dir, ".road-native-*")).empty?
 
-    puts "Syntax failure, native refusal, debounce, stale result and shutdown checks passed"
+    puts "Frontend proxy, native search paths, syntax failure, native refusal, debounce, stale result and shutdown checks passed"
+
+    server = Process.spawn(env, *road, "spin-up", *options, "--no-reload", chdir: dir, out: log, err: %i[child out], unsetenv_others: true)
+    seen.call("native build passed for generation 1")
+    raise "spin-up did not serve through the frontend" unless request(port) == "200 interrupt"
+    raise "spin-up did not stop" unless stop(server)&.success?
+
+    server = nil
+    puts "Spin-up forwarded the native search paths and served through the frontend"
   rescue StandardError
     warn File.read(log)
     raise
