@@ -708,13 +708,15 @@ class Road
       @temp_paths << path
       moved = 0
       while (chunk = input.read(CHUNK))
-        next unless chunk.is_a?(String)
+        raise TypeError, "rack.input must return a String" unless chunk.is_a?(String)
+        break if chunk.empty?
 
         Road.write_all(io, chunk)
         moved = Road.collect_every(moved + chunk.bytesize)
       end
-      io.close
       @body_path = path
+    ensure
+      io&.close
     end
 
     if RUBY_ENGINE != "spinel"

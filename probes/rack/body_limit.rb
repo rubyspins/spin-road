@@ -61,3 +61,20 @@ end
     raise "oversize stream accepted" unless status == 413
   end
 end
+
+# Invalid Rack reads must not silently disappear from the spooled body.
+class BrokenInput < StringIO
+  def read(n) = super && 42
+end
+
+request = Road::Request.new
+request.reset("POST", "/large", "", "", nil,
+  { "CONTENT_LENGTH" => (Road::SPOOL_AT + 1).to_s, "rack.input" => BrokenInput.new("bad") })
+begin
+  request.body_path
+  raise "invalid spool chunk accepted"
+rescue TypeError => e
+  raise unless e.message.include?("rack.input")
+ensure
+  request.cleanup
+end

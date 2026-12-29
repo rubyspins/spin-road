@@ -1089,7 +1089,7 @@ class Road
     # raw until close on HTTP/1.0. False on disconnect, stall, shutdown deadline or error
     # (never writes the terminating chunk so the client sees an incomplete body).
     def stream_response(net, fd, block, chunked)
-      out = Road::StreamWriter.new(->(bytes) { bytes.is_a?(String) ? write_stream_chunk(net, fd, bytes, chunked) : true })
+      out = Road::StreamWriter.new(->(bytes) { bytes.is_a?(String) && write_stream_chunk(net, fd, bytes, chunked) })
       block.call(out)
       return true unless chunked
 
