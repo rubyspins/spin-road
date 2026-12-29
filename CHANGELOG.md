@@ -23,6 +23,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
+- On Ruby 4.1, `road build` and `road test` no longer refuse an app because its `config.ru` "cannot be parsed here (no prism)". The gem now depends on `prism`, which Ruby 4.1 no longer includes by default.
 - `docs/getting-started.md` no longer claims `road generate authentication` must run before `road generate resource --html`; both orders work, verified by `bin/getting-started-check`.
 - `road/page_cache`: `cached_page` works in apps without `sessions` or `server_sessions`, instead of raising `ArgumentError` on the session check.
 - Reduced native type widenings across `Road` and `Road::Server` (`Server.active`, `Road.observing?`/`dispatching?`, `ClosedFds#take`, `parse_single_range`, `plain_ip`, `ThreadContext#current`, `run_tick`, and `supervise`) and cleared the `Road.on` / `Road.default_headers` `--rbs` return-type warnings in `sig/road.rbs`.
