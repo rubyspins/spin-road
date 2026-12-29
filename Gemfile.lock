@@ -10,6 +10,7 @@ PATH
   remote: .
   specs:
     spin-road (0.17.1)
+      prism (>= 0.19)
 
 GEM
   remote: https://rubygems.org/
