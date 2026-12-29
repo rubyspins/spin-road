@@ -92,6 +92,8 @@ To check one probe directly, for example Road's:
 
 `bin/lint` checks the style with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint); `bin/lint -a` fixes what it safely can. The todo files only shrink.
 
+`bin/docs-check` verifies every relative Markdown link and heading anchor across `README.md`, `docs/**/*.md` and `examples/*/README.md`, and parses every `ruby` code fence with Prism. CI runs it in the `ruby` job.
+
 ## Working in this repository
 
 Add a probe beside each feature, compare its CRuby output with the actual native executable, and record the compiler revision and any refusals.

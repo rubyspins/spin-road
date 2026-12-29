@@ -1,8 +1,8 @@
 # Road's gates (docs/contract.md).
 #
 # lint:   bin/lint, the shared rules of spin-lint.
-# ruby:   rbs -I sig validate and bin/probe --ruby-only on every supported CRuby. Fast,
-#         no compiler.
+# ruby:   rbs -I sig validate, bin/docs-check and bin/probe --ruby-only on every
+#         supported CRuby. Fast, no compiler.
 # native: bin/probe (CRuby against the native binary, byte for byte) with the Spinel
 #         revision in lib/road/version.rb, on the two supported native platforms, then
 #         bin/probe --rbs (the same probes built with sig/ under --strict-rbs and
@@ -49,6 +49,7 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
       - run: gem install --no-document rbs && rbs -I sig validate
+      - run: bin/docs-check
       # With nio4r the server uses NIOTransport. 3.3 goes without it, for SelectTransport.
       - if: matrix.ruby != '3.3'
         run: gem install --no-document nio4r
