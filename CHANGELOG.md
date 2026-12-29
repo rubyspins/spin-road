@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
 ### Added
 
 - `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
@@ -670,7 +672,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/rubyspins/spin-road/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/rubyspins/spin-road/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/rubyspins/spin-road/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/rubyspins/spin-road/compare/v0.16.1...v0.16.2
