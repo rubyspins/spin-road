@@ -152,7 +152,7 @@ class Road
       # The monotonic time of the next tick, or -1.0 when none is due.
       def tick_due = @tick_every > 0 && !@closed ? @tick_due : -1.0
 
-      def tick(now)
+      def run_tick(now)
         @tick_due = now + @tick_every
         @handler.tick(self)
       end
@@ -386,7 +386,7 @@ class Road
           end
           now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           due = socket.tick_due
-          socket.tick(now) if due > 0 && due <= now
+          socket.run_tick(now) if due > 0 && due <= now
           break if socket.expired?(now, last_read)
         end
       rescue StandardError => e

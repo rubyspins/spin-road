@@ -33,7 +33,8 @@ and must bump MAJOR from 1.0.0.
   Release workflow (`.github/workflows/release.yml`) then pushes the gem to RubyGems and
   publishes the GitHub release, so the two always match. Never `gem push` by hand.
 - `bin/package` builds the committed HEAD of main as `VERSION.N.gSHA`, with the same bytes every time, and prints its
-  sha256. It builds a release version only from its tag.
+  sha256. It builds a release version only from its tag; pass `--dev` to stamp an untagged commit on a release version as
+  `VERSION.dev.N.gSHA` for local smoke tests (the `bin/*-check` scripts use it).
 - `bin/probe` fails its `meta/version` check when `Road::VERSION` is not the newest release
   in CHANGELOG.md.
 - Apps depend on a released gem (`gem "spin-road", "~> 0.7"`), never on main.
@@ -57,6 +58,9 @@ and must bump MAJOR from 1.0.0.
   Rack/native replay, `road generate migration` applied once on restart and its refusals,
   a failing test, and `road build` next to `road-build`. docs/road-cli.md holds a
   transcript.
+- `SPINEL_ROOT=... bin/getting-started-check` extracts the commands, routes and expected
+  answers from docs/getting-started.md and runs them from the installed packages on Ruby
+  and natively.
 - `SPINEL_ROOT=... bin/guide-check` runs docs/guide.md from the installed packages
   (the spin-off that Road supports): road new, a migration, views and `--check`,
   `road test`, and one replay on Rack and native with a restart, against
@@ -92,11 +96,34 @@ To check one probe directly, for example Road's:
 
 `bin/lint` checks the style with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint); `bin/lint -a` fixes what it safely can. The todo files only shrink.
 
+`bin/docs-check` verifies every relative Markdown link and heading anchor across `README.md`, `docs/**/*.md` and `examples/*/README.md`, and parses every `ruby` code fence with Prism. CI runs it in the `ruby` job.
+
 ## Working in this repository
 
 Add a probe beside each feature, compare its CRuby output with the actual native executable, and record the compiler revision and any refusals.
 
 `rdoc --server` previews the API reference at http://localhost:4000 (RDoc 8.1 or later). The released one is at https://rubyspins.org/api/spin-road/.
+
+### Refusals that shaped the API
+
+Spinel refuses dynamic Ruby shapes that cannot be resolved ahead of time:
+
+| Shape | Who uses it | Spinel says |
+| --- | --- | --- |
+| `instance_eval(&stored_block)` | Sinatra routes, Cuba, Syro | `unsupported call: ... CallNode` for the helper called inside the block |
+| `define_method(name, &block)` with a non-literal block | Sinatra route compilation, Roda plugins | `Module#define_method with & of a block or Proc that is not a literal` |
+| `Class.new(parent)` + `const_set` | Roda's per-app request/response classes | `const_set can only re-assign a constant the program already defines` |
+| `DelegateClass(...)` superclass | Rack, Sinatra | `unsupported superclass expression` |
+| `binding` | Tilt, ERB#result, Rack::Builder | `undefined local variable or method 'binding'` |
+
+The shapes Road uses instead:
+
+- class-body blocks that call inherited class methods (the Sinatra look without `instance_eval`);
+- block-yielding class methods resolved at boot (`on`, nested `on`);
+- stored blocks called with `call(*captures)`;
+- keyword arguments with defaults (`set_cookie`);
+- a custom exception class carrying state (`Road::Halt < Exception`);
+- `JSON.parse` / `JSON.generate` of Hashes and Arrays.
 
 ## Spin index preparation
 

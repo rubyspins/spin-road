@@ -182,8 +182,11 @@ check "loop route during a slow pool route", "#{quick[2]} under 200ms=#{elapsed 
 check "slow route finished", slow.value[2]
 
 # A slow loop route is called out once, however many times it runs.
+# Earlier requests can also exceed the budget on a busy runner.
+log = "build/loop_routes-server.log"
+offset = File.size(log)
 3.times { get("/loop/slow") }
-warned = File.read("build/loop_routes-server.log").lines.grep(/on: :loop route/)
+warned = File.read(log, nil, offset).lines.grep(/on: :loop route/)
 check "slow loop route warned", "#{warned.length} time(s)"
 check "warning names the route", warned.first.to_s.include?("GET /loop/slow")
 

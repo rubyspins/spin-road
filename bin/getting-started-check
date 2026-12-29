@@ -1,0 +1,447 @@
+#!/usr/bin/env bash
+# Smoke test for docs/getting-started.md: extracts commands, Ruby blocks and expected
+# outputs directly from docs/getting-started.md and runs them in a temporary directory
+# with the installed spin-road, spin-off and spin-move packages.
+#
+#   SPINEL_ROOT=/path/to/spinel bin/getting-started-check
+#
+# Only --source (local gem registry) and free ports deviate from the guide. Runs every
+# walkthrough step, checks Rack and native answers match byte for byte, and verifies
+# `road generate authentication` alongside `road generate resource --html`. Exits
+# non-zero on the first mismatch or drifted command, naming the command.
+set -euo pipefail
+export LANG="${LANG:-en_US.UTF-8}"
+ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+GUIDE="$ROAD_ROOT/docs/getting-started.md"
+SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
+SPINOFF_REF=${SPINOFF_REF:-v0.16.0}
+: "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/getting-started-check.XXXXXX")
+WORK=$(cd "$WORK" && pwd -P)
+echo "work: $WORK"
+
+SERVER=""
+cleanup() {
+  local rc=$?
+  if [ -n "$SERVER" ]; then
+    kill -TERM "$SERVER" 2> /dev/null || true
+    wait "$SERVER" 2> /dev/null || true
+    kill -KILL "$SERVER" 2> /dev/null || true
+  fi
+  if [ "$rc" -eq 0 ] && [ "${KEEP_WORK:-0}" != "1" ]; then
+    rm -rf "$WORK"
+  else
+    echo "kept work: $WORK" >&2
+  fi
+}
+trap cleanup EXIT
+
+# shellcheck disable=SC1091
+. "$ROAD_ROOT/bin/support/installed-gems.sh"
+
+c_locale() { env -u LANG -u LC_CTYPE LC_ALL=C "$@"; }
+
+stop_server() {
+  if [ -n "$SERVER" ]; then
+    kill -TERM "$SERVER" 2> /dev/null || true
+    wait "$SERVER" 2> /dev/null || true
+    SERVER=""
+  fi
+}
+
+# Extracts a fenced block, inline code span, or literal match from a ## section of GUIDE.
+guide_extract() {
+  ruby -e '
+    path, mode, heading = ARGV[0], ARGV[1], ARGV[2]
+    text = File.read(path, encoding: "UTF-8")
+    sections = text.split(/^## /)
+    sec = sections.drop(1).find { |s| s.lines.first.to_s.strip == heading }
+    abort "docs/getting-started.md is missing section \"## #{heading}\"" unless sec
+
+    case mode
+    when "block"
+      lang = ARGV[3]
+      idx = Integer(ARGV[4])
+      blocks = []
+      in_block = false
+      cur_lang = nil
+      cur = []
+      sec.each_line do |line|
+        if !in_block
+          if line =~ /\A```([a-zA-Z0-9_-]*)\s*\z/
+            in_block = true
+            cur_lang = Regexp.last_match(1)
+            cur = []
+          end
+        elsif line =~ /\A```\s*\z/
+          blocks << [cur_lang, cur.join]
+          in_block = false
+        else
+          cur << line
+        end
+      end
+      matching = blocks.select { |l, _| l == lang }.map(&:last)
+      body = matching[idx]
+      abort "docs/getting-started.md section \"## #{heading}\" is missing #{lang.empty? ? "plain" : lang} block ##{idx}" unless body
+      print body
+    when "inline"
+      needle = ARGV[3]
+      spans = sec.scan(/\x60([^\x60\n]+)\x60/).flatten
+      hit = spans.find { |s| s.include?(needle) }
+      abort "docs/getting-started.md section \"## #{heading}\" has no inline code containing #{needle.inspect}" unless hit
+      print hit
+    when "has"
+      needle = ARGV[3]
+      abort "docs/getting-started.md section \"## #{heading}\" does not mention #{needle.inspect}" unless sec.include?(needle)
+    else
+      abort "unknown mode #{mode}"
+    end
+  ' "$GUIDE" "$@" || fail "could not read expected content from docs/getting-started.md"
+}
+
+# Runs one shell command extracted from the guide inside DIR, naming the command on failure.
+run_guide_cmd() { # dir cmd [log_file]
+  local dir=$1 cmd=$2 log=${3:-$WORK/cmd.log} rc=0
+  (
+    cd "$dir"
+    PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$dir/.bundle" SPINEL_ROOT="$SPINEL_ROOT" \
+      sh -c "$cmd"
+  ) > "$log" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    sed 's/^/    /' "$log" >&2 || true
+    fail "docs/getting-started.md command failed (exit $rc): $cmd"
+  fi
+}
+
+wait_ready_log() { # log pattern
+  local log=$1 pattern=$2
+  for _ in $(seq 1 600); do
+    if grep -qF "$pattern" "$log" 2> /dev/null; then
+      return 0
+    fi
+    if [ -n "$SERVER" ] && ! kill -0 "$SERVER" 2> /dev/null; then
+      cat "$log" >&2 || true
+      fail "server exited before printing \"$pattern\""
+    fi
+    sleep 0.1
+  done
+  cat "$log" >&2 || true
+  fail "timed out waiting for \"$pattern\" in $log"
+}
+
+wait_http_body() { # url expected_code expected_body
+  local url=$1 want_code=$2 want_body=$3 code="" body=""
+  for _ in $(seq 1 100); do
+    code=$(curl -s -o "$WORK/poll.body" -w '%{http_code}' "$url" || true)
+    body=$(cat "$WORK/poll.body" 2> /dev/null || true)
+    if [ "$code" = "$want_code" ] && { [ -z "$want_body" ] || [ "$body" = "$want_body" ]; }; then
+      return 0
+    fi
+    sleep 0.2
+  done
+  fail "GET $url answered $code \"$body\", expected $want_code \"$want_body\""
+}
+
+# Inserts Ruby route code right inside `class <Name> < Road` of app.rb.
+splice_route() { # app_rb ruby_code
+  ruby -e '
+    path, snippet = ARGV
+    text = File.read(path, encoding: "UTF-8")
+    lines = snippet.lines
+    if lines.first&.match?(/\Aclass\s+\w+\s*<\s*Road\b/) && lines.last&.strip == "end"
+      inner = lines[1...-1].reject { |l| l.strip.start_with?("# ...") }.join
+    else
+      inner = lines.map { |l| l.strip.empty? ? "\n" : "  #{l}" }.join
+    end
+    inner = "#{inner}\n" unless inner.end_with?("\n\n")
+    updated = text.sub(/^(class [A-Z][A-Za-z0-9_]* < Road\n)/) { "#{Regexp.last_match(1)}#{inner}" }
+    abort "could not find Road class in #{path}" if updated == text
+    File.write(path, updated)
+  ' "$1" "$2" || fail "failed to splice route block from docs/getting-started.md into $1"
+}
+
+APPS="$WORK/apps"
+mkdir -p "$APPS"
+
+echo "== 1. Create the app"
+create_sh=$(guide_extract block "Create the app" sh 0)
+mapfile_lines=()
+while IFS= read -r line; do
+  [ -n "$line" ] && mapfile_lines+=("$line")
+done <<< "$create_sh"
+[ "${#mapfile_lines[@]}" -eq 4 ] || fail "Create the app sh block #0 expected 4 commands, got ${#mapfile_lines[@]}"
+[ "${mapfile_lines[0]}" = "gem install spin-road" ] || fail "Create the app expected \"gem install spin-road\", got \"${mapfile_lines[0]}\""
+new_cmd="${mapfile_lines[1]}"
+cd_cmd="${mapfile_lines[2]}"
+spinup_cmd="${mapfile_lines[3]}"
+
+case "$new_cmd" in
+  "road new "*) ;;
+  *) fail "Create the app unexpected command: $new_cmd" ;;
+esac
+case "$cd_cmd" in
+  "cd "*) app_name="${cd_cmd#cd }" ;;
+  *) fail "Create the app expected \"cd <app>\", got: $cd_cmd" ;;
+esac
+
+run_guide_cmd "$APPS" "$new_cmd --source \"$REGISTRY\"" "$WORK/new.log"
+sed 's/^/    /' "$WORK/new.log"
+APP="$APPS/$app_name"
+[ -d "$APP" ] || fail "command \"$new_cmd\" did not create \"$app_name\""
+
+ready_tpl=$(guide_extract block "Create the app" "" 0 | tr -d '\n')
+case "$ready_tpl" in
+  *":4592"*) ;;
+  *) fail "Create the app readiness block does not mention :4592: $ready_tpl" ;;
+esac
+
+dev_port=$(free_port)
+ready_line="${ready_tpl//:4592/:$dev_port}"
+DEV_DB="$WORK/dev.sqlite3"
+(
+  cd "$APP"
+  PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port" \
+    exec sh -c "$spinup_cmd"
+) > "$WORK/spinup.log" 2>&1 &
+SERVER=$!
+wait_ready_log "$WORK/spinup.log" "$ready_line"
+echo "    $ready_line"
+grep -qxF "    spin-road ($ROAD_VERSION)" "$APP/Gemfile.lock" || fail "the app does not run road $ROAD_VERSION"
+
+curl_cmd=$(guide_extract block "Create the app" sh 1 | tr -d '\n')
+expected_item=$(guide_extract block "Create the app" json 0 | tr -d '\n')
+case "$curl_cmd" in
+  *":4592"*) ;;
+  *) fail "Create the app curl command does not target :4592: $curl_cmd" ;;
+esac
+curl_run="${curl_cmd//:4592/:$dev_port}"
+got_item=$(sh -c "$curl_run" 2> "$WORK/curl.err") || fail "docs/getting-started.md command failed: $curl_cmd"
+[ "$got_item" = "$expected_item" ] || fail "POST /items answered \"$got_item\", expected \"$expected_item\" (from \"$curl_cmd\")"
+echo "    POST /items -> $got_item"
+
+echo "== 2. Write a route (live reload without restart)"
+hello_block=$(guide_extract block "Write a route" ruby 0)
+guide_extract has "Write a route" "http://127.0.0.1:4592/hello/Ada"
+guide_extract has "Write a route" '"Hello, Ada!"'
+splice_route "$APP/app.rb" "$hello_block"
+wait_http_body "http://127.0.0.1:$dev_port/hello/Ada" 200 "Hello, Ada!"
+kill -0 "$SERVER" 2> /dev/null || fail "dev server did not stay running across reload"
+echo "    GET /hello/Ada -> Hello, Ada! (reloaded without restart)"
+
+more_routes=$(guide_extract block "Write a route" ruby 1)
+splice_route "$APP/app.rb" "$more_routes"
+mkdir -p "$APP/uploads"
+wait_http_body "http://127.0.0.1:$dev_port/price/1" 200 '{"id":1,"price":1200}'
+wait_http_body "http://127.0.0.1:$dev_port/price/2" 404 '{"error":"not_found"}'
+wait_http_body "http://127.0.0.1:$dev_port/price/abc" 404 '{"error":"not_found"}'
+photos_missing=$(curl -s -o "$WORK/photos-422.body" -w '%{http_code}' -X POST "http://127.0.0.1:$dev_port/photos")
+[ "$photos_missing $(cat "$WORK/photos-422.body")" = '422 {"error":"photo is required"}' ] \
+  || fail "POST /photos without file answered $photos_missing $(cat "$WORK/photos-422.body")"
+printf 'hello photo' > "$WORK/sample.txt"
+photos_ok=$(curl -s -o "$WORK/photos-201.body" -w '%{http_code}' -X POST -F "photo=@$WORK/sample.txt" "http://127.0.0.1:$dev_port/photos")
+[ "$photos_ok $(cat "$WORK/photos-201.body")" = '201 {"saved":"sample.txt","bytes":11}' ] \
+  || fail "POST /photos upload answered $photos_ok $(cat "$WORK/photos-201.body")"
+cmp -s "$WORK/sample.txt" "$APP/uploads/sample.txt" || fail "saved upload bytes differ from sample.txt"
+echo "    GET /price/1, /price/2, /price/abc and POST /photos ok"
+
+stop_server
+
+echo "== 3. Add a page of books"
+books_sh=$(guide_extract block "Add a page of books" sh 0)
+books_cmds=()
+while IFS= read -r line; do
+  [ -n "$line" ] && books_cmds+=("$line")
+done <<< "$books_sh"
+[ "${#books_cmds[@]}" -ge 2 ] || fail "Add a page of books expected at least 2 commands, got ${#books_cmds[@]}"
+for cmd in "${books_cmds[@]}"; do
+  echo "    \$ $cmd"
+  BOOKSTORE_DB="$DEV_DB" run_guide_cmd "$APP" "$cmd" "$WORK/books-cmd.log"
+  sed 's/^/      /' "$WORK/books-cmd.log"
+done
+guide_extract has "Add a page of books" "http://127.0.0.1:4592/books"
+dev_port2=$(free_port)
+(
+  cd "$APP"
+  PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port2" \
+    exec sh -c "$spinup_cmd"
+) > "$WORK/spinup2.log" 2>&1 &
+SERVER=$!
+wait_ready_log "$WORK/spinup2.log" "${ready_tpl//:4592/:$dev_port2}"
+books_code=$(curl -s -o "$WORK/books.html" -w '%{http_code}' "http://127.0.0.1:$dev_port2/books")
+[ "$books_code" = 200 ] || fail "GET /books answered $books_code, expected 200"
+echo "    GET /books -> 200"
+stop_server
+
+echo "== 4. Test it"
+test_cmd=$(guide_extract block "Test it" sh 0 | tr -d '\n')
+test_expected=$(guide_extract block "Test it" "" 0)
+echo "    \$ $test_cmd"
+run_guide_cmd "$APP" "$test_cmd" "$WORK/road-test.txt"
+sed 's/^/    /' "$WORK/road-test.txt"
+test_matched=0
+while IFS= read -r expected_line; do
+  case "$expected_line" in
+    ruby:*|native:*)
+      grep -qxF "$expected_line" "$WORK/road-test.txt" \
+        || fail "output of \"$test_cmd\" did not include \"$expected_line\""
+      test_matched=$((test_matched + 1))
+      ;;
+  esac
+done <<< "$test_expected"
+[ "$test_matched" -ge 4 ] || fail "Test it expected at least 4 ruby/native pass lines, found $test_matched"
+if grep -qi refus "$APP"/build/*.build.log 2> /dev/null; then
+  fail "native test build has Spinel refusals"
+fi
+
+echo "== 5. Build the native binary, run on CRuby, and compare answers"
+build_sh=$(guide_extract block "Build the native binary" sh 0)
+build_cmds=()
+while IFS= read -r line; do
+  [ -n "$line" ] && build_cmds+=("$line")
+done <<< "$build_sh"
+[ "${#build_cmds[@]}" -eq 3 ] || fail "Build the native binary expected 3 commands, got ${#build_cmds[@]}"
+build_cmd="${build_cmds[0]}"
+native_migrate_cmd="${build_cmds[1]}"
+native_serve_cmd="${build_cmds[2]}"
+case "$native_serve_cmd" in
+  PORT=8080\ *) ;;
+  *) fail "Build the native binary expected \"PORT=8080 ...\", got \"$native_serve_cmd\"" ;;
+esac
+
+echo "    \$ $build_cmd"
+run_guide_cmd "$APP" "$build_cmd" "$WORK/road-build.log"
+sed 's/^/    /' "$WORK/road-build.log"
+if grep -qi refus "$WORK/road-build.log"; then
+  fail "native build has Spinel refusals"
+fi
+
+puma_cmd=$(guide_extract block "Run it on CRuby" sh 0 | tr -d '\n')
+case "$puma_cmd" in
+  *"-p 4593"*) ;;
+  *) fail "Run it on CRuby expected \"-p 4593\" in \"$puma_cmd\"" ;;
+esac
+guide_extract has "Run it on CRuby" "SESSION_SECRET"
+
+replay() { # port
+  ruby -rnet/http -ruri -e '
+    port, sample, uploads = ARGV[0].to_i, ARGV[1], ARGV[2]
+    http = Net::HTTP.new("127.0.0.1", port)
+    req = ->(method, path, body = nil, headers = {}) {
+      r = Net::HTTP.const_get(method.capitalize).new(path, headers)
+      r.body = body if body
+      res = http.request(r)
+      [res.code.to_i, res]
+    }
+    json = {"Content-Type" => "application/json"}
+    form = {"Content-Type" => "application/x-www-form-urlencoded"}
+
+    c, r = req.call("POST", "/items", "{\"name\":\"Pen\",\"quantity\":3}", json); puts "POST /items #{c} #{r.body}"
+    c, r = req.call("GET", "/items/1"); puts "GET /items/1 #{c} #{r.body}"
+    c, r = req.call("GET", "/hello/Ada"); puts "GET /hello/Ada #{c} #{r.body}"
+    c, r = req.call("GET", "/price/1"); puts "GET /price/1 #{c} #{r.body}"
+    c, r = req.call("GET", "/price/2"); puts "GET /price/2 #{c} #{r.body}"
+    c, r = req.call("GET", "/price/abc"); puts "GET /price/abc #{c} #{r.body}"
+    c, r = req.call("POST", "/photos"); puts "POST /photos empty #{c} #{r.body}"
+
+    boundary = "----RoadGettingStartedBoundary"
+    data = File.binread(sample)
+    multipart = "--#{boundary}\r\n" \
+      "Content-Disposition: form-data; name=\"photo\"; filename=\"sample.txt\"\r\n" \
+      "Content-Type: text/plain\r\n\r\n" \
+      "#{data}\r\n--#{boundary}--\r\n"
+    c, r = req.call("POST", "/photos", multipart, {"Content-Type" => "multipart/form-data; boundary=#{boundary}"})
+    saved_ok = File.exist?(File.join(uploads, "sample.txt")) && File.binread(File.join(uploads, "sample.txt")) == data
+    puts "POST /photos upload #{c} #{r.body} saved=#{saved_ok}"
+
+    c, _ = req.call("GET", "/books"); puts "GET /books #{c}"
+    c, r = req.call("GET", "/books/new")
+    cookie = r["set-cookie"].to_s.split(";", 2).first
+    csrf = r.body[/name="_csrf" value="([^"]+)"/, 1]
+    authed = form.merge("Cookie" => cookie)
+    body = URI.encode_www_form("_csrf" => csrf, "title" => "Dune", "author" => "Frank Herbert")
+    c, r = req.call("POST", "/books", body, authed); puts "POST /books #{c} #{r["location"]}"
+    c, r = req.call("GET", "/books/1")
+    puts "GET /books/1 #{c} title=#{r.body.include?("Dune")} author=#{r.body.include?("Frank Herbert")}"
+  ' "$1" "$WORK/sample.txt" "$APP/uploads"
+}
+
+SESSION_SECRET="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+for runtime in rack native; do
+  db="$WORK/$runtime.sqlite3"
+  out="$WORK/$runtime.txt"
+  rm -rf "$APP/uploads" && mkdir -p "$APP/uploads"
+  if [ "$runtime" = rack ]; then
+    (cd "$APP" && BOOKSTORE_DB="$db" BUNDLE_APP_CONFIG="$APP/.bundle" c_locale bundle exec ruby server.rb migrate) \
+      | sed "s#$WORK/$runtime#DB#" > "$out"
+    port=$(free_port)
+    puma_run="${puma_cmd//-p 4593/-p $port}"
+    (cd "$APP" && BOOKSTORE_DB="$db" SESSION_SECRET="$SESSION_SECRET" BUNDLE_APP_CONFIG="$APP/.bundle" exec env -u LANG -u LC_CTYPE LC_ALL=C sh -c "$puma_run") \
+      > "$WORK/puma.log" 2>&1 &
+    SERVER=$!
+    wait_port "$port"
+    replay "$port" >> "$out"
+    stop_server
+    echo "-- migrate again" >> "$out"
+    (cd "$APP" && BOOKSTORE_DB="$db" BUNDLE_APP_CONFIG="$APP/.bundle" c_locale bundle exec ruby server.rb migrate) \
+      | sed "s#$WORK/$runtime#DB#" >> "$out"
+  else
+    (cd "$APP" && BOOKSTORE_DB="$db" c_locale sh -c "$native_migrate_cmd") \
+      | sed "s#$WORK/$runtime#DB#" > "$out"
+    port=$(free_port)
+    serve_run="${native_serve_cmd/PORT=8080 /PORT=$port }"
+    (cd "$APP" && BOOKSTORE_DB="$db" SESSION_SECRET="$SESSION_SECRET" exec env -u LANG -u LC_CTYPE LC_ALL=C sh -c "$serve_run") \
+      > "$WORK/native.log" 2>&1 &
+    SERVER=$!
+    wait_port "$port"
+    replay "$port" >> "$out"
+    stop_server
+    echo "-- migrate again" >> "$out"
+    (cd "$APP" && BOOKSTORE_DB="$db" c_locale sh -c "$native_migrate_cmd") \
+      | sed "s#$WORK/$runtime#DB#" >> "$out"
+  fi
+done
+sed 's/^/    /' "$WORK/rack.txt"
+diff -u "$WORK/rack.txt" "$WORK/native.txt" || fail "Rack and native answers differ"
+echo "    Rack and native answers identical"
+
+echo "== 6. Authentication generator alongside resource --html"
+auth_cmd=$(guide_extract inline "Add a page of books" "road generate authentication")
+resource_cmd="${books_cmds[0]}"
+migrate_cmd="${books_cmds[1]}"
+NO_CACHE_HOME="$WORK/no-cache-home"
+mkdir -p "$NO_CACHE_HOME"
+
+verify_auth_app() { # app_dir label test_log
+  local dir=$1 label=$2 test_log=$3
+  [ "$(grep -cE '^[[:space:]]*(server_)?sessions[[:space:]]' "$dir/app.rb")" -eq 1 ] \
+    || fail "$label left unexpected sessions lines in app.rb"
+  grep -qE '^[[:space:]]*server_sessions[[:space:]]' "$dir/app.rb" \
+    || fail "$label did not configure server_sessions in app.rb"
+  (cd "$dir" && BUNDLE_APP_CONFIG="$dir/.bundle" bundle exec road views --check > /dev/null) \
+    || fail "$label views --check failed"
+  (cd "$dir" && BUNDLE_APP_CONFIG="$dir/.bundle" HOME="$NO_CACHE_HOME" XDG_CACHE_HOME="$NO_CACHE_HOME" SPINEL_ROOT='' \
+    bundle exec road test --offline > "$test_log" 2>&1) \
+    || { cat "$test_log" >&2; fail "$label CRuby tests failed"; }
+  [ "$(grep -c '^ruby:.*all checks pass$' "$test_log")" -eq 3 ] \
+    || fail "$label expected 3 passing CRuby test suites"
+}
+
+# Order A: authentication after resource --html (on the bookstore app we already built)
+echo "    order A (resource --html then authentication): $auth_cmd"
+BOOKSTORE_DB="$WORK/auth-after.sqlite3" run_guide_cmd "$APP" "$auth_cmd" "$WORK/auth-after-gen.log"
+BOOKSTORE_DB="$WORK/auth-after.sqlite3" run_guide_cmd "$APP" "$migrate_cmd" "$WORK/auth-after-mig.log"
+verify_auth_app "$APP" "order A" "$WORK/auth-after-test.txt"
+
+# Order B: authentication before resource --html (in a fresh app)
+AUTH_FIRST="$APPS/bookstore_auth_first"
+echo "    order B (authentication then resource --html)"
+run_guide_cmd "$APPS" "road new bookstore_auth_first --source \"$REGISTRY\"" "$WORK/auth-first-new.log"
+(cd "$AUTH_FIRST" && BUNDLE_APP_CONFIG="$AUTH_FIRST/.bundle" bundle install --prefer-local --quiet > "$WORK/auth-first-bundle.log" 2>&1) \
+  || { cat "$WORK/auth-first-bundle.log" >&2; fail "bundle install for bookstore_auth_first"; }
+BOOKSTORE_AUTH_FIRST_DB="$WORK/auth-before.sqlite3" run_guide_cmd "$AUTH_FIRST" "$auth_cmd" "$WORK/auth-before-gen1.log"
+BOOKSTORE_AUTH_FIRST_DB="$WORK/auth-before.sqlite3" run_guide_cmd "$AUTH_FIRST" "$resource_cmd" "$WORK/auth-before-gen2.log"
+BOOKSTORE_AUTH_FIRST_DB="$WORK/auth-before.sqlite3" run_guide_cmd "$AUTH_FIRST" "$migrate_cmd" "$WORK/auth-before-mig.log"
+verify_auth_app "$AUTH_FIRST" "order B" "$WORK/auth-before-test.txt"
+echo "    both authentication orders pass (3/3 CRuby suites each)"
+
+echo "getting-started check: all checks pass"
