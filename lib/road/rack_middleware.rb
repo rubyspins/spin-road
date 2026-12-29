@@ -6,7 +6,7 @@
 # Middleware wraps the app only under Rack. The native binary serves the Road app
 # itself, so a `use Rack::Attack` (rate limiting, CORS, auth) that works on CRuby is
 # missing natively. Behaviour that must hold on both runtimes belongs inside Road:
-# around/before/after filters and Road's own parts (docs/road-api.md, "Rack middleware").
+# around/before/after filters and Road's own parts (docs/coming-from-sinatra-or-roda.md, "Rack middleware").
 #
 # config.ru is parsed (Prism), never run. Found: `use X` in any form (parentheses, several
 # lines, inside if/unless or a block, computed arguments), and `send(:use, ...)`.

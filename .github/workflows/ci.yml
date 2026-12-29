@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["3.3", "3.4", "4.0"]
+        ruby: ["3.3", "3.4", "4.0", "4.1"]
     env:
       LANG: C.UTF-8
     steps:
@@ -50,8 +50,8 @@ jobs:
           bundler-cache: true
       - run: gem install --no-document rbs && rbs -I sig validate
       - run: bin/docs-check
-      # With nio4r the server uses NIOTransport. 3.3 goes without it, for SelectTransport.
-      - if: matrix.ruby != '3.3'
+      # With nio4r the server uses NIOTransport. 3.4 goes without it, for SelectTransport.
+      - if: matrix.ruby != '3.4'
         run: gem install --no-document nio4r
       - run: mkdir -p build && bin/probe --ruby-only > build/ruby-only.json
       - if: always()
