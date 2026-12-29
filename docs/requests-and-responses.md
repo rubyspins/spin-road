@@ -138,7 +138,8 @@ end
 
 Big uploads never sit whole in memory: a body over `SPOOL_AT` (1 MiB by default) spools to an owner-only
 temporary file as it arrives, the multipart scanner reads it a chunk at a time, and each file part goes to its
-own temporary file (`path`). `save_as(dest)` moves (or chunk-copies across filesystems) it with mode `0644`.
+own temporary file (`path`). `save_as(dest)` moves (or chunk-copies across filesystems) it with mode `0644`,
+and creates missing parent directories.
 Unsaved temp files are removed after the response. `data` reads the whole file into memory, so use `path` or
 `save_as` for large uploads.
 

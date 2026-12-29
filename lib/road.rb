@@ -192,6 +192,28 @@ class Road
     to
   end
 
+  # Creates any missing parent directories for path without requiring fileutils.
+  def self.make_parent_dirs(path)
+    dir = File.dirname(path)
+    return if dir == "." || dir == "/" || File.directory?(dir)
+
+    missing = []
+    current = dir
+    until current == "." || current == "/" || File.directory?(current)
+      missing << current
+      parent = File.dirname(current)
+      break if parent == current
+
+      current = parent
+    end
+    missing.reverse_each do |segment|
+      Dir.mkdir(segment)
+    rescue Errno::EEXIST
+      raise unless File.directory?(segment)
+    end
+    nil
+  end
+
   # A String or a file, read a chunk at a time. It collects garbage as it goes
   # (collect_every), so a loop over a big file stays near one chunk in memory. With
   # reuse, every file chunk is read into the same String: only for callers that copy
@@ -559,11 +581,12 @@ class Road
       held ? held.bytesize : File.size(@path.to_s)
     end
 
-    # Puts the file at dest and returns dest: a temporary file is moved there (copied a
-    # chunk at a time across filesystems), held bytes are written. Mode 0644. (Not
-    # "save": Spinel types same-named methods together, and the session store's save
-    # took a Context.)
+    # Puts the file at dest (creating missing parent directories) and returns dest: a
+    # temporary file is moved there (copied a chunk at a time across filesystems), held
+    # bytes are written. Mode 0644. (Not "save": Spinel types same-named methods together,
+    # and the session store's save took a Context.)
     def save_as(dest)
+      Road.make_parent_dirs(dest)
       temp = @path
       if temp
         begin
