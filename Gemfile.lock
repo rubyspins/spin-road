@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: 7b4afc68d4deb7c13a6269cabdcf470b28379904
-  tag: v0.16.0
+  revision: ca312b913c6c8a10227e2a0a9b070c5e7892be9c
+  tag: v0.17.0
   specs:
-    spin-off (0.16.0)
+    spin-off (0.17.0)
       sqlite3 (>= 2.0)
 
 PATH
@@ -168,7 +168,7 @@ CHECKSUMS
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
   spin-lint (0.2.0) sha256=9796816747d455df6d37d6e95dbcaf8079cc7cb81eeaa578c09ba727da1c0a93
-  spin-off (0.16.0)
+  spin-off (0.17.0)
   spin-road (0.18.0)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-arm64-darwin) sha256=5b0d235ea037e6dcd1b8387a19d73be571917db9f93044d35741cf933a21a37d

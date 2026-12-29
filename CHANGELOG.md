@@ -10,18 +10,24 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
-## [0.18.0] - 2026-12-29
-
 ### Added
 
 - `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
-- `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
-- `road doctor --json` prints the checks as one JSON document, each with an ID that stays the same. With the optional `spin-doctor` gem in the bundle, `road doctor` adds its checks of the project, and `road spin-up` stops at the ones that fail.
 
 ### Changed
 
 - `road generate resource` shows 25 records a page, with Previous and Next links, or a `Link` header in JSON. It loaded the whole table before.
 - `road/sqlite` supports spin-off 0.17: move to `gem "spin-off", "~> 0.17.0"`. `road new` asks for it.
+
+## [0.18.0] - 2026-12-29
+
+### Added
+
+- `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
+- `road doctor --json` prints the checks as one JSON document, each with an ID that stays the same. With the optional `spin-doctor` gem in the bundle, `road doctor` adds its checks of the project, and `road spin-up` stops at the ones that fail.
+
+### Changed
+
 - Needs Ruby 3.4 or later. Ruby 3.3 reaches the end of its life in March 2027.
 - Split `docs/road-api.md` into focused guides ([routing](docs/routing.md), [requests and responses](docs/requests-and-responses.md), [caching](docs/caching.md), [live pages](docs/live-pages.md), [workers and commands](docs/workers-and-commands.md), [testing](docs/testing.md), and [coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md)) with `docs/road-api.md` as a one-line-per-helper reference index, and moved Spinel API refusal notes to [DEVELOPING.md](DEVELOPING.md#refusals-that-shaped-the-api).
 - `Road::Upload#save_as`: creates missing parent directories automatically before saving the file.
