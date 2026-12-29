@@ -48,7 +48,8 @@ Dir.mktmpdir("road-build-spin") do |base|
   manifest = File.join(app, "spin.toml")
   env = { "PATH" => "#{bin}:#{File.dirname(RbConfig.ruby)}:/bin:/usr/bin", "SPINEL_ROOT" => spinel, "HOME" => tmp, "LANG" => "en_US.UTF-8" }
   shown = lambda do |text|
-    text.gsub(tmp, "<tmp>").gsub(ROOT, "<road>").gsub(/-I \S*spin-?(?:off|move)\S* /, "").gsub(/(?:-I \S*\bjson-\S* )+/, "-I <gem json> ")
+    text.gsub(tmp, "<tmp>").gsub(ROOT, "<road>").gsub(/(?:-I|--rbs) \S*spin-?(?:off|move)\S* /, "")
+      .gsub(/(?:-I \S*\bjson-\S* )+/, "-I <gem json> ")
       .gsub(/\([\d.]+ KiB, [\d.]+s, spinel \h+\)/, "(built)")
   end
   build = lambda do |label, *args, entry: "server.rb", **extra|

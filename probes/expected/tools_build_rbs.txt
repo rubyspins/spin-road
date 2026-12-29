@@ -1,0 +1,18 @@
+gem_rbs_dir with: true
+gem_rbs_dir nested: true
+gem_rbs_dir empty: true
+gem_rbs_dir none: true
+rbs_flags dedup: --rbs <tmp>/g_with/sig
+rbs_flags dedup=: true
+default passes road sig: exit 0
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+typed and plain --gem: exit 0
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I <tmp>/gems/gems/typed_demo-1.0.0/lib -I <tmp>/gems/gems/plain_demo-1.0.0/lib --rbs <tmp>/gems/gems/typed_demo-1.0.0/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+dedup user --rbs: exit 0
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I <tmp>/gems/gems/typed_demo-1.0.0/lib --rbs <tmp>/gems/gems/typed_demo-1.0.0/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+--no-rbs skips gem sigs: exit 0
+  compiler: --strict-require -I <road>/lib -I <tmp>/gems/gems/typed_demo-1.0.0/lib --rbs /custom/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+dedup spin flags --rbs: exit 0
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+manifest opt-out: exit 0
+  compiler: --strict-require -I <road>/lib -I /dep/lib --link -lm --rbs /explicit <tmp>/app/server.rb -o <tmp>/app/build/app.new

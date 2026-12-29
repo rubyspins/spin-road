@@ -45,6 +45,7 @@ class Road
     def join(outboxes, own)
       @outboxes = outboxes
       @own = own
+      nil
     end
 
     # Rack callbacks and request threads share this registry. Take snapshots

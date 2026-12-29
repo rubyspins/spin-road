@@ -27,6 +27,7 @@ problems << "Road::SPINOFF is #{range.inspect}, but Gemfile.lock has spin-off #{
   "bin/installed-pair" => ["SPINOFF_REF=${2:-v#{locked}}"],
   "bin/starter-check" => ["SPINOFF_REF=${SPINOFF_REF:-v#{locked}}"],
   "bin/cli-check" => ["SPINOFF_REF=${SPINOFF_REF:-v#{locked}}"],
+  "bin/getting-started-check" => ["SPINOFF_REF=${SPINOFF_REF:-v#{locked}}"],
   "bin/guide-check" => ["SPINOFF_REF=${SPINOFF_REF:-v#{locked}}"]
 }.each do |file, snippets|
   text = read.call(file)

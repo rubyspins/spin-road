@@ -21,11 +21,19 @@ class Road
       def ok? = outcome == :ok
     end
 
-    # A budget from the command line: a whole number of seconds, at least 1.
-    def self.timeout_value(text)
-      raise ArgumentError, "--timeout needs a whole number of seconds, at least 1 (got #{text.inspect})" unless text.to_s.match?(/\A[1-9]\d{0,6}\z/)
+    # A budget from the command line or ROAD_BUILD_TIMEOUT: a whole number of seconds, at least 1.
+    def self.timeout_value(text, source: "--timeout")
+      raise ArgumentError, "#{source} needs a whole number of seconds, at least 1 (got #{text.inspect})" unless text.to_s.match?(/\A[1-9]\d{0,6}\z/)
 
       text.to_i
+    end
+
+    # Default compile budget: ROAD_BUILD_TIMEOUT when set and non-empty, else DEFAULT_TIMEOUT.
+    def self.default_timeout(env = ENV)
+      raw = env["ROAD_BUILD_TIMEOUT"]
+      return DEFAULT_TIMEOUT if raw.nil? || raw.empty?
+
+      timeout_value(raw, source: "ROAD_BUILD_TIMEOUT")
     end
 
     # Where an app's own files are looked for: the entry file's directory, then the project
@@ -36,6 +44,56 @@ class Road
       root = File.dirname(root) until File.file?(File.join(root, "Gemfile")) || root == File.dirname(root)
       File.file?(File.join(root, "Gemfile")) ? [dir, root].uniq : [dir]
     end
+
+    # The gem's sig/ directory when it holds at least one .rbs file, else nil.
+    def self.gem_rbs_dir(gem_root)
+      dir = File.expand_path(File.join(gem_root.to_s, "sig"))
+      return nil unless File.directory?(dir)
+
+      Dir.glob(File.join(dir, "**", "*.rbs")).empty? ? nil : dir
+    end
+
+    # "--rbs DIR" pairs for dirs not already named as --rbs in existing_words (from
+    # spin flags or user compiler flags after --).
+    def self.rbs_flags(dirs, existing_words = [])
+      seen = {}
+      i = 0
+      while i < existing_words.length
+        word = existing_words[i]
+        if word == "--rbs" && i + 1 < existing_words.length
+          record_rbs_path(seen, existing_words[i + 1])
+          i += 2
+          next
+        elsif word.start_with?("--rbs=")
+          record_rbs_path(seen, word.delete_prefix("--rbs="))
+        end
+        i += 1
+      end
+      flags = []
+      dirs.each do |dir|
+        next if dir.nil? || dir.empty?
+
+        key = canonical_rbs_path(dir)
+        next if seen[key]
+
+        seen[key] = true
+        flags << "--rbs" << dir
+      end
+      flags
+    end
+
+    def self.record_rbs_path(seen, dir)
+      seen[canonical_rbs_path(dir)] = true unless dir.nil? || dir.empty?
+    end
+    private_class_method :record_rbs_path
+
+    def self.canonical_rbs_path(dir)
+      expanded = File.expand_path(dir)
+      File.exist?(expanded) ? File.realpath(expanded) : expanded
+    rescue SystemCallError
+      File.expand_path(dir)
+    end
+    private_class_method :canonical_rbs_path
 
     def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 

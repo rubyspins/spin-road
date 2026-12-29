@@ -78,12 +78,26 @@ supported.
 |---|---|---|
 | `set_cookie`, `delete_cookie` | The value is percent-encoded. Defaults: `path: "/"`, `HttpOnly`, `SameSite=Lax`. Deletion is `Max-Age=0`. A nil `domain` keeps the cookie host-only, and the domain syntax is checked before writing. | [api/cookie_domain](../probes/api/cookie_domain.rb) |
 | `cookie`, `cookies` | Parsed on first use | [api/request](../probes/api/request.rb) |
-| `sessions secret:` (`road/session`) | One cookie holding base64url(JSON) of a `Hash[String, String]`, signed with HMAC-SHA256. The secret is 32 bytes or more. It is written on change, or when opted-in `renew:` is due. Renewal requires `0 < renew < max_age` in seconds and signs a server-enforced expiry. With renewal on, `legacy_cutoff:` rejects untimed cookies starting at the supplied Unix timestamp. Setting nil removes a value. Saving any other non-String key or value raises. | [api/session](../probes/api/session.rb), [api/session_renewal](../probes/api/session_renewal.rb), [rack/session_renewal](../probes/rack/session_renewal.rb) |
+| `sessions secret:` (`road/session`) | Signed cookie holding base64url(JSON) of a `Hash[String, String]` (HMAC-SHA256); details below | [api/session](../probes/api/session.rb), [api/session_renewal](../probes/api/session_renewal.rb), [rack/session_renewal](../probes/rack/session_renewal.rb) |
 | `csrf_protection`, `csrf_token` | A per-session token, checked on unsafe methods: 403 without it | [api/session](../probes/api/session.rb) |
 | `same_origin_writes` | Refuses unsafe methods from other sites with 422, by `Sec-Fetch-Site`, else `Origin`. Needs no session. Requests with neither header pass, and so does `same-site` unless `subdomains: false`. | [api/web_helpers](../probes/api/web_helpers.rb) |
-| `server_sessions` and its helpers (`road/server_sessions`, `road/sqlite_sessions`) | An opaque cookie identifier. Login rotates the identifier. A save never brings back a revoked session. A backend failure answers 500. A signed-out session that holds only its CSRF token is not stored: the token is kept in a `<cookie>.csrf` cookie, which login and logout delete. Every `sweep_every`-th new session (100) deletes up to that many expired sessions. `Road::SQLiteSessions.new(path)`, or `.new { path }`, which resolves the path when each process first opens its connection (`install` included) and keeps it until `close`. See [sessions.md](sessions.md). | [api/server_sessions](../probes/api/server_sessions.rb), [rack/server_sessions](../probes/rack/server_sessions.rb) |
+| `server_sessions` and its helpers (`road/server_sessions`, `road/sqlite_sessions`) | Opaque cookie identifier backed by a store; details below and in [sessions.md](sessions.md) | [api/server_sessions](../probes/api/server_sessions.rb), [rack/server_sessions](../probes/rack/server_sessions.rb) |
 | The `SessionStore` hooks `load_session(ctx)`, `save_session(ctx)` | **Experimental.** The names changed after 0.5.2. | [api/session](../probes/api/session.rb) |
 | OpenSSL without `road/session` | HMAC works independently. Accessing a disabled session raises. | [api/openssl_no_sessions](../probes/api/openssl_no_sessions.rb) |
+
+**Cookie sessions (`road/session`).** The secret must be 32 bytes or more. The cookie is
+written on change, or when opted-in `renew:` is due. Renewal requires `0 < renew < max_age`
+in seconds and signs a server-enforced expiry; with renewal on, `legacy_cutoff:` rejects
+untimed cookies starting at the supplied Unix timestamp. Setting `nil` removes a value, and
+saving any other non-String key or value raises.
+
+**Server sessions (`road/server_sessions`, `road/sqlite_sessions`).** Login rotates the
+opaque identifier, a save never brings back a revoked session, and a backend failure answers
+500. A signed-out session that holds only its CSRF token is not stored: the token is kept in
+a `<cookie>.csrf` cookie, which login and logout delete. Every `sweep_every`-th new session
+(default 100) deletes up to that many expired sessions. `Road::SQLiteSessions.new(path)` or
+`.new { path }` resolves the path when each process first opens its connection (`install`
+included) and keeps it until `close`.
 
 ### Request order: stable, both runtimes
 
@@ -135,7 +149,7 @@ not undone: use a transaction.
 | Feature | Level | Runtime | Probe |
 |---|---|---|---|
 | `road/cors` (`cors origins:, ...`) | stable | both | [api/cors](../probes/api/cors.rb) |
-| `road/password` (`Road::Password.digest`, `verify`, `refuse`, `needs_rehash?`, `use`, `argon2_available?`: PBKDF2-HMAC-SHA256 default at 600,000 iterations; opt-in Argon2id `$argon2id$v=19$m=19456,t=2,p=1$salt$hash` via OpenSSL 3.2+ `EVP_KDF` / optional CRuby `argon2` gem, strict bounds checked before allocation, per-process `max_concurrent` semaphore) | experimental | both (Argon2id requires OpenSSL 3.2+ natively, or OpenSSL 3.2+ with `fiddle` / `gem "argon2"` on CRuby; builds and PBKDF2 work everywhere) | [api/password](../probes/api/password.rb), [api/argon2](../probes/api/argon2.rb), [rack/argon2](../probes/rack/argon2.rb), [isolation](../probes/isolation.rb) |
+| `road/password` (`Road::Password.digest`, `verify`, `refuse`, `needs_rehash?`, `use`, `argon2_available?`) | experimental | both (see notes below) | [api/password](../probes/api/password.rb), [api/argon2](../probes/api/argon2.rb), [rack/argon2](../probes/rack/argon2.rb), [isolation](../probes/isolation.rb) |
 | `road/bcrypt` (`Road::Password.verify` also takes the `$2a$`, `$2b$` and `$2y$` digests of a Rails app, cost 4 to 16; needs the `bcrypt` gem, natively [our port](road-cli.md#gems-that-bring-c-code)) | experimental | both | [bcrypt](../probes/bcrypt/app.rb), [rack/bcrypt](../probes/rack/bcrypt.rb) |
 | `road/jwt` (HS256 only; `encode`, `decode` with `exp`/`nbf`, refuses `alg` other than HS256; `bearer_token`) | stable | both | [api/jwt](../probes/api/jwt.rb), [api/bearer_token](../probes/api/bearer_token.rb) |
 | `road/typed_params` | stable | both | [api/typed_params](../probes/api/typed_params.rb) |
@@ -144,11 +158,11 @@ not undone: use a transaction.
 | `road/sqlite` (`Road::SQLite`, an alias of `Spinoff::SQLite`; `Road::SQLiteError`; `Road::SQLitePool` per-thread helper) | stable alias; `SQLitePool` experimental | both | [road_sqlite](../probes/road_sqlite.rb), [isolation](../probes/isolation.rb) |
 | `road/schema_status` | experimental | both | [cli](../probes/cli/check.rb) |
 | `road/cli` (`Road::CLI`: command, default, task, check, require_env, routes; the built-in help, version and doctor commands; exit 0/1/2) | stable | both | [cli](../probes/cli/check.rb) |
-| `road/websocket` (`websocket(handler, protocols: nil)`, `opened`/`received`/`closed`, `send_text`, `send_binary`, `socket.protocol`) | experimental | both. Natively under `Road::Server`. Under Rack through `rack.hijack` (Puma), with one thread per socket; without `rack.hijack` the route answers 501. `protocols:` selects the first server token offered by the client (whole, case-sensitive HTTP tokens; accepts with no header when none matches) | [websocket](../probes/websocket_check.rb), [api/websocket_subprotocols](../probes/api/websocket_subprotocols.rb), [rack/websocket](../probes/rack/websocket.rb) |
+| `road/websocket` (`websocket(handler, protocols: nil)`, `opened`/`received`/`closed`, `send_text`, `send_binary`, `socket.protocol`) | experimental | both (see notes below) | [websocket](../probes/websocket_check.rb), [api/websocket_subprotocols](../probes/api/websocket_subprotocols.rb), [rack/websocket](../probes/rack/websocket.rb) |
 | `road/cable` (`cable(handler, origin: nil)`, `Road::Cable::Connection`, `Road::Cable::Subscription`) | experimental | both. Action Cable JSON protocol (`actioncable-v1-json`): welcome, 3 s ping timer, 16 KB / bad-JSON close (1009/1003), subscription registry (limit 32, duplicate confirm, reject, unsubscribe, close cleanup), `deliver`/`deliver_json`, `disconnect`, and optional `Origin` check (403) | [cable](../probes/cable_check.rb), [rack/cable](../probes/rack/cable.rb) |
 | `stream(content_type = nil) { \|out\| ... }` | experimental | both. HTTP/1.1 chunked (HTTP/1.0 raw until close) under `Road::Server`; streaming `StreamBody` under Rack. Holds its worker in single-threaded mode, or runs on a pool thread with per-chunk backpressure under `road/threads`. `after` filters and session save run before the first byte; `HEAD` and `304` skip the block; vanished/slow clients stop the block via `Road::StreamClosed` | [streaming](../probes/streaming_check.rb), [concurrency](../probes/concurrency.rb), [rack/streaming](../probes/rack/streaming.rb) |
 | `road/events` (`events(keep_alive: 15.0) { \|socket\| ... }`) | experimental | both. Runs on `Road::Server`'s event loop without holding the worker; under Rack uses `rack.hijack` when present else a streaming `RackBody`. Supports `send_event(data, event:, id:)`, `retry(ms)`, `comment(text)`, `subscribe`, `every`, `on_close`, `last_event_id`, `close`, and keep-alive comments | [events](../probes/events_check.rb), [rack/events](../probes/rack/events.rb) |
-| `socket.subscribe(channel)` / `socket.subscribe(channel) { \|message\| ... }`, `socket.unsubscribe(channel_or_handle)`, `Road.broadcast(channel, message, event: nil, id: nil)` (`Road::Broadcast::MAX`, 64 KiB) | experimental | both. Without a block, forwards `message` directly and returns `socket`. With a block, invokes the block per broadcast (isolated from other sockets on error) and returns a handle for selective `unsubscribe(handle)`; `unsubscribe(channel)` drops all subscriptions on that channel, and closing drops every handle. `Road::Server`: every forked worker and the jobs process, through one non-blocking datagram inbox per worker (a full inbox drops the message for that worker). Rack: the current process only; Puma's workers do not share it | [broadcast](../probes/broadcast.rb), [api/broadcast_hook](../probes/api/broadcast_hook.rb), [events](../probes/events_check.rb), [rack/websocket](../probes/rack/websocket.rb), [rack/events](../probes/rack/events.rb) |
+| `socket.subscribe` / `socket.unsubscribe` / `Road.broadcast` (`Road::Broadcast::MAX`, 64 KiB) | experimental | both (see notes below) | [broadcast](../probes/broadcast.rb), [api/broadcast_hook](../probes/api/broadcast_hook.rb), [events](../probes/events_check.rb), [rack/websocket](../probes/rack/websocket.rb), [rack/events](../probes/rack/events.rb) |
 | `socket.every(seconds)` and the handler's `tick(socket)` | experimental | both | [broadcast](../probes/broadcast.rb), [rack/websocket](../probes/rack/websocket.rb) |
 | `around(prefix = "") { \|req, rest\| ... }` | experimental | both. The first wrapper is outermost. Calling `rest.call` twice runs the inner chain once. An early response skips the inner chain. | [around](../probes/api/around.rb), [HTTP](../probes/around_http.rb), [Rack threads](../probes/rack/around_threads.rb) |
 | `road/worker` (`Road::Worker.new(name, interval:).run { }`: again at once while the block returns true; errors logged; TERM/INT finish the pass and exit 0) | experimental | both | [worker](../probes/worker.rb), [outbox](../examples/outbox/check.rb) (an outbox relay built on it) |
@@ -163,6 +177,29 @@ not undone: use a transaction.
 | `road/i18n` (`translations Locales, default:`, `t(key, count:, ...)`, CLDR plurals for `en`/`ja`/`uk`, `road i18n [--check]`) | experimental | both (CLI CRuby only) | [api/i18n](../probes/api/i18n.rb), [tools/i18n_command](../probes/tools/i18n_command.rb) |
 | `road/assets` (`assets`, `Road::Assets`: confined static + SPA asset serving with immutable fingerprinted caching, ETag/304 revalidation, and API 404 separation) | experimental | both | [api/assets](../probes/api/assets.rb), [rack/assets](../probes/rack/assets.rb) |
 | `road/rate_limit` (`rate_limit name, to:, within:, by: nil`, `rate_limits max_keys:, clock:`: in-memory per-process fixed-window limiter keyed by `client_ip` or `by:`, 429 + `Retry-After` or custom block, bounded memory, thread-safe under `road/threads` and Puma) | experimental | both | [api/rate_limit](../probes/api/rate_limit.rb), [rate_limit_http](../probes/rate_limit_http.rb), [rack/rate_limit](../probes/rack/rate_limit.rb) |
+
+**Passwords (`road/password`).** Defaults to PBKDF2-HMAC-SHA256 at 600,000 iterations.
+Opt-in Argon2id (`$argon2id$v=19$m=19456,t=2,p=1$salt$hash`) uses OpenSSL 3.2+ `EVP_KDF`
+natively, or OpenSSL 3.2+ with `fiddle` / optional `gem "argon2"` on CRuby (builds and
+PBKDF2 work everywhere). Argon2id checks strict bounds before allocation and limits work
+with a per-process `max_concurrent` semaphore.
+
+**WebSockets (`road/websocket`).** Runs natively under `Road::Server`, and under Rack
+through `rack.hijack` (Puma) with one thread per socket; without `rack.hijack` the route
+answers 501. `protocols:` selects the first server token offered by the client (whole,
+case-sensitive HTTP tokens; accepts with no header when none matches).
+
+**Pub/sub (`subscribe`, `unsubscribe`, `Road.broadcast`).** Covers
+`socket.subscribe(channel)` / `socket.subscribe(channel) { |message| ... }`,
+`socket.unsubscribe(channel_or_handle)`, and
+`Road.broadcast(channel, message, event: nil, id: nil)` (`Road::Broadcast::MAX`, 64 KiB).
+Without a block, `subscribe` forwards `message` directly and returns `socket`. With a block,
+it invokes the block per broadcast (isolated from other sockets on error) and returns a
+handle for selective `unsubscribe(handle)`; `unsubscribe(channel)` drops all subscriptions
+on that channel, and closing drops every handle. Under `Road::Server`, broadcasts reach
+every forked worker and the jobs process through one non-blocking datagram inbox per worker
+(a full inbox drops the message for that worker). Under Rack, broadcasts reach the current
+process only; Puma's workers do not share them.
 
 ### Instrumentation hooks: experimental, both runtimes
 

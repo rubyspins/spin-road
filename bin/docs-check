@@ -1,0 +1,172 @@
+#!/usr/bin/env ruby
+# Check relative Markdown links, heading anchors, and Ruby code fences across the docs.
+require "prism"
+
+class DocsCheck
+  DOC_GLOBS = ["README.md", "docs/**/*.md", "examples/*/README.md"]
+  FENCE_OPEN = /\A[ \t]*(`{3,}|~{3,})[ \t]*(.*)\z/
+  HEADING = /\A[ \t]*\#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*\z/
+  LINK = /\[(?:[^\[\]]|\[[^\]]*\])*\]\(([^)]+)\)/
+  CODE_SPAN = /(`+).*?\1/
+  SCHEME = /\A[a-z][a-z0-9+.-]*:/i
+  TITLE_SUFFIX = /\s+(?:"[^"]*"|'[^']*')\z/
+
+  Fence = Struct.new(:char, :width, :lang, :start_line, :lines)
+
+  def initialize(root)
+    @root = root
+    @headings = {}
+    @errors = []
+    @links = 0
+    @ruby_blocks = 0
+  end
+
+  def run
+    files = doc_files
+    files.each { |path| check_file(path) }
+    abort @errors.join("\n") unless @errors.empty?
+
+    puts "docs-check: ok (#{files.size} files, #{@links} links, #{@ruby_blocks} ruby blocks)"
+  end
+
+  private
+
+  def doc_files = DOC_GLOBS.flat_map { |glob| Dir.glob(File.join(@root, glob)).sort }.uniq
+
+  def relative(path) = path.delete_prefix("#{@root}/")
+
+  def check_file(path)
+    fence = nil
+    File.readlines(path, chomp: true, encoding: "UTF-8").each_with_index do |line, index|
+      fence = process_line(path, line, index + 1, fence)
+    end
+    @errors << "#{relative(path)}:#{fence.start_line}: unclosed code fence" if fence
+  end
+
+  def process_line(path, line, line_no, fence)
+    return handle_fenced_line(path, line, fence) if fence
+
+    opened = open_fence(line, line_no)
+    return opened if opened
+
+    check_links(path, line, line_no)
+    nil
+  end
+
+  def open_fence(line, line_no)
+    match = FENCE_OPEN.match(line)
+    return unless match
+
+    marker, rest = match.captures
+    return if marker[0] == "`" && rest.include?("`")
+
+    lang = rest.split.first.to_s.downcase
+    Fence.new(marker[0], marker.length, lang, line_no, [])
+  end
+
+  def handle_fenced_line(path, line, fence)
+    if closing_fence?(line, fence)
+      check_ruby_block(path, fence) if fence.lang == "ruby"
+      return nil
+    end
+
+    fence.lines << line
+    fence
+  end
+
+  def closing_fence?(line, fence) = /\A[ \t]*#{Regexp.escape(fence.char)}{#{fence.width},}[ \t]*\z/.match?(line)
+
+  def check_ruby_block(path, fence)
+    @ruby_blocks += 1
+    result = Prism.parse(fence.lines.join("\n"))
+    return if result.success?
+
+    error = result.errors.first
+    err_line = fence.start_line + error.location.start_line
+    @errors << "#{relative(path)}:#{err_line}: invalid ruby snippet: #{error.message}"
+  end
+
+  def check_links(path, line, line_no)
+    line.gsub(CODE_SPAN, "").scan(LINK) do |match|
+      target = normalize_target(match.first)
+      next if target.empty? || SCHEME.match?(target)
+
+      @links += 1
+      validate_target(path, line_no, target)
+    end
+  end
+
+  def normalize_target(raw)
+    target = raw.strip.sub(TITLE_SUFFIX, "")
+    return target[1..-2] if target.start_with?("<") && target.end_with?(">")
+
+    target
+  end
+
+  def validate_target(path, line_no, target)
+    file_part, anchor = target.split("#", 2)
+    resolved = file_part.empty? ? path : File.expand_path(file_part, File.dirname(path))
+    unless File.exist?(resolved)
+      @errors << "#{relative(path)}:#{line_no}: broken link #{target.inspect} (target not found)"
+      return
+    end
+
+    validate_anchor(path, line_no, target, resolved, anchor) if anchor && !anchor.empty?
+  end
+
+  def validate_anchor(path, line_no, target, resolved, anchor)
+    unless File.file?(resolved)
+      @errors << "#{relative(path)}:#{line_no}: broken link #{target.inspect} (target is not a file)"
+      return
+    end
+
+    return if headings_for(resolved).key?(anchor)
+
+    @errors << "#{relative(path)}:#{line_no}: broken anchor #{target.inspect} (heading ##{anchor} not found)"
+  end
+
+  def headings_for(path) = @headings[path] ||= extract_headings(path)
+
+  def extract_headings(path)
+    slugs = {}
+    counts = Hash.new(0)
+    fence = nil
+    File.readlines(path, chomp: true, encoding: "UTF-8").each_with_index do |line, index|
+      fence = collect_heading(line, index + 1, fence, slugs, counts)
+    end
+    slugs
+  end
+
+  def collect_heading(line, line_no, fence, slugs, counts)
+    return closing_fence?(line, fence) ? nil : fence if fence
+
+    opened = open_fence(line, line_no)
+    return opened if opened
+
+    match = HEADING.match(line)
+    record_slug(slugify(match[1]), slugs, counts) if match
+    nil
+  end
+
+  def record_slug(base, slugs, counts)
+    suffix = counts[base]
+    slug = base
+    if suffix > 0
+      suffix += 1 while slugs.key?("#{base}-#{suffix}")
+      slug = "#{base}-#{suffix}"
+    end
+    counts[base] = suffix + 1
+    slugs[slug] = true
+  end
+
+  def slugify(heading)
+    text = heading.gsub(/\[([^\]]+)\]\([^)]*\)/, "\\1")
+      .gsub(/`([^`]+)`/, "\\1")
+      .gsub(/<[^>]+>/, "")
+      .downcase
+    text.gsub(/[^\p{L}\p{N} _-]/, "").tr(" ", "-")
+  end
+end
+
+abort "usage: bin/docs-check" unless ARGV.empty?
+DocsCheck.new(File.expand_path("..", __dir__)).run
