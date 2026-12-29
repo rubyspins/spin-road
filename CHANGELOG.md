@@ -14,7 +14,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
-- `Road::SPINEL` moves from `1a2e31e8db` to `4f8dd2a607`: matz/spinel of 2026-12-27 and our later fixes, among them REXML prefixes declared after their use in the same tag.
+- `Road::SPINEL` moves from `1a2e31e8db` to `d0ddee02ac`: matz/spinel of 2026-12-28 and our later fixes, among them REXML prefixes declared after their use in the same tag.
 
 ## [0.17.0] - 2026-12-29
 
