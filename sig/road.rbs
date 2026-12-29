@@ -29,7 +29,7 @@ class Road
     def data: () -> String
     def size: () -> Integer
 
-    # Moves (or writes) the upload to dest, mode 0644; returns dest.
+    # Moves (or writes) the upload to dest, creating missing parent directories, mode 0644; returns dest.
     def save_as: (String dest) -> String
   end
 

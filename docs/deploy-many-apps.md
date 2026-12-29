@@ -16,7 +16,7 @@ Build on the same operating system and kind of processor as your server.
 
 One file does both jobs. `app migrate` brings the database up to date and exits. `app serve`, or just `app`, answers
 requests until it is told to stop. The commands are in your [`server.rb`](../examples/starter/server.rb), and
-[you can add more](road-api.md#a-command-line-for-the-binary).
+[you can add more](workers-and-commands.md#a-command-line-for-the-binary).
 
 ## Set up the service
 

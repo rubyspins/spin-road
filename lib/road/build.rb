@@ -21,11 +21,19 @@ class Road
       def ok? = outcome == :ok
     end
 
-    # A budget from the command line: a whole number of seconds, at least 1.
-    def self.timeout_value(text)
-      raise ArgumentError, "--timeout needs a whole number of seconds, at least 1 (got #{text.inspect})" unless text.to_s.match?(/\A[1-9]\d{0,6}\z/)
+    # A budget from the command line or ROAD_BUILD_TIMEOUT: a whole number of seconds, at least 1.
+    def self.timeout_value(text, source: "--timeout")
+      raise ArgumentError, "#{source} needs a whole number of seconds, at least 1 (got #{text.inspect})" unless text.to_s.match?(/\A[1-9]\d{0,6}\z/)
 
       text.to_i
+    end
+
+    # Default compile budget: ROAD_BUILD_TIMEOUT when set and non-empty, else DEFAULT_TIMEOUT.
+    def self.default_timeout(env = ENV)
+      raw = env["ROAD_BUILD_TIMEOUT"]
+      return DEFAULT_TIMEOUT if raw.nil? || raw.empty?
+
+      timeout_value(raw, source: "ROAD_BUILD_TIMEOUT")
     end
 
     # Where an app's own files are looked for: the entry file's directory, then the project

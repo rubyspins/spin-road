@@ -11,6 +11,8 @@ After reading it, you'll know:
 - how to test an app on Ruby and as a native program
 - what your code must look like for the compiler to accept it
 
+[A script](../bin/getting-started-check) runs the commands in this guide and checks the answers on Ruby and natively.
+
 ## Create the app
 
 Check that `ruby --version` says 3.3 or newer. Then install Road and create the app:
@@ -110,7 +112,7 @@ These files are now yours. `routes/books.rb` holds the routes, `models/book.rb` 
 `views/books/` has the pages. Edit any of them and reload the page to see the change.
 
 > **Anyone can add and delete books for now.** If only some people should, run
-> `bundle exec road generate authentication` *before* `generate resource --html`, and follow
+> `bundle exec road generate authentication` and follow
 > [Accounts and sign-in](authentication.md).
 
 ## Test it
@@ -166,6 +168,10 @@ server with one thread per process, and add processes when you need more:
 ```sh
 bundle exec puma -t 1:1 -w 4 -p 4593 config.ru
 ```
+
+Once the app has HTML forms or sessions, set a shared `SESSION_SECRET` (at least 32 bytes) in the environment
+before starting multiple workers; otherwise each worker invents its own secret and session or CSRF cookies fail
+when a request lands on another worker.
 
 Why one thread? Road keeps requests in different threads apart, but it can't do that for your database
 connection or your own global state.
