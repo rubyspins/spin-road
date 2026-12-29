@@ -204,7 +204,12 @@ bundle exec road doctor
 ```
 
 Checks Ruby, the gems, the compiler, a C compiler, git and SQLite, and prints a line for each: ok, or what is missing. It
-exits with 1 if anything is. It also warns about Rack middleware that a native program won't run.
+exits with 1 if anything is, and with 2 if a check itself broke. It also warns about Rack middleware that a native program won't run.
+
+`--json` prints one JSON document instead: a `schema` number, `ok`, and `results` with an `id`, a `status` (`pass`, `warning`,
+`failure` or `skipped`), a `title`, the `evidence` and a `remedy`.
+
+With the optional `spin-doctor` gem in the app's `Gemfile`, its checks of the project are added.
 
 ## Gems that bring C code
 

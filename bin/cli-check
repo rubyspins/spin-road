@@ -108,6 +108,8 @@ echo "  generated Gemfile resolves road $ROAD_VERSION from the --source gem serv
 road_in_app doctor | tee "$WORK/doctor.txt" | sed 's/^/    /'
 grep -q '^doctor: all checks pass$' "$WORK/doctor.txt" || fail "road doctor found something missing"
 if grep -qF "$SPINEL_ROOT" "$WORK/doctor.txt"; then fail "road doctor printed SPINEL_ROOT's value"; fi
+expect_status 0 "road help doctor" road_in_app help doctor
+road_in_app doctor --json | ruby -rjson -e 'exit JSON.parse($stdin.read).fetch("ok")' || fail "road doctor --json is not a passing JSON document"
 (cd "$TOOLS" && BUNDLE_APP_CONFIG="$TOOLS/.bundle" SPINEL_ROOT='' bundle exec road doctor > "$WORK/doctor-bare.txt" 2>&1) && fail "road doctor passed without spin-off and SPINEL_ROOT"
 echo "  in a bundle without spin-off or SPINEL_ROOT: $(tail -n 1 "$WORK/doctor-bare.txt")"
 
