@@ -39,11 +39,6 @@ trap cleanup EXIT
 # shellcheck disable=SC1091
 . "$ROAD_ROOT/bin/support/installed-gems.sh"
 
-# Plain `road` would run the newest release on this machine instead of the .dev package.
-mkdir -p "$WORK/bin"
-printf '#!/bin/sh\nexec "%s/bin/road" "_%s_" "$@"\n' "$GEM_HOME" "$ROAD_VERSION" > "$WORK/bin/road"
-chmod +x "$WORK/bin/road"
-
 c_locale() { env -u LANG -u LC_CTYPE LC_ALL=C "$@"; }
 
 stop_server() {

@@ -115,7 +115,7 @@ diff -u "$ROAD_ROOT/probes/starter/replay.txt" "$WORK/rack.txt" || fail "answers
 echo "replay: Rack and native identical ($(wc -l < "$WORK/rack.txt" | tr -d ' ') lines), as probes/starter/replay.txt"
 spinup_db="$WORK/spinup.sqlite3"
 spinup_port=$(free_port)
-(cd "$APP" && INVENTORY_DB="$spinup_db" BUNDLE_APP_CONFIG="$APP/.bundle" PATH="$GEM_HOME/bin:$PATH" exec env -u LANG -u LC_CTYPE LC_ALL=C road spin-up --port "$spinup_port" --poll 0.05 > "$WORK/spinup.log" 2>&1) &
+(cd "$APP" && INVENTORY_DB="$spinup_db" BUNDLE_APP_CONFIG="$APP/.bundle" PATH="$WORK/bin:$GEM_HOME/bin:$PATH" exec env -u LANG -u LC_CTYPE LC_ALL=C road spin-up --port "$spinup_port" --poll 0.05 > "$WORK/spinup.log" 2>&1) &
 SERVER=$!
 for _ in $(seq 1 200); do grep -qF "listening on http://127.0.0.1:$spinup_port" "$WORK/spinup.log" 2>/dev/null && break; sleep 0.1; done
 grep -qF "listening on http://127.0.0.1:$spinup_port" "$WORK/spinup.log" || { cat "$WORK/spinup.log" >&2; fail "starter road spin-up did not print readiness URL"; }
