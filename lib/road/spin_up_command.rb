@@ -43,9 +43,9 @@ class Road
           (road.frontend.json), and apply pending development migrations. Refuses production
           environments and unsupported or ambiguous layouts before side effects.
           Defaults to CRuby; --check-native also prepares the pinned Spinel compiler via
-          road setup (honoring SPINEL_ROOT) and verifies native prerequisites. --dry-run
-          shows the plan offline without evaluating app code, writing files, opening the
-          database or starting processes.
+          road setup (honoring SPINEL_ROOT) and checks native builds in the background.
+          --dry-run shows the plan offline without evaluating app code, writing files,
+          opening the database or starting processes.
       TEXT
     end
 
@@ -456,10 +456,9 @@ class Road
           out:,
           err:,
           program:,
-          frontend: layout[:frontend]
+          frontend: layout[:frontend],
+          check_native: options[:check_native]
         }
-        # Forward --check-native automatically once DevServer supports the native watch milestone.
-        server_opts[:check_native] = true if options[:check_native] && dev_server_supports_check_native?
         DevServer.new(**server_opts).run
       rescue ArgumentError => e
         err.puts "road: #{e.message}"
@@ -525,8 +524,6 @@ class Road
     rescue SocketError, SystemCallError => e
       "cannot bind #{host}:#{port} (#{e.message})"
     end
-
-    def self.dev_server_supports_check_native? = DevServer.instance_method(:initialize).parameters.any? { |_, name| name == :check_native }
 
     def self.gem_version(name)
       Gem::Specification.find_by_name(name).version.to_s

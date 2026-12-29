@@ -563,6 +563,7 @@ su_port3=$(free_port)
 SU_PID=$!
 wait_ready_log "$WORK/spinup-native.log" "listening on http://127.0.0.1:$su_port3"
 grep -q "spin-up: native compiler ready" "$WORK/spinup-native.log" || fail "spin-up --check-native did not confirm native compiler"
+wait_ready_log "$WORK/spinup-native.log" "checking native build for generation 1"
 kill -TERM "$SU_PID" 2> /dev/null || true
 wait "$SU_PID" || fail "spin-up --check-native did not exit 0 on SIGTERM"
 echo "  road spin-up cold, warm offline and --check-native all passed"

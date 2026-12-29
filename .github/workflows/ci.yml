@@ -117,6 +117,8 @@ jobs:
           git -C "$SPINEL_ROOT" rev-parse HEAD
           bin/probe > build/matrix.json
           git diff --check
+      - name: Check native builds while serving CRuby
+        run: bundle exec ruby probes/acceptance/native_check.rb
       - name: Build the probes with the signatures in sig/
         run: |
           mkdir -p build/rbs
