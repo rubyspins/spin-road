@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-29
+
 ### Changed
 
 - `Road::SPINEL` moves from `1a2e31e8db` to `4f8dd2a607`: matz/spinel of 2026-12-27 and our later fixes, among them REXML prefixes declared after their use in the same tag.
@@ -649,7 +651,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/rubyspins/spin-road/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/rubyspins/spin-road/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/rubyspins/spin-road/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/rubyspins/spin-road/compare/v0.16.0...v0.16.1
