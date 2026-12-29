@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
+
 ## [0.17.1] - 2026-12-29
 
 ### Changed
