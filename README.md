@@ -4,28 +4,32 @@
 
 # Spin Road
 
-Road is a small Ruby web framework that runs on CRuby and compiles, unchanged, into one
-native executable with [Spinel](https://github.com/matz/spinel). Develop and test on Rack
-under CRuby; deploy each app as its own binary with its own HTTP server. It aims
-to read like Sinatra, cover what Roda apps use, and stay plain enough for an agent to drive.
+Road is a small web framework for Ruby. You write and test your app in ordinary Ruby, and when it is
+ready, [Spinel](https://github.com/matz/spinel) compiles the same code into one native program. Copy that
+file to a server and run it: the server needs no Ruby and no gems.
 
-- **One source, two runtimes:** every feature has a parity probe whose CRuby and native
-  output must match byte for byte (`bin/probe`).
-- **The Roda features apps use, without metaprogramming:** routes with typed segments,
-  `on`/`mount`, filters, JSON returns, cookies, CSRF,
-  [signed sessions with opt-in renewal](docs/sessions.md#signed-cookie-lifetime),
-  [generated accounts and sign-in](docs/authentication.md),
-  `default_headers`, CORS, request logs, multipart uploads, static files (from memory and gzipped with
-  `cached_static`), precompiled ERB views, WebSockets (with opt-in Action Cable via
-  `road/cable`), and a gzipped in-memory page cache that empties when the data changes.
-  A threaded server can [answer cached GETs on its event loop](docs/road-api.md#cached-gets-on-the-event-loop).
-- **Small:** a native app needs about 7 MB of memory, and a 1 GB upload and download peaks at
-  48 MB (`bin/membench`, 0.12.3).
+```ruby
+# app.rb
+require "road"
 
-## Install
+class App < Road
+  get "/hello/:name" do |name|
+    text "Hello, #{name}!"
+  end
 
-Road is experimental: before 1.0 a minor release may change the API. Start a new app in local
-development (Ruby 3.3+):
+  get "/posts/:id(int)" do |id|
+    halt 404, {error: "not_found"} unless id == 1
+    {id: id, title: "First post"} # a Hash is sent as JSON
+  end
+end
+```
+
+If you know Sinatra or Roda, you can already read this. Road keeps their feel, but leaves out the
+metaprogramming that a compiler can't follow.
+
+## Start an app
+
+You need Ruby 3.3 or newer.
 
 ```sh
 gem install spin-road
@@ -34,59 +38,68 @@ cd bookstore
 road spin-up
 ```
 
-Or add the gems directly to an existing Gemfile:
+`road spin-up` installs the gems, prepares the database and starts a server that reloads as you edit.
+[Getting Started](docs/getting-started.md) goes on from here: your first route, a page backed by a table,
+a test, and the finished program.
+
+Road is still experimental. Until 1.0, a minor release may change the API, and the
+[changelog](CHANGELOG.md) says what to do about it.
+
+## What you can build with it
+
+- **Pages and JSON APIs.** Routes, filters, forms, file uploads, and ERB views compiled ahead of time.
+- **Apps people sign in to.** `road generate authentication` writes the sign-up and sign-in pages into
+  your app, where you can change them. [Sessions](docs/sessions.md) and protection against forged forms
+  are part of Road.
+- **Apps that keep data.** `road generate resource book title:string --html` gives you a table, a model,
+  pages and tests, on SQLite through [Spinoff](https://github.com/rubyspins/spinoff).
+- **Live pages.** WebSockets, server-sent events, and Action Cable's protocol.
+- **Many small apps on one small server.** A native app needs about 7 MB of memory
+  ([measured](docs/deploy-many-apps.md#memory)).
+
+You can trust that what works in development works in production: each feature has a check that runs on
+Ruby and as a native program, and the two answers must be the same, byte for byte.
+
+## Add Road to a project you have
 
 ```sh
-bundle add spin-road  # then require "road"
-bundle add spin-off --version "~> 0.16.0"   # only for Road::SQLite (road/sqlite)
+bundle add spin-road                        # then require "road"
+bundle add spin-off --version "~> 0.16.0"   # only for SQLite (road/sqlite)
 ```
 
-Native builds use Spinel from our fork at the commit in `Road::SPINEL`. The first
-`road build` or `road test` installs it (`--offline` skips that; `SPINEL_ROOT` overrides).
-
-## Quick start
-
-```ruby
-# app.rb
-require "road"
-
-class App < Road
-  default_headers "x-frame-options" => "DENY"
-  log_requests
-
-  get "/hello/:name" do |name|
-    text "Hello, #{name}!"
-  end
-
-  get "/posts/:id(int)" do |id|
-    halt 404, {error: "not_found"} unless id == 1
-    {id: id, title: "First post"}            # a Hash is sent as JSON
-  end
-end
-```
-
-On CRuby, with any Rack server (`config.ru`: `require_relative "app"; run App`):
-
-```sh
-bundle exec rackup -p 4593
-```
-
-Natively, an entry file hands the app to Road's server, and `road-build` compiles it:
+With the `app.rb` above, one more file starts the server:
 
 ```ruby
 # server.rb
 require_relative "app"
 require "road/server"
-Road::Server.from_env(App.handler).run         # BIND, PORT, WORKERS, MAX_BODY
+
+Road::Server.from_env(App.handler).run
 ```
+
+Run it with Ruby while you work, then build it. Both listen on http://127.0.0.1:4592 unless you set `PORT`.
 
 ```sh
+bundle exec ruby server.rb
+
 bundle exec road build server.rb -o build/app
-PORT=8080 build/app
+build/app
 ```
 
-A gem that brings C code, such as bcrypt, is named in the app's `spin.toml`. See
-[the build guide](docs/road-cli.md#gems-that-bring-c-code).
+The first build also downloads and builds the compiler, once per machine, so give it a few minutes. Road
+is also a Rack app: `run App` in a `config.ru` works with Puma and the rest.
+
+## Where to go next
+
+- [Getting Started](docs/getting-started.md): from an empty folder to a running program
+- [Build a booking app](docs/guide.md): tables, pages, access rules, and two people wanting the last seat
+- [Accounts and sign-in](docs/authentication.md), also for people coming from a Rails app
+- [App API](docs/road-api.md): every route option and helper, and how they compare with Sinatra and Roda
+- [Deploying](docs/deploy-many-apps.md) and [running the server](docs/operations.md)
+- [Benchmarks](docs/benchmarks.md) against Rails, Sinatra, Hanami and Roda
+- [All documentation](docs/README.md)
+
+To work on Road itself, start with [Developing](DEVELOPING.md).
 
 ## Why "Spin Road"?
 
@@ -103,36 +116,6 @@ serendipity). The character's motto fits the framework a little too well:
 > *"Don't blink, I was that blur on the horizon."*
 
 ![Spin Road](docs/assets/spin-road-banner.png)
-
-## Type signatures
-
-The gem ships RBS signatures for Road's core in `sig/road.rbs`: the routing DSL and
-request and response helpers an app class calls (`get`, `post`, `on`, `mount`, `before`,
-`params`, `json`, `halt`, `redirect` ...), and `Road::Request`, `Road::Response`,
-`Road::Upload` and `Road::Halt`. The server, views, forms, sessions, assets, i18n,
-WebSockets, events and the generators have none yet. Editors and type checkers that read
-RBS pick them up from the installed gem, and `rbs -I sig validate` checks them.
-
-Spinel can take them too. It trusts a signature and emits native code from it, so a wrong
-signature is a wrong native program; pass `--strict-rbs`, which refuses a build where the
-code contradicts or silently drops one, and `--no-inline-rbs`:
-
-```sh
-spinel --strict-require --no-inline-rbs --rbs "$(dirname "$(gem which road)")/../sig" --strict-rbs app.rb -o app
-```
-
-Parameters, headers, cookies and uploads are declared `Hash[untyped, untyped]`, the form
-Road builds them in natively, though their keys are Strings.
-
-## Documentation
-
-- [Documentation Index](docs/README.md)
-- [Getting Started](docs/getting-started.md)
-- [App API](docs/road-api.md) (routes, helpers, filters, handlers, uploads, and how they compare with Sinatra and Roda)
-- [Deploying many apps](docs/deploy-many-apps.md) (one binary, unit, port and SQLite file per app)
-- [Benchmarks](docs/benchmarks.md)
-- [Developing](DEVELOPING.md)
-- [Changelog](CHANGELOG.md)
 
 ## License
 
