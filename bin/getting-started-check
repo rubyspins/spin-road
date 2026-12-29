@@ -104,7 +104,7 @@ run_guide_cmd() { # dir cmd [log_file]
   local dir=$1 cmd=$2 log=${3:-$WORK/cmd.log} rc=0
   (
     cd "$dir"
-    PATH="$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$dir/.bundle" SPINEL_ROOT="$SPINEL_ROOT" \
+    PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$dir/.bundle" SPINEL_ROOT="$SPINEL_ROOT" \
       sh -c "$cmd"
   ) > "$log" 2>&1 || rc=$?
   if [ "$rc" -ne 0 ]; then
@@ -200,12 +200,13 @@ ready_line="${ready_tpl//:4592/:$dev_port}"
 DEV_DB="$WORK/dev.sqlite3"
 (
   cd "$APP"
-  PATH="$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port" \
+  PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port" \
     exec sh -c "$spinup_cmd"
 ) > "$WORK/spinup.log" 2>&1 &
 SERVER=$!
 wait_ready_log "$WORK/spinup.log" "$ready_line"
 echo "    $ready_line"
+grep -qxF "    spin-road ($ROAD_VERSION)" "$APP/Gemfile.lock" || fail "the app does not run road $ROAD_VERSION"
 
 curl_cmd=$(guide_extract block "Create the app" sh 1 | tr -d '\n')
 expected_item=$(guide_extract block "Create the app" json 0 | tr -d '\n')
@@ -261,7 +262,7 @@ guide_extract has "Add a page of books" "http://127.0.0.1:4592/books"
 dev_port2=$(free_port)
 (
   cd "$APP"
-  PATH="$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port2" \
+  PATH="$WORK/bin:$GEM_HOME/bin:$PATH" BUNDLE_APP_CONFIG="$APP/.bundle" BOOKSTORE_DB="$DEV_DB" PORT="$dev_port2" \
     exec sh -c "$spinup_cmd"
 ) > "$WORK/spinup2.log" 2>&1 &
 SERVER=$!

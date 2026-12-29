@@ -74,6 +74,11 @@ export GEM_PATH
 gem install --local --no-document --quiet "$WORK/packages/road.gem" "$WORK/packages/spin-off.gem" "$WORK/packages/spin-move.gem" > /dev/null 2>&1
 unset BUNDLE_GEMFILE BUNDLE_PATH BUNDLE_APP_CONFIG RUBYOPT RUBYLIB
 
+# Plain `road` would run the newest release on this machine instead of the .dev package.
+mkdir -p "$WORK/bin"
+printf '#!/bin/sh\nexec "%s/bin/road" "_%s_" "$@"\n' "$GEM_HOME" "$ROAD_VERSION" > "$WORK/bin/road"
+chmod +x "$WORK/bin/road"
+
 bundle_for() { # dir, gem lines...
   local dir=$1; shift
   mkdir -p "$dir"
