@@ -1,8 +1,23 @@
 # Sessions
 
-Road has two session stores. Both give handlers the same `session` Hash of String keys
-and String values, and `csrf_protection` works with either. Setting a value to nil removes
-it. Saving any other type raises and the request answers 500, so store `id.to_s`.
+HTTP has no memory. Each request arrives as if it were the first, so an app that wants to remember a visitor needs a
+session: a small Hash that comes back with that visitor's next request.
+
+```ruby
+session["theme"] = "dark"   # on one request
+session["theme"]            # "dark" on the next
+```
+
+Keys and values are Strings, so store `id.to_s`: saving anything else raises, and the visitor gets a 500. Set a value to
+`nil` to remove it.
+
+Road can keep that Hash in two places. **In a signed cookie**, it needs no database: the browser carries the data, and the
+signature shows if anyone changed it. **On the server**, the cookie holds only a random identifier, and you can end a
+session whenever you want.
+
+Choose server-side sessions when people sign in, because only those can sign someone out everywhere. If you use
+[`road generate authentication`](authentication.md), that is already done for you. Your code uses the same `session` either
+way.
 
 | | Signed cookies (default) | Server-side |
 |---|---|---|
@@ -16,7 +31,7 @@ it. Saving any other type raises and the request answers 500, so store `id.to_s`
 
 ## Signed cookie lifetime
 
-By default Road sends a cookie when the session changes. `max_age:` sets how many
+How long should Road remember someone? By default, it sends a cookie when the session changes. `max_age:` sets how many
 seconds the browser keeps it after each write. Without `max_age:`, it is a browser
 session cookie. The old cookie format has no server-side expiry.
 

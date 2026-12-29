@@ -1,13 +1,23 @@
-# Accounts and sign-in
+# Accounts and Sign-in
+
+Sooner or later an app needs to know who is using it. Road can write that part for you: pages to sign up, sign in, sign
+out and change the password. They become ordinary files in your app, so you can read them, restyle them and change how they
+work.
+
+## Add accounts
+
+In an app made by `road new`:
 
 ```sh
-road generate authentication   # in an app made by road new
-road db migrate && road test
+bundle exec road generate authentication
+bundle exec road db migrate
+bundle exec road test
 ```
 
-This adds pages to sign up, sign in, sign out and change the password, as code your app owns. `--no-sign-up`
-leaves out the public sign-up page. Create accounts from the command line in either case; the password is
-typed, or read from standard input:
+Start the app with `road spin-up` and open `/sign-up` to make the first account.
+
+If you don't want strangers to sign up, add `--no-sign-up` to the first command, and create accounts yourself. It asks for
+the password:
 
 ```sh
 bundle exec ruby server.rb create-account ada@example.com
@@ -16,49 +26,56 @@ build/shop create-account ada@example.com                   # the same, natively
 
 ## Close your pages
 
-**Your existing routes stay open.** Only `/account` needs a sign-in. Close others in `app.rb`, by prefix:
+**The pages you already have stay open to everyone.** Only `/account` asks for a sign-in, because Road can't know which of
+your pages are private. Tell it in `app.rb`. This closes everything under `/orders`:
 
 ```ruby
 before("/orders") { Authentication.require_sign_in }
 ```
 
-`Authentication.account` is the signed-in `Account`, or `nil`. Being signed in says who someone is, not what
-they may do: check that a record belongs to the account before showing it.
+In a route, `Authentication.account` is the person's `Account`, or `nil` when nobody is signed in.
+
+Signing in tells you who someone is, not what they may see. If Ada opens `/orders/7`, check that order 7 is hers before you
+show it.
 
 ## Coming from Rails
 
-People can keep their passwords: `road/bcrypt` checks the digests of `has_secure_password`. At someone's next
-sign-in, the app replaces theirs with one of Road's own.
+Nobody has to choose a new password when you move an app from Rails. `road/bcrypt` can check the passwords that
+`has_secure_password` stored. The first time someone signs in, the app replaces the old digest with one of Road's own, and
+they never notice.
 
 1. Add `gem "bcrypt", "~> 3.1"` to the `Gemfile`, and `bcrypt` to [`spin.toml`](road-cli.md#gems-that-bring-c-code)
    for native builds.
 2. Add `require "road/bcrypt"` below `require "road/password"` in `app.rb`.
 3. Copy each user's address and `password_digest` to `accounts`. Addresses there are unique whatever their letter case.
 
-A refused sign-in then takes about twice as long: it does the work of both kinds of digest, so that the time does not
-tell whether an account exists or which kind it has. Once no digest in `accounts` starts with `$2`, undo steps 1 and 2.
+A refused sign-in then takes about twice as long. That is on purpose: Road does the work for both kinds of password every
+time, so nobody can learn from the delay whether an account exists.
+
+When no digest in `accounts` starts with `$2` any more, everyone has moved over, and you can undo steps 1 and 2.
 
 ## Before you deploy
 
-- **HTTPS.** Browsers send the cookie over HTTPS and to `localhost` only. For plain HTTP on another address in
+- **Use HTTPS.** Browsers send the sign-in cookie over HTTPS and to `localhost` only. For plain HTTP on another address in
   development, set `SECURE_COOKIES=0`.
-- **Behind a CDN** or another proxy with a public address, all visitors share one sign-in limit: `client_ip` sees
-  through proxies on this machine or a private network only. Pass `by:` to `rate_limit` there.
-- **Limits are per process** and start again when it restarts: 10 tries in 3 minutes per visitor and 50 per
-  address. Many failed tries can keep an address from signing in for up to 3 minutes.
-- **Sign-up is open to anyone** and shows whether an address has an account. It does not confirm the address.
+- **Know the limits on guessing.** In 3 minutes, a visitor gets 10 tries and an account gets 50. Each process counts for
+  itself and forgets when it restarts. Someone who keeps guessing at an account can lock its owner out for up to 3 minutes.
+- **Behind a CDN**, all visitors look like one, and share one limit. Road sees through proxies on the same machine or a
+  private network, but not through one with a public address. Pass `by:` to `rate_limit` to tell visitors apart.
+- **Sign-up is open to anyone.** It doesn't check that the address is really theirs, and it does tell them when an address
+  already has an account.
 
-## What it does
+## What protects your users
 
-| Threat | Answer |
+| If someone… | Road… |
 | --- | --- |
-| Stolen database | Passwords are PBKDF2 digests, and session cookies are stored as digests |
-| Stolen cookie | `HttpOnly`, `Secure`, `SameSite=Lax`. Signing out ends the session on the server, and changing the password ends all of them |
-| A session planted before sign-in | Signing in gives the session a new identifier |
-| Forged forms | `same_origin_writes` and `csrf_protection` |
-| Guessed passwords | The limits above, and at least 12 characters |
-| Finding out who has an account | Sign-in gives the same answer, after the same work, for an unknown address and a wrong password |
-| Redirects to another site | Only local paths are followed after sign-in |
+| steals the database | keeps only digests in it, of passwords (PBKDF2) and of session cookies |
+| goes after the cookie | sets `HttpOnly`, `Secure` and `SameSite=Lax`. Signing out ends the session on the server, and changing the password ends all of them |
+| plants a session before sign-in | gives the session a new identifier at sign-in |
+| sends a form from another site | refuses it ([how](sessions.md#forms-from-other-sites)) |
+| guesses passwords | applies the limits above, and asks for at least 12 characters |
+| tries to find out who has an account | answers a sign-in with an unknown address just as it answers a wrong password, and as slowly |
+| sends a link that leads elsewhere after sign-in | follows only addresses inside your app |
 
-Not included: resetting a forgotten password, confirming addresses, two-factor sign-in and social sign-in.
-An app on PostgreSQL needs [another session store](sessions.md).
+Some things are left for you to add: resetting a forgotten password, confirming email addresses, two-factor sign-in, and
+signing in with another service. An app on PostgreSQL also needs [another session store](sessions.md#other-backends).
