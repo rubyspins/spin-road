@@ -19,6 +19,7 @@ class Road
   class DoctorCommand
     SCHEMA = 1
     PROVIDER = "spin-doctor"
+    BROKEN = "doctor.provider"
     # What the text says for each status.
     WORDS = { pass: "ok", failure: "missing", warning: "warning", skipped: "optional" }.freeze
     GEMS = { "spin-off" => "Road::SQLite, Spinoff and migrations", "rack" => "serving on CRuby", "puma" => "serving on CRuby" }.freeze
@@ -50,17 +51,28 @@ class Road
       doctor.status
     end
 
+    # The checks of spin-doctor that found something, except the IDs in skip. None without the gem.
+    # The bundle has activated every gem in it by now. One that is only installed is left alone.
+    def self.provided(dir, env, skip:, runtime: :native)
+      return [] unless Gem.loaded_specs.key?(PROVIDER)
+
+      require "spin_doctor"
+      SpinDoctor.check(dir, runtime:, env:, skip:).results.reject { |result| result.status == :skipped }
+    rescue StandardError, ScriptError => e
+      # The class alone: a message may hold a path.
+      [Check.new(BROKEN, :failure, PROVIDER, "is in the bundle and broke (#{e.class})", "Update it, or take it out of the Gemfile")]
+    end
+
     def initialize(dir, env)
       @dir = dir
       @env = env
-      @broken = false
       made = [ruby, road, *gems, spinel, c_compiler, git, sqlite, argon2id, middleware, frontend].compact
-      @checks = made + provided(made.map(&:id))
+      @checks = made + self.class.provided(dir, env, skip: made.map(&:id))
       @failed = @checks.count { |check| check.status == :failure }
     end
 
     def status
-      return 2 if @broken
+      return 2 if @checks.any? { |check| check.id == BROKEN }
 
       @failed.zero? ? 0 : 1
     end
@@ -144,18 +156,6 @@ class Road
 
       state = spec.installed? ? "dependencies installed" : "dependencies not installed (run road spin-up)"
       check("app.frontend", "frontend", true, "#{spec.dir}/ (#{spec.package_manager}, #{state})")
-    end
-
-    # The bundle has activated every gem in it by now. One that is only installed is left alone.
-    def provided(made)
-      return [] unless Gem.loaded_specs.key?(PROVIDER)
-
-      require "spin_doctor"
-      SpinDoctor.check(@dir, env: @env, skip: made).results.reject { |result| result.status == :skipped }
-    rescue StandardError, ScriptError => e
-      @broken = true
-      # The class alone: a message may hold a path.
-      [Check.new("doctor.provider", :failure, PROVIDER, "is in the bundle and broke (#{e.class})", "Update it, or take it out of the Gemfile")]
     end
   end
 end

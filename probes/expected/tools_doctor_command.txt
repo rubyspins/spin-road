@@ -19,7 +19,7 @@ installed, but not in the bundle:
 with spin-doctor:
   schema 1, ok as the results say: true
   keys: id status title evidence remedy
-  ids: ruby.version gem.spin-road gem.spin-off gem.rack gem.puma spinel.compiler tools.cc tools.git lib.sqlite lib.argon2 app.middleware project.kind bundle.gems
+  ids: ruby.version gem.spin-road gem.spin-off gem.rack gem.puma spinel.compiler tools.cc tools.git lib.sqlite lib.argon2 app.middleware project.kind bundle.gems project.ruby
   each id once: true
   text and JSON agree: true
   exit status: as the results say, true
@@ -27,6 +27,7 @@ with spin-doctor:
   standard error: ""
   ok       Project         a Road app
   warning  Gems            not installed: x 1. Run bundle install
+  warning  Required Ruby   asked with native. Switch
 with a broken spin-doctor:
   schema 1, ok as the results say: true
   keys: id status title evidence remedy
@@ -38,5 +39,9 @@ with a broken spin-doctor:
   standard error: ""
   missing  spin-doctor     is in the bundle and broke (RuntimeError). Update it, or take it out of the Gemfile
 ran nothing of the app: true
+road spin-up with a good spin-doctor goes on: true
+  road: warning: Required Ruby: asked with ruby. Switch
+road spin-up with a broken spin-doctor goes on: false
+  road: failure: spin-doctor: is in the bundle and broke (RuntimeError). Update it, or take it out of the Gemfile
 road doctor --yaml: exit 2, road: usage: road doctor [--json]
 road doctor extra: exit 2, road: usage: road doctor [--json]

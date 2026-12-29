@@ -9,7 +9,7 @@ require "rbconfig"
 
 ROOT = File.expand_path("../..", __dir__)
 SECRET = "sk-do-not-print"
-PROVIDER = <<~RUBY
+PROVIDER = <<~'RUBY'
   module SpinDoctor
     Result = Data.define(:id, :status, :title, :evidence, :remedy) do
       def to_h = super.merge(status: status.to_s)
@@ -18,7 +18,10 @@ PROVIDER = <<~RUBY
     ALL = [["spinel.compiler", :failure, "Spinel", "a second answer", nil], ["project.kind", :pass, "Project", "a Road app", nil],
            ["project.version", :skipped, "Version", "no spin.toml", nil], ["bundle.gems", :warning, "Gems", "not installed: x 1", "Run bundle install"]]
 
-    def self.check(_dir, env:, skip:) = Report.new(ALL.map { |row| Result.new(*row) }.reject { |result| skip.include?(result.id) })
+    def self.check(_dir, env:, skip:, runtime:)
+      ruby = Result.new("project.ruby", :warning, "Required Ruby", "asked with #{runtime}", "Switch")
+      Report.new([*ALL.map { |row| Result.new(*row) }, ruby].reject { |result| skip.include?(result.id) })
+    end
   end
 RUBY
 
@@ -43,7 +46,7 @@ def show(label, dir, **options)
   puts "  text and JSON agree: #{text.lines.size == document["results"].size + 1 && status == json_status}"
   puts "  exit status: #{status == 2 ? 2 : "as the results say, #{status == expected(document)}"}"
   puts "  same JSON again: #{json == doctor(dir, "--json", **options).first}", "  standard error: #{err.inspect}"
-  puts text.lines.grep(/Project|Gems|spin-doctor/).map { |line| "  #{line}" }
+  puts text.lines.grep(/Project|Gems|Required|spin-doctor/).map { |line| "  #{line}" }
 end
 
 def show_document(document)
@@ -69,5 +72,12 @@ Dir.mktmpdir do |base|
   show "with spin-doctor", app, lib: good
   show "with a broken spin-doctor", app, lib: broken
   puts "ran nothing of the app: #{Dir.children(app).sort == %w[Gemfile config.ru server.rb]}"
+  spin_up = File.join(ROOT, "lib/road/spin_up_command.rb")
+  { "good" => good, "broken" => broken }.each do |name, lib|
+    code = "Gem.loaded_specs['spin-doctor'] = Gem::Specification.new('spin-doctor', '1'); require #{spin_up.inspect}; " \
+           "print Road::SpinUpCommand.provided_checks_pass?(Dir.pwd, ENV, false, $stderr)"
+    out, err, = Open3.capture3(RbConfig.ruby, "-I", lib, "-e", code, chdir: app)
+    puts "road spin-up with a #{name} spin-doctor goes on: #{out}", err.lines.map { |line| "  #{line}" }
+  end
   %w[--yaml extra].each { |arg| puts "road doctor #{arg}: exit #{doctor(app, arg).last}, #{doctor(app, arg)[1]}" }
 end

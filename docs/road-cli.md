@@ -210,6 +210,7 @@ exits with 1 if anything is, and with 2 if a check itself broke. It also warns a
 `failure` or `skipped`), a `title`, the `evidence` and a `remedy`.
 
 With the optional `spin-doctor` gem in the app's `Gemfile`, its checks of the project are added.
+`road spin-up` makes them too, and stops when one fails.
 
 ## Gems that bring C code
 
