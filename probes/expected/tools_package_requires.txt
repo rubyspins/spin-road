@@ -17,6 +17,7 @@ nested_params: ok
 optional_routes: ok
 page_cache: ok
 page_parts: ok
+pagination: ok
 password: ok
 paths: ok
 rate_limit: ok

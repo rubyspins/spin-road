@@ -1,0 +1,26 @@
+/books: 200 Book 1, Book 2, Book 3 | 1 of 3 | <a href="?page=2" rel="next">Next</a> []
+/books?q=a+%26+b&tag[]=x&page=2&tag[]=y: 200 Book 4, Book 5, Book 6 | 2 of 3 | <a href="?q=a%20%26%20b&amp;tag%5B%5D=x&amp;tag%5B%5D=y" rel="prev">Previous</a><a href="?q=a%20%26%20b&amp;tag%5B%5D=x&amp;tag%5B%5D=y&amp;page=3" rel="next">Next</a> []
+/books?page=3: 200 Book 7 | 3 of 3 | <a href="?page=2" rel="prev">Previous</a> []
+-- not a page
+/api/books?page=: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=0: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=-1: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=abc: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=2abc: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=1.5: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=%FF: 200 [1,2,3] [<?page=2>; rel="next"]
+/api/books?page=99999999999999999999: 200 [1,2,3] [<?page=2>; rel="next"]
+-- past the end
+/api/books?page=9: 200 [] [<?page=8>; rel="prev"]
+/api/books?page=999999999999999999: 200 [] [<?page=999999>; rel="prev"]
+-- headers
+/api/books?page=2: 200 [4,5,6] [<?page=3>; rel="next", <?>; rel="prev"]
+/api/books?q=%3E%0D%0Ax:%201"<'&flag&&page=1&page=2: 200 [4,5,6] [<?q=%3E%0D%0Ax%3A%201%22%3C%27&flag=&page=3>; rel="next", <?q=%3E%0D%0Ax%3A%201%22%3C%27&flag=>; rel="prev"]
+-- by key
+/feed: 200 [7,6,5] [<?after=5>; rel="next"]
+/feed?after=5: 200 [4,3,2] [<?after=2>; rel="next"]
+/feed?after=2: 200 [1] []
+/feed?after=99: 200 [7,6,5] [<?after=5>; rel="next"]
+-- links
+/query: 200 ?after=120 ? ? nil []
+/query?sort=title&page=4&after=7: 200 ?sort=title&page=4&after=120 ?page=4&after=7 ?sort=title&after=7 nil []

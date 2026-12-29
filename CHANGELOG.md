@@ -14,6 +14,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
+- `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
 - `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
 - `road doctor --json` prints the checks as one JSON document, each with an ID that stays the same. With the optional `spin-doctor` gem in the bundle, `road doctor` adds its checks of the project, and `road spin-up` stops at the ones that fail.
 
