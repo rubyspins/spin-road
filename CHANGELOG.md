@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `road build` passes gem `sig/` directories (`spin-road`, `spin-off`, `spin-move` and `--gem` gems that ship `.rbs` files) to Spinel as `--rbs`, deduplicated against `spin flags` and compiler flags after `--`. `--no-rbs` skips them.
+
 ## [0.17.1] - 2026-12-29
 
 ### Changed

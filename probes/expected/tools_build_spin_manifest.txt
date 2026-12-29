@@ -1,9 +1,9 @@
 no manifest: exit 0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
 a manifest that names nothing: exit 0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
 [dependencies] counts: true
 sources = ["a.c"] counts: true
 [[build]] counts: true
@@ -12,27 +12,27 @@ allocator = "jemalloc" counts: true
 a manifest, -I and compiler flags: exit 0
   spin flags in app offline= allow= input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <tmp>/gem/lib -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o --no-inline-hot <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <tmp>/gem/lib -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o --no-inline-hot <tmp>/app/server.rb -o <tmp>/app/build/app.new
 --gem comes after the manifest: exit 0
   spin flags in app offline= allow= input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o -I <gem json> <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o -I <gem json> <tmp>/app/server.rb -o <tmp>/app/build/app.new
 an entry below the project root: exit 0
   spin flags in app offline= allow= input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/test/app_test.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/test/app_test.rb -o <tmp>/app/build/app.new
 offline: exit 0
   spin flags in app offline=1 allow= input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 ROAD_OFFLINE: exit 0
   spin flags in app offline=1 allow= input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 consent to a gem's own build step: exit 0
   spin flags in app offline= allow=1 input=0
   <tmp>/app/build/app (built)
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 spin fails: exit 1
   spin flags in app offline= allow= input=0
   spin: fetch failed
@@ -50,7 +50,7 @@ spin is too slow: exit 1
 spin and spinel are too slow together: exit 1
   spin flags in app offline= allow= input=0
   road-build: spinel exceeded the 3-second budget on <tmp>/app/server.rb; <tmp>/app/build/app is unchanged. A first build on a small host can take minutes: retry with a larger budget, for example --timeout 180
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 flags with an unquoted space: exit 1
   spin flags in app offline= allow= input=0
   road-build: spin printed compiler flags for <tmp>/app/spin.toml that road-build does not know; <tmp>/app/build/app is unchanged
@@ -63,7 +63,7 @@ a gem nobody named: exit 1
   spin flags in app offline= allow= input=0
   spinel: app.rb:1: cannot load such file -- bcrypt (require "bcrypt")
   road-build: spinel failed on <tmp>/app/server.rb (exit 1); <tmp>/app/build/app is unchanged; for bcrypt, name a gem that brings C code in spin.toml, or pass --gem NAME for another gem of the bundle
-  compiler: --strict-require -I <road>/lib -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
+  compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 a compiler flag that makes no program: exit 2
   road-build: -c makes no program, or not at OUTPUT
   compiler: not run
