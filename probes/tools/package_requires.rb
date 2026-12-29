@@ -1,7 +1,7 @@
 # As a Spinel package, Road answers `require "road/NAME"` from road/NAME.rb. Every feature an
 # app can require needs its file there; the developer tools, which run on CRuby only, do not.
 TOOLS = %w[
-  app_file authentication_command authentication_templates build db_command dev_server file_batch frontend i18n_command migration_plan model_command nio_transport paths_command
+  app_file authentication_command authentication_templates build db_command dev_server doctor_command file_batch frontend i18n_command migration_plan model_command nio_transport paths_command
   rack_middleware resource_command resource_field resource_templates setup_command spin_manifest spin_up_command
   template toolchain views_command
 ].freeze
