@@ -230,8 +230,9 @@ class Road
       end
 
       cookies_before = res.cookie_count
-      session_before = session.dup
       ctx = CURRENT.current
+      has_sessions = ctx.store != NO_SESSIONS
+      session_before = has_sessions ? session.dup : nil
       previous_parts = ctx.page_parts
       collector = PageParts::Collector.new
       ctx.page_parts = collector
@@ -240,8 +241,9 @@ class Road
         yield
         response = res
         html = response.body
+        session_unchanged = !has_sessions || session == session_before
         keep = response.status == 200 && response.headers["content-type"].to_s.start_with?("text/html") && !html.empty? &&
-               response.cookie_count == cookies_before && session == session_before && response.file_path.nil? &&
+               response.cookie_count == cookies_before && session_unchanged && response.file_path.nil? &&
                response.stream_block.nil? && response.events_block.nil? && !response.headers.key?("content-encoding")
         unless keep
           unless collector.empty?

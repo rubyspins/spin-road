@@ -561,8 +561,8 @@ end
 - A hit skips the block and replays the body with its `content-type`, `cache-control`,
   `vary` and `content-language`. Clients that take gzip get it compressed once, when the
   page was kept.
-- Only 200 `text/html` answers that set no cookie and leave the session as it was are
-  kept. Files, streams and halts are never kept.
+- Only 200 `text/html` answers that set no cookie and, when sessions are on, leave the
+  session as it was are kept. Files, streams and halts are never kept.
 - The version is read before the lookup and again before a page is kept, so a change
   committed while it rendered is not kept. A new version empties the worker's cache. When
   the route's access check has read the version already, pass it on with `version:` and a
