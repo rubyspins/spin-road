@@ -141,7 +141,7 @@ class Road
   def self.options: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
 
   # Routes and filters declared in the block are under prefix.
-  def self.on: (String prefix) { () -> untyped } -> nil
+  def self.on: (String prefix) { () -> untyped } -> void
 
   # Copies another app's routes and filters under prefix.
   def self.mount: (String prefix, singleton(Road) app) -> nil
@@ -153,7 +153,7 @@ class Road
   def self.error: () { (*untyped) -> untyped } -> void
 
   # Headers every response starts with. Raises ArgumentError for CR or LF.
-  def self.default_headers: (Hash[untyped, untyped] headers) -> nil
+  def self.default_headers: (Hash[untyped, untyped] headers) -> void
 
   # The content-security-policy default header. Values are a Symbol, a String or an Array of
   # them. Raises ArgumentError for a ";" or a line break.

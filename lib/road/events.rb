@@ -166,7 +166,7 @@ class Road
         due
       end
 
-      def tick(now)
+      def run_tick(now)
         return if @closed
 
         if @tick_every > 0.0 && @tick_due <= now
@@ -299,7 +299,7 @@ class Road
             yield item if item
             now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             due = conn.tick_due
-            conn.tick(now) if due > 0.0 && due <= now
+            conn.run_tick(now) if due > 0.0 && due <= now
           end
         ensure
           begin
@@ -367,7 +367,7 @@ class Road
           end
           now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           due = conn.tick_due
-          conn.tick(now) if due > 0.0 && due <= now
+          conn.run_tick(now) if due > 0.0 && due <= now
         end
       rescue StandardError => e
         warn "events: #{e.class}: #{e.message}"

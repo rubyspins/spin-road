@@ -87,7 +87,8 @@ build/app
 ```
 
 The first build also downloads and builds the compiler, once per machine, so give it a few minutes. Road
-is also a Rack app: `run App` in a `config.ru` works with Puma and the rest.
+uses available gem signatures by default. Pass `--no-rbs` to skip automatic signatures.
+Road is also a Rack app: `run App` in a `config.ru` works with Puma and the rest.
 
 ## Where to go next
 

@@ -34,7 +34,7 @@ require_relative "../lib/road/setup_command"
 
 ROOT = Pathname(__dir__).parent.expand_path
 REV = Road::SPINEL
-USAGE = "usage: road-build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]"
+USAGE = "usage: road-build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--no-rbs] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]"
 # Compiler modes that write something other than a program, over the output's path.
 NO_PROGRAM = /\A(?:-c|-S|-o.*|--emit-.*|--dump-ast)\z/
 
@@ -48,27 +48,39 @@ out = nil
 timeout = nil
 allow_middleware = false
 build_assets = true
+use_rbs = true
 offline = false
 includes = [(ROOT / "lib").to_s]
+rbs_dirs = [Road::Build.gem_rbs_dir(ROOT)].compact
 spinoff = true
 begin
-  includes << File.join(Gem::Specification.find_by_name("spin-off").full_gem_path, "lib")
+  spinoff_root = Gem::Specification.find_by_name("spin-off").full_gem_path
+  includes << File.join(spinoff_root, "lib")
+  spinoff_rbs = Road::Build.gem_rbs_dir(spinoff_root)
+  rbs_dirs << spinoff_rbs if spinoff_rbs
 rescue Gem::MissingSpecError
   spinoff = false # no spin-off in this bundle: road/sqlite will not resolve, the rest of Road does
 end
 begin
-  includes << File.join(Gem::Specification.find_by_name("spin-move").full_gem_path, "lib")
+  spinmove_root = Gem::Specification.find_by_name("spin-move").full_gem_path
+  includes << File.join(spinmove_root, "lib")
+  spinmove_rbs = Road::Build.gem_rbs_dir(spinmove_root)
+  rbs_dirs << spinmove_rbs if spinmove_rbs
 rescue Gem::MissingSpecError
   # spin-move is optional; Spinel only loads it when the app requires "spin_move".
 end
 load_roots = []
 gem_roots = []
+gem_rbs_dirs = []
 allow_native = false
 parser = OptionParser.new do |o|
   o.banner = USAGE
   o.on("-o", "--output PATH", "the executable to write") { |v| out = Pathname(v).expand_path }
   o.on("--gem NAME", "add a gem of the bundle: its lib directories become search roots") do |v|
-    gem_roots.concat(Gem::Specification.find_by_name(v).full_require_paths)
+    spec = Gem::Specification.find_by_name(v)
+    gem_roots.concat(spec.full_require_paths)
+    gem_rbs = Road::Build.gem_rbs_dir(spec.full_gem_path)
+    gem_rbs_dirs << gem_rbs if gem_rbs
   rescue Gem::MissingSpecError
     abort "no gem #{v} in this bundle"
   end
@@ -81,6 +93,7 @@ parser = OptionParser.new do |o|
   o.on("--offline", "never install the pinned compiler or fetch dependencies; fail when they are missing") { offline = true }
   o.on("--allow-native-build", "let gems in spin.toml run their own build steps") { allow_native = true }
   o.on("--no-assets", "skip building frontend assets even when road.frontend.json is present") { build_assets = false }
+  o.on("--no-rbs", "skip automatic gem and manifest signatures") { use_rbs = false }
   o.on("--allow-rack-middleware", "build although config.ru adds Rack middleware the binary will not run") { allow_middleware = true }
 end
 split = ARGV.index("--")
@@ -163,10 +176,18 @@ if fe_spec
 end
 
 # Road and Spinoff come from the bundle, which matches the compiler. The manifest is before
-# --gem: Spinel's port of a gem, not the C extension CRuby uses.
+# --gem: Spinel's port of a gem, not the C extension CRuby uses. Gem sig/ directories go to
+# Spinel as --rbs (deduplicated against spin flags and flags after --) unless --no-rbs.
 search = ->(dirs) { dirs.uniq.flat_map { |dir| ["-I", dir] } }
-command = [toolchain.binary, "--strict-require", *search.call(load_roots + includes), *native&.words, *search.call(gem_roots),
-           *compiler_flags, entry.to_s, "-o", tmp.to_s]
+manifest_flags = native&.words || []
+# SpinManifest validates flag/value pairs. Keep include and link paths even if a
+# value happens to spell --rbs. Explicit compiler arguments remain untouched.
+manifest_flags = manifest_flags.each_slice(2).reject { |pair| pair.first == "--rbs" }.flatten unless use_rbs
+existing_rbs = manifest_flags + compiler_flags
+base_rbs = use_rbs ? Road::Build.rbs_flags(rbs_dirs, existing_rbs) : []
+extra_rbs = use_rbs ? Road::Build.rbs_flags(gem_rbs_dirs, existing_rbs + base_rbs) : []
+command = [toolchain.binary, "--strict-require", *search.call(load_roots + includes), *base_rbs, *manifest_flags,
+           *search.call(gem_roots), *extra_rbs, *compiler_flags, entry.to_s, "-o", tmp.to_s]
 budget = native ? [timeout - native.seconds, 0].max : timeout
 missing = nil # what a require did not find
 messages, stderr = IO.pipe

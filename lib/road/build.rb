@@ -45,6 +45,56 @@ class Road
       File.file?(File.join(root, "Gemfile")) ? [dir, root].uniq : [dir]
     end
 
+    # The gem's sig/ directory when it holds at least one .rbs file, else nil.
+    def self.gem_rbs_dir(gem_root)
+      dir = File.expand_path(File.join(gem_root.to_s, "sig"))
+      return nil unless File.directory?(dir)
+
+      Dir.glob(File.join(dir, "**", "*.rbs")).empty? ? nil : dir
+    end
+
+    # "--rbs DIR" pairs for dirs not already named as --rbs in existing_words (from
+    # spin flags or user compiler flags after --).
+    def self.rbs_flags(dirs, existing_words = [])
+      seen = {}
+      i = 0
+      while i < existing_words.length
+        word = existing_words[i]
+        if word == "--rbs" && i + 1 < existing_words.length
+          record_rbs_path(seen, existing_words[i + 1])
+          i += 2
+          next
+        elsif word.start_with?("--rbs=")
+          record_rbs_path(seen, word.delete_prefix("--rbs="))
+        end
+        i += 1
+      end
+      flags = []
+      dirs.each do |dir|
+        next if dir.nil? || dir.empty?
+
+        key = canonical_rbs_path(dir)
+        next if seen[key]
+
+        seen[key] = true
+        flags << "--rbs" << dir
+      end
+      flags
+    end
+
+    def self.record_rbs_path(seen, dir)
+      seen[canonical_rbs_path(dir)] = true unless dir.nil? || dir.empty?
+    end
+    private_class_method :record_rbs_path
+
+    def self.canonical_rbs_path(dir)
+      expanded = File.expand_path(dir)
+      File.exist?(expanded) ? File.realpath(expanded) : expanded
+    rescue SystemCallError
+      File.expand_path(dir)
+    end
+    private_class_method :canonical_rbs_path
+
     def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
     # Runs command, which writes tmp; renames tmp to out when it exits 0 in time.
