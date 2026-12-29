@@ -155,7 +155,7 @@ class Road
       return 1 unless start_checked(initial: true)
 
       @native_check&.schedule
-      pending_assets = []
+      pending_changes = []
 
       until @stopping
         sleep_step(@poll)
@@ -195,10 +195,9 @@ class Road
         next unless @reload
 
         @on_change&.call(changed)
-        pending_assets |= changed.grep(%r{\A(?:views/.*\.erb|locales/.*\.json)\z})
+        pending_changes |= changed
 
-        paths = @native_check ? current.keys : changed
-        rb_paths = paths.select { |rel| rel.end_with?(".rb") && File.file?(File.join(@dir, rel)) }
+        rb_paths = pending_changes.select { |rel| rel.end_with?(".rb") && current.key?(rel) }
         bad = first_syntax_error(rb_paths)
         if bad
           @err.puts "#{@program}: syntax error in #{bad[0]}: #{bad[1]} (keeping previous server running)"
@@ -206,14 +205,14 @@ class Road
           next
         end
 
-        err_msg = recompile_assets(pending_assets)
+        err_msg = recompile_assets(pending_changes)
         if err_msg
           @err.puts "#{@program}: #{err_msg} (keeping previous server running)"
           @err.flush
           next
         end
 
-        pending_assets.clear
+        pending_changes.clear
         @out.puts "#{@program}: reloading (#{changed.join(", ")})"
         @out.flush
         stop_backend
