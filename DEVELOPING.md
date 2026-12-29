@@ -58,6 +58,9 @@ and must bump MAJOR from 1.0.0.
   Rack/native replay, `road generate migration` applied once on restart and its refusals,
   a failing test, and `road build` next to `road-build`. docs/road-cli.md holds a
   transcript.
+- `SPINEL_ROOT=... bin/getting-started-check` extracts the commands, routes and expected
+  answers from docs/getting-started.md and runs them from the installed packages on Ruby
+  and natively.
 - `SPINEL_ROOT=... bin/guide-check` runs docs/guide.md from the installed packages
   (the spin-off that Road supports): road new, a migration, views and `--check`,
   `road test`, and one replay on Rack and native with a restart, against

@@ -18,6 +18,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - Split `docs/road-api.md` into focused guides ([routing](docs/routing.md), [requests and responses](docs/requests-and-responses.md), [caching](docs/caching.md), [live pages](docs/live-pages.md), [workers and commands](docs/workers-and-commands.md), [testing](docs/testing.md), and [coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md)) with `docs/road-api.md` as a one-line-per-helper reference index, and moved Spinel API refusal notes to [DEVELOPING.md](DEVELOPING.md#refusals-that-shaped-the-api).
 
+### Fixed
+
+- `docs/getting-started.md` no longer claims `road generate authentication` must run before `road generate resource --html`; both orders work, verified by `bin/getting-started-check`.
+
 ## [0.17.1] - 2026-12-29
 
 ### Changed
