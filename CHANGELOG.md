@@ -22,6 +22,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Changed
 
 - `road generate resource` refuses a name whose path the app already routes with `get`, `post` and the like, as it did for mounts.
+- The README and guides are rewritten: [Getting Started](docs/getting-started.md) goes step by step from an empty folder to a running program, and each `road` command has its own section.
 - String literals are frozen in every file on CRuby too, as they always are on Spinel.
 
 ### Security

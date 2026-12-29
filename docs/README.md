@@ -1,16 +1,27 @@
 # Spin Road Documentation
 
-Plain-Markdown documentation for the `spin-road` gem.
+New to Road? Read the first two in order. The others stand on their own, so take them when you need them.
 
-- [Getting Started](getting-started.md) — install, a first app, running it on CRuby, building the native binary, and the migrate/serve entry
-- [Guide](guide.md) — one app from `road new` through routes, a migration, views, a booking operation, 401/403/404/409 and a restart
-- [The 1.x contract](contract.md) — what is stable, on which runtime, checked by which probe; supported versions; gates; upgrading
-- [The road command](road-cli.md) — `road new`, `road generate migration`, `road build`, `road test` and `road doctor`
-- [App API](road-api.md) — routes, request and response helpers, filters, handlers, CORS, uploads, and the Sinatra and Roda comparison
-- [Accounts and sign-in](authentication.md) — `road generate authentication`: sign-up, sign-in, passwords, and what to check before deploying
-- [Sessions](sessions.md) — signed cookies or server-side sessions in SQLite: renewal, expiry, login rotation, logout, and revocation
-- [Deploying many apps](deploy-many-apps.md) — `road-build`, one systemd unit, port and SQLite file per app, uploads, and measured memory
-- [Running the server](operations.md) — readiness, graceful stop and its deadline, restarts, crashed workers, and jobs
-- [A transactional outbox](../examples/outbox/README.md) — work recorded with the change that needs it and delivered after commit by a worker, at least once, with leases and retries
-- [Benchmarks](benchmarks.md) — Road against Rails, Sinatra, Hanami and Roda
-- [Developing Spin Road](../DEVELOPING.md) — layout, toolchain, parity probes, and releases
+## Start here
+
+- [Getting Started](getting-started.md): from an empty folder to a program you can copy to a server
+- [Build a booking app](guide.md): tables, pages, access rules, and two people wanting the last seat
+
+## Build
+
+- [Accounts and sign-in](authentication.md): let people sign up and sign in, or bring them over from a Rails app
+- [Sessions](sessions.md): remember who someone is, refuse forged forms, and sign them out for good
+- [App API](road-api.md): every route option and helper, and how they compare with Sinatra and Roda
+- [The road command](road-cli.md): everything `road` can do
+- [An outbox](../examples/outbox/README.md): send the email or call the webhook without ever losing one
+
+## Put it online
+
+- [Deploying](deploy-many-apps.md): one program, one service and one database file for each app
+- [Running the server](operations.md): how it starts, stops, restarts and copes with slow requests
+
+## Look up
+
+- [The 1.x contract](contract.md): what will stay the same from 1.0 on, and how each promise is checked
+- [Benchmarks](benchmarks.md): Road next to Rails, Sinatra, Hanami and Roda
+- [Developing Road](../DEVELOPING.md): for working on Road itself

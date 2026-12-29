@@ -1,30 +1,27 @@
-# Deploying many small Road apps
+# Deploying
 
-Each app compiles to its own native executable, runs as its own service on its own port, and
-keeps its own SQLite file. The server needs no Ruby, gems or app source.
+Deploying a Road app means copying one file. The server needs no Ruby, no gems and none of your source code. And because
+a small app uses so little memory, one modest server can run many of them.
 
-## One app, one binary
+This guide sets up one app on Linux with systemd and nginx. For the next app, do the same again with another name and port:
+every app gets its own program, its own service and its own SQLite file, so a problem in one stays there.
 
-The entry file is the app's whole program, and `ARGV[0]` picks the command.
-[The starter's `server.rb`](../examples/starter/server.rb), which `road new` copies, is the
-worked example: `migrate` brings the database up to date and exits 0, and `serve` (the default)
-serves until SIGTERM.
+## Build the program
 
-For more commands, use `road/cli`. It adds `help`, `version`, `doctor`, `task NAME` and the
-app's own commands; see [road-api.md](road-api.md#a-command-line-for-the-binary).
+```sh
+bundle exec road build server.rb -o build/app
+```
 
-Build it with the pinned Spinel, on the target OS and CPU or a machine that matches it:
+Build on the same operating system and kind of processor as your server.
 
-    road build server.rb -o build/app
+One file does both jobs. `app migrate` brings the database up to date and exits. `app serve`, or just `app`, answers
+requests until it is told to stop. The commands are in your [`server.rb`](../examples/starter/server.rb), and
+[you can add more](road-api.md#a-command-line-for-the-binary).
 
-It refuses a Spinel checkout at another revision than `Road::SPINEL`, and swaps the new
-executable into place with a rename, so a running service never sees half of one.
+## Set up the service
 
-## One app, one unit, one port, one database
-
-Deploy is: copy the binary, run `app migrate`, restart the unit. With systemd, migrate is an
-`ExecStartPre`, so every restart migrates first, and a failed migration keeps the service down
-instead of serving a half-migrated schema:
+Give systemd this unit. `ExecStartPre` migrates the database before every start. If a migration fails, the app stays down,
+which is better than serving pages from a half-changed database.
 
 ```ini
 [Service]
@@ -41,14 +38,13 @@ StateDirectory=bookstore
 MemoryMax=256M
 ```
 
-`systemctl stop` and `restart` send SIGTERM, which lets requests under way finish within
-`SHUTDOWN_TIMEOUT` ([operations.md](operations.md)). `KillMode=mixed` sends it to the main
-process only, which passes it on to its workers.
+From now on, a deploy is two steps: copy the new program over the old one, and `systemctl restart` the service. Requests
+that are already running get `SHUTDOWN_TIMEOUT` seconds to finish ([what happens exactly](operations.md#stopping-sigterm)).
 
-Per app:
+## Choose the settings
 
-- **Port**: one per app, fixed in the unit. The edge proxy (nginx) maps each host name to it.
-- **Database**: one SQLite file in the unit's `StateDirectory`. Only that app opens it.
+- **Port**: one per app. nginx sends each host name to its app's port.
+- **Database**: one SQLite file in the service's `StateDirectory`. Only that app opens it.
 - **Workers**: `WORKERS=1` by default. One native worker is a single-threaded event loop that
   serves thousands of requests a second ([benchmarks.md](benchmarks.md)). Raise it only for an
   app whose CPU use shows it needs more.

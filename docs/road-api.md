@@ -1,17 +1,26 @@
-# Road's app API
+# App API
 
-This is the API a Road app is written against: what Road gives app authors, how it
-compares with Sinatra and Roda, and what Spinel rules out. Everything marked **must**
-is implemented in `lib/road.rb` and covered by a parity probe under `probes/api/`.
+Everything you can write in a Road app, to look up while you work. If you're new, start with
+[Getting Started](getting-started.md) and come back when you have a question.
 
-Verified on Spinel master `b0c011c47` (`--strict-require`), CRuby 4.0.10.
+- [Routing](#routing-class-level), [reading the request](#request-helpers) and [answering it](#response-helpers)
+- [Testing](#testing-routes-in-process)
+- [Coming from Sinatra or Roda](#inventory-sinatra-and-roda-against-road)
+- [Rack middleware](#rack-middleware) and what to use instead
+- [Background workers](#background-workers) and [WebSockets](#websockets-and-nested-form-fields)
+- [Form and query values as numbers](#typed-query-and-form-parameters)
+- [Caching pages](#page-cache-static-cache-and-gzip) and [answering 304](#conditional-get-and-head)
+- [Your program's own commands](#a-command-line-for-the-binary)
+- [Type signatures](#type-signatures)
+
+"Probe" in the tables names the script that checks a feature on Ruby and natively.
 
 ## What a Road app looks like
 
 ```ruby
-require_relative "../../lib/road"
+require "road"
 require_relative "repos/posts"
-require_relative "views" # generated from views/*.erb by bin/road-views
+require_relative "views" # made from views/*.erb by road views
 
 class Blog < Road
   POSTS = Posts.new
@@ -62,7 +71,7 @@ class Blog < Road
 end
 ```
 
-Native entry (unchanged): `Road::Server.from_env(Blog.handler).run`. On CRuby,
+To start it, `server.rb` runs `Road::Server.from_env(Blog.handler).run`, on Ruby and natively. For a Rack server, put
 `run Blog` in a `config.ru`.
 
 ### How it reads like Sinatra without metaprogramming
@@ -75,8 +84,8 @@ helpers are **class methods** that Road defines once. They read and write the re
 in flight through `Road::CURRENT`, one context per process.
 
 That works because a native Road process handles one request at a time: each worker is
-a single-threaded event loop. Native Road never uses `Thread` or `Mutex`, because either
-one makes Spinel link its threaded runtime, which costs 12% or more on every request.
+a single-threaded event loop. Apps that need threads can
+[ask for them](operations.md#serving-concurrent-slow-requests-roadthreads), and each thread then has its own request.
 
 On CRuby, `Road::CURRENT` reads the calling thread's context. Each Rack call (and each
 `serve`) sets a fresh one and restores the caller's afterwards, in an `ensure`. So
@@ -799,3 +808,22 @@ database's `-shm` file. Register `db migrate` only in apps whose binary owns its
 migrations.
 
 Probe: `probes/cli/app.rb`, driven by `probes/cli/check.rb` on both runtimes.
+
+## Type signatures
+
+Editors and type checkers that read RBS know Road's core out of the box, because the gem ships
+`sig/road.rbs`. It covers the routing DSL and the request and response helpers an app class calls
+(`get`, `post`, `on`, `mount`, `before`, `params`, `json`, `halt`, `redirect` ...), and
+`Road::Request`, `Road::Response`, `Road::Upload` and `Road::Halt`. The server, views, forms,
+sessions, assets, i18n, WebSockets, events and the generators have none yet.
+
+Spinel can take them too. It trusts a signature and emits native code from it, so a wrong
+signature is a wrong native program; pass `--strict-rbs`, which refuses a build where the
+code contradicts or silently drops one, and `--no-inline-rbs`:
+
+```sh
+spinel --strict-require --no-inline-rbs --rbs "$(dirname "$(gem which road)")/../sig" --strict-rbs app.rb -o app
+```
+
+Parameters, headers, cookies and uploads are declared `Hash[untyped, untyped]`, the form
+Road builds them in natively, though their keys are Strings.

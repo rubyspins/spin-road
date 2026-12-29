@@ -1,47 +1,214 @@
-# The road command
+# The Road Command
 
-`road` is the developer's command and runs on CRuby only. It ships in the spin-road gem with
-`road-build` and `road-views`, and it never goes into a native app: an app's own commands (`serve`,
-`migrate`, `doctor`) are `Road::CLI`, compiled into the app.
+`road` is your tool while you develop: it creates apps, writes code you'd rather not type, runs the tests and builds the
+finished program. It runs on Ruby and never ends up inside your app. An app has its own commands, such as `serve` and
+`migrate`, in its `server.rb`.
+
+Use plain `road` for `road new` and `road spin-up`. Inside an app, start the others with `bundle exec`, so you get the
+Road version the app asks for.
+
+| Command | What it does |
+| --- | --- |
+| [`road new NAME`](#road-new) | Creates an app |
+| [`road spin-up`](#road-spin-up) | Installs what's missing, prepares the database and starts the app |
+| [`road server`](#road-server) | Starts an app that is already set up |
+| [`road generate resource`](#road-generate-resource) | Writes a table, a model, routes, pages and tests |
+| [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
+| [`road generate migration`](#road-generate-migration) | Starts a database change |
+| [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
+| [`road views`](#road-views) | Compiles the ERB views |
+| [`road db migrate`, `road db check`](#road-db) | Updates the database, or checks the models against it |
+| [`road test`](#road-test) | Runs the tests on Ruby and natively |
+| [`road build`](#road-build) | Builds the native program |
+| [`road setup`](#road-setup) | Installs the compiler |
+| [`road doctor`](#road-doctor) | Says what is missing on this machine |
+| `road help [COMMAND]`, `road --version` | |
+
+Commands that write files take `--dry-run`, which shows what they would do and changes nothing. They write every file or
+none, so a mistake never leaves you with half a feature.
+
+Every command exits with 0 when it worked, 1 when it refused or failed, and 2 when it didn't understand its arguments.
+
+## road new
 
 ```sh
-gem install spin-road
 road new bookstore
-cd bookstore
+```
+
+Creates `bookstore/` from [the starter app](../examples/starter), under your name: `BookstoreApp`, `build/bookstore`, and
+`BOOKSTORE_DB` for the database's path. It installs nothing. The Gemfile asks for the version of Road that made the app.
+
+A name has up to 40 lowercase letters, digits and `_`, and starts with a letter. Road refuses names that clash with a gem,
+and never writes into a folder that exists.
+
+- `--path DIR` creates the app in another folder.
+- `--frontend solid` adds a Solid frontend, from the optional `spin-solid` gem. Without it, your app needs no Node.
+- `--source URL` takes the gems from your own gem server, over HTTP or as `file:///path/to/index`.
+
+## road spin-up
+
+```sh
 road spin-up
 ```
 
-For explicit steps (debugging, CI or a custom gem source):
+The one command to remember: run it in an app's folder, even one you just cloned, and the app starts. It installs missing
+gems, applies new migrations, and runs the server on one local address until you press Ctrl-C. It never resets your data.
+
+It runs code from the project, so use it only in projects you trust. It refuses to run in production, that is, when
+`APP_ENV`, `RACK_ENV`, `ROAD_ENV` or `RAILS_ENV` says so.
+
+- `--port PORT` and `--bind HOST` change the address.
+- `--check-native` also makes sure the compiler is ready.
+- `--no-reload` and `--poll SECONDS` control reloading.
+- `--dry-run` shows the plan without running any of the app's code.
+
+In an app with a frontend, it also installs the locked frontend packages.
+
+## road server
 
 ```sh
-gem "spin-road", "0.12.3.188.g0123456789ab"   # in a tools Gemfile: the package's exact version
-bundle exec road new bookstore --source https://gems.example.test   # or file:///path/to/index
-cd bookstore && bundle install && bundle exec road test
+bundle exec road server --port 4593
 ```
 
-| Command | What it does |
-|---|---|
-| `road new NAME [--frontend NAME] [--path DIR] [--dry-run]` | Creates DIR/NAME from [the starter](../examples/starter), the files its `FILES` lists. Pass `--frontend NAME` (for example `--frontend solid` with the optional `spin-solid` gem installed) to overlay a frontend starter gem, write `road.frontend.json` and wire `road/assets` in `app.rb`; without it, Road writes the lightweight JSON starter with no Node requirement. It names the module, the Road class, the binary and the database variable after NAME (`bookstore` gives `Bookstore`, `BookstoreApp`, `build/bookstore`, `BOOKSTORE_DB`), and the Gemfile takes this road's release tag. NAME is lowercase letters, digits and `_`, starting with a letter, up to 40 characters; names that clash with a gem or an app directory are refused. It refuses a destination that exists. The files are written into a hidden staging directory and renamed into place in one step, so a failure leaves nothing. `--dry-run` lists the files. Nothing is installed. |
-| `road generate migration NAME [--dry-run]` | Run in the app's directory. Writes `db/migrations/NNN_NAME.rb` (next version, at least three digits) with a `Spinoff.migration(N)` block and appends its `require_relative` line to `db/migrations.rb`. The block holds a commented-out start taken from the name: `create_events` suggests `schema.create_table(:events)`, `add_venue_to_events` suggests `schema.add_column(:events, :venue, :string)`, any other name a generic `add_column`. The first migration of an app whose `db/migrations.rb` is empty (or only comments) also creates `db/migrations/`. It refuses, naming the fix: no `db/migrations.rb` (start one with `mkdir -p db/migrations && touch db/migrations.rb`); an index requiring files that are missing, or anything that is not `migrations/NNN_name`; `db/migrations` being a file; a NAME that is already a migration; a version used by two files; a file that is not `NNN_name.rb`; and an index that disagrees with the files. On a refusal or a write error no file changes, and nothing is reported as created. The index is replaced last, in one rename. `--dry-run` prints the same lines with "would" and writes nothing. |
-| `road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]` | Run in the app's directory. Generates a numbered Spinoff migration (`db/migrations/NNN_create_<plural>.rb`), a `Spinoff::Model` (`models/<name>.rb`) with literal columns and explicit `PERMITTED` fields, mounted routes (`routes/<plural>.rb`) using typed `/:id(int)` IDs and bound queries, and CRuby + native tests (`test/<plural>_test.rb`, run by `road test`), updating `db/migrations.rb` and `app.rb` atomically (every file or none, preserving existing edits). `NAME` is singular lowercase `a-z0-9_` starting with a letter (up to 40 chars; pluralized with `+es` after `s/x/z/ch/sh`, `-ies` after consonant+`y`, else `+s`, or pass `--plural` for irregular nouns like `person --plural people`). Field names follow the same rule (excluding `id`, `created_at`, `updated_at` and `Spinoff::Model` methods). Supported types: `string`, `text`, `integer`, `float`, `boolean`, `date`, `datetime`, `json`; add `:optional` (or `?`) for nullable columns. Unknown JSON/form fields answer `422`. `--html` generates Road views (`views/layout.erb` if missing, `views/<plural>/{index,show,form}.erb`, compiled `views.rb`) and HTML form routes with `Road::Form` escaping, `same_origin_writes` and `csrf_protection` (adding `sessions` to `app.rb` if absent). Generated write routes have no authorization: add an app `before` filter before exposing them publicly. |
-| `road generate authentication [--no-sign-up] [--dry-run]` | Run in the app's directory. Adds accounts with pages to sign up, sign in, sign out and change the password, a protected `/account`, a `create-account` command and tests ([guide](authentication.md)). Writes every file or none, and refuses an app that already has sessions, those routes or those files. |
-| `road generate model NAME --table TABLE [--db PATH] [--type COL:TYPE]... [--dry-run]` | Run in the app's directory. Loads `spinoff/model_emitter` on demand, introspects `TABLE` in the app's migrated SQLite database read-only, and emits or updates literal `Spinoff::Model` declarations in `models/<name>.rb` while preserving custom validations, associations and hooks. `--dry-run` prints the result and writes nothing. |
-| `road views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]` | Compiles `VIEWS_DIR/**/*.erb` into `OUT.rb`, one method of module `NAME` per template ([syntax](../lib/road/template.rb)). Defaults: `VIEWS_DIR` is `views` in the current directory, `OUT.rb` is `VIEWS_DIR.rb` (so `views.rb`), `NAME` is `Views`. `road-views` is the same command under its own name: same arguments, same bytes. The file is written whole or not at all (a new file, then a rename). A template whose Ruby does not parse is refused with its name, and nothing is written. `--check` writes nothing and exits 1 when `OUT.rb` is missing or stale, naming the templates that changed, were added or were removed, and the exact command to run again: `views.rb is stale (changed: layout.erb): run road views`. Run `road views --check` in the app's directory before a build, as `bin/probe` does for Road's own views. |
-| `road build ARGS...` | `road-build ARGS...`, with its exit status. When `road.frontend.json` sits beside `ENTRY`, also stages sanitized frontend assets into `OUTPUT.assets/` (excluding dotfiles, sourcemaps and symlinks) and swaps both `OUTPUT` and `OUTPUT.assets/` together so any frontend or compiler failure leaves the previous release untouched; `--no-assets` skips the frontend build and backend-only builds stay free of Node/pnpm. The compiler gets 180 seconds unless `--timeout SECONDS` (a whole number, at least 1) says otherwise; a missing, zero, negative or fractional value is a usage error (exit 2). Past the budget, on a compiler error, or when road-build is interrupted (Ctrl-C, SIGTERM), the compiler and every process it started are killed, the partial `OUTPUT.new` is removed and an existing `OUTPUT` is left as it was; a timeout exits 1 and prints the retry, for example `--timeout 360`. `bin/probe` keeps its own 30-second budget per probe. Both refuse (exit 1, before any compiler check) when the `config.ru` beside the entry file or at the project root adds Rack middleware, or cannot be checked; `--allow-rack-middleware` builds anyway, for that build, and still prints what was found. The first build installs the pinned compiler as `road setup` does, unless `SPINEL_ROOT` is set; `--offline` (or `ROAD_OFFLINE=1`) refuses instead. Gems with C code: [below](#gems-that-bring-c-code). |
-| `road spin-up [--dry-run] [--check-native] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS]` | Run in an existing Road app's directory, even before its bundle exists. Refuses production (`APP_ENV`/`RACK_ENV`/`ROAD_ENV`/`RAILS_ENV=production`), unsupported layouts, untrusted `road.frontend.json` paths and ambiguous database targets before side effects. Checks the bundle and runs `bundle install` only when needed (respecting `Gemfile.lock`), hands off to the project's bundled Road version without recursive startup, checks CRuby prerequisites (plus opted-in frontend tools/lockfile, and with `--check-native` prepares the pinned Spinel compiler via `road setup`, honoring `SPINEL_ROOT`), installs locked frontend packages only for opted-in projects (skipping when `node_modules` matches the lockfile for warm offline restarts), applies pending development migrations once via `Road::DbCommand.migrate` (skipping database-free apps, never resetting or seeding data), and runs `Road::DevServer` in the foreground on one local URL, reporting the URL only after readiness and cleaning up children on Ctrl-C/SIGTERM. `--dry-run` shows the plan offline without evaluating app code, writing files, opening the DB or starting processes. |
-| `road server [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS]` | Starts an already prepared Road app in the foreground on CRuby (default `server.rb`, else `config.ru`). For projects with `road.frontend.json`, supervises the local frontend dev server on `--bind`:`--port` (loopback only) proxying API requests to Road on an internal loopback port, reloads only Road on `.rb`/`.erb`/`.json` edits, and cleans up both child process groups on failure or SIGINT/SIGTERM. Reports the listening URL only after TCP readiness, keeps the last working server running on syntax/template errors, and never installs gems, frontend packages, or migrations. |
-| `road db migrate` | Run in the app's directory. Runs the app's own `ruby server.rb migrate` in the app's bundle (its `Gemfile`, not the bundle road runs from), with an argument array and no shell, and exits with its status; its output passes through. The app's database variable (`BOOKSTORE_DB`) chooses the database, as for the binary's `migrate`. A second run applies nothing. Refuses (exit 1), naming the fix, without `server.rb`, without a `migrate` command in it, or without a `Gemfile`. Migrations stay explicit files; `road spin-up` shares this runner (`Road::DbCommand.migrate`). |
-| `road db check [--db PATH]` | Run in the app's directory. Loads `spinoff/model_emitter` on demand, opens the existing SQLite database strictly read-only (never creating or migrating it), and checks every model in `models/*.rb` for schema drift without modifying any file. Exits 1 on missing database, missing table or drift. |
-| `road test [--offline]` | For projects with `road.frontend.json`, runs frontend checks (`typecheck`, `test`, or adapter hooks) first, then runs the app's `bin/check` with its exit status: CRuby, then road-build and the test natively, passing the resolved compiler only to the child process. On a cache miss it first installs the pinned compiler as `road setup` does; `--offline` (or `ROAD_OFFLINE=1`) skips that and runs CRuby only. An explicit `SPINEL_ROOT` is never replaced by a download and fails visibly when mismatched. |
-| `road setup [--dry-run]` | Fetches the pinned Spinel revision (`Road::SPINEL`) from `Road::SPINEL_REPO` into a staging directory under `${XDG_CACHE_HOME:-~/.cache}/spin-road/spinel/<platform>-<arch>-<rev>`, verifies `HEAD == Road::SPINEL` before building (`make deps`, `make -jN`), smoke-compiles a tiny program, and publishes atomically under a cache lock. A download under 1000 bytes a second for 60 seconds fails instead of hanging (`GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME` override that). Never accepts a URL from the app and never edits `PATH` or shell files. Explicit `SPINEL_ROOT` takes precedence and fails visibly on mismatch without modifying that checkout. `--dry-run` works offline, checks build tools and writes nothing. `Road::Toolchain.resolve` and `Road::SetupCommand.ensure` are shared with `doctor`, `build`, `test` and `road spin-up`; `road build` and `road test` call it on a cache miss. |
-| `road doctor` | One line for each of: Ruby (3.3 or later), road, spin-off, rack, puma, a Spinel checkout at `Road::SPINEL` with `bin/spinel` built from it (via explicit `SPINEL_ROOT` or `road setup`'s cache), a C compiler, git and libsqlite3. Each line says ok or what is missing. A last line warns when the app's `config.ru` adds Rack middleware, which the native binary does not run, or says "no Rack middleware detected" (a warning, not a failure; `road build` refuses instead). It never prints environment values, only whether `SPINEL_ROOT` or the cache is at the right revision. Exits 1 if anything is missing. |
-| `road help [COMMAND]`, `road --version` | |
+Starts the app and nothing more: no gems, no migrations. It reloads when you save a `.rb`, `.erb` or `.json` file. If you
+save a syntax error, it tells you, and the last working version keeps answering.
 
-Exit status: 0 on success, 1 on a refusal or failure, 2 on a usage error.
+It runs `server.rb`, or `config.ru` when there is none, or the file you name. It takes `--bind`, `--no-reload` and `--poll`
+too. With a frontend, it runs the frontend's own development server and passes API requests to Road.
+
+## road generate resource
+
+```sh
+bundle exec road generate resource book title:string year:integer:optional --html
+```
+
+Writes a first version of everything a kind of record needs: a migration, a model in `models/`, routes in `routes/` and
+tests. With `--html` you also get pages and forms; without it, a JSON API.
+
+- **Types:** `string`, `text`, `integer`, `float`, `boolean`, `date`, `datetime` and `json`. Add `:optional`, or `?`, for a
+  column that may be empty.
+- **Names** are singular: `book` gives `books`. For irregular ones, say `person --plural people`. You can't use `id`,
+  `created_at`, `updated_at` or the name of a model method as a field.
+- **Unknown fields** in a request get a 422, so nobody can set a column you didn't mean to offer.
+
+**The new routes are open to everyone.** Add a `before` filter, or [sign-in](authentication.md#close-your-pages), before you
+put them online.
+
+## road generate authentication
+
+```sh
+bundle exec road generate authentication
+```
+
+Writes accounts with pages to sign up, sign in, sign out and change the password. `--no-sign-up` leaves out the public
+sign-up page. It refuses an app that already has sessions, those routes or those files.
+[Accounts and sign-in](authentication.md) explains the rest.
+
+## road generate migration
+
+```sh
+bundle exec road generate migration add_year_to_books
+```
+
+Writes the next numbered file in `db/migrations/` and lists it in `db/migrations.rb`. It reads the name for a hint:
+`create_events` suggests a `create_table`, `add_venue_to_events` an `add_column`. The suggestion is a comment for you to
+edit.
+
+If your app has no migrations yet, start with `mkdir -p db/migrations && touch db/migrations.rb`. The command refuses to
+guess when the list and the files disagree, and says what to fix.
+
+## road generate model
+
+```sh
+bundle exec road generate model book --table books
+```
+
+Reads a table from the app's database and writes its columns into `models/book.rb`. Run it again after the table changes:
+your validations, associations and hooks stay.
+
+`--db PATH` reads another database, and `--type COL:TYPE` corrects a column's type.
+
+## road views
+
+```sh
+bundle exec road views
+bundle exec road views --check
+```
+
+Compiles `views/**/*.erb` into `views.rb`, with one method per view. The development servers do this when you save. If a
+view has a syntax error, the command names it and leaves the old file alone.
+
+`--check` writes nothing. It exits with 1 when `views.rb` is out of date and names the changed views, which makes it a good
+step in CI.
+
+For another folder or module name: `road views --module NAME VIEWS_DIR OUT.rb`. The
+[template syntax](../lib/road/template.rb) is documented in the code. `road-views` is the same command.
+
+## road db
+
+```sh
+bundle exec road db migrate
+bundle exec road db check
+```
+
+`migrate` runs the app's own `migrate` command, which applies the migrations the database hasn't seen. Running it twice
+does no harm. The app's variable, such as `BOOKSTORE_DB`, chooses the database.
+
+`check` compares every model with its table and exits with 1 when they differ. It only reads. `--db PATH` checks another
+database.
+
+## road test
+
+```sh
+bundle exec road test
+```
+
+Runs the app's `bin/check`: every test on Ruby, then the build and the same tests natively. The first run installs the
+compiler. `--offline` skips that and tests on Ruby only while there is no compiler. With a frontend, its checks run first.
+
+## road build
+
+```sh
+bundle exec road build server.rb -o build/bookstore
+```
+
+Compiles the app into one program. The new file replaces the old one only when everything worked, so a failed or
+interrupted build leaves you the last good program.
+
+- `--timeout SECONDS` gives the compiler more than its 180 seconds. A small server may need it.
+- `--offline`, or `ROAD_OFFLINE=1`, refuses to download the compiler or any dependency.
+- `--no-assets` skips the frontend. Otherwise an app with a frontend also gets a `build/bookstore.assets/` folder, which
+  belongs with the program.
+- `--allow-rack-middleware` builds even though `config.ru` uses Rack middleware, which the native program doesn't run.
+  Without it, the build stops and tells you ([what to do instead](road-api.md#rack-middleware)).
+
+`road-build` is the same command.
+
+## road setup
+
+```sh
+bundle exec road setup
+```
+
+Downloads and builds the compiler this version of Road was tested with, and tries it on a tiny program. You rarely need it,
+because `road build` and `road test` do it for you. It is useful in CI, or before a train ride.
+
+The compiler goes into `~/.cache/spin-road/spinel`, or under `XDG_CACHE_HOME`. To use your own copy, set `SPINEL_ROOT`:
+Road then checks that it is the right version and never changes it. A stalled download gives up after a minute;
+`GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME` change that.
+
+## road doctor
+
+```sh
+bundle exec road doctor
+```
+
+Checks Ruby, the gems, the compiler, a C compiler, git and SQLite, and prints a line for each: ok, or what is missing. It
+exits with 1 if anything is. It also warns about Rack middleware that a native program won't run.
 
 ## Gems that bring C code
 
-Spinel needs its own port of such a gem. Name it in a `spin.toml` beside the entry file or the
+Some gems, such as bcrypt, are partly written in C. Spinel needs its own version of such a gem. Name it in a `spin.toml` beside the entry file or the
 `Gemfile`, and keep the usual gem in the `Gemfile` for CRuby:
 
 ```toml
