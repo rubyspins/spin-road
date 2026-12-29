@@ -107,7 +107,8 @@ class Road
     end
 
     def peer(fd)
-      Road.plain_ip(@ios[fd].peeraddr(false)[3])
+      addr = @ios[fd].peeraddr(false)[3]
+      addr.is_a?(String) ? Road.plain_ip(addr) : nil
     rescue SystemCallError, IOError, NoMethodError
       nil
     end

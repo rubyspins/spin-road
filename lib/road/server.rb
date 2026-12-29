@@ -45,12 +45,18 @@ require_relative "events"
 
 class Road
   def self.active_peer
-    srv = Server::ACTIVE[0]
+    srv = Server.active
     srv ? srv.active_peer : nil
   end
 
   class Server
-    ACTIVE = [nil]
+    @active = nil
+
+    def self.active = @active
+
+    def self.active=(srv)
+      @active = srv
+    end
     CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n"
     BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
     HEAD_TOO_LARGE = "HTTP/1.1 431 Request Header Fields Too Large\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
@@ -814,7 +820,7 @@ class Road
     # its own from whichever thread closed it, after queueing its last bytes. An entry is
     # only a hint: by the time the loop takes it, the descriptor may be another client's.
     class ClosedFds
-      NONE = [].freeze
+      NONE = Array.new(0, 0).freeze
 
       def initialize(server)
         @server = server
@@ -824,24 +830,26 @@ class Road
 
       # @rbs fd: Integer
       def add(fd)
-        first = @lock.synchronize do
-          was_empty = @fds.empty?
+        first = false
+        @lock.synchronize do
+          first = @fds.empty?
           @fds << fd
-          was_empty
         end
         @server.wake_to_reap if first
         nil
       end
 
       # Those added since the last call, oldest first.
+      # @rbs return: Array[Integer]
       def take
+        taken = NONE
         @lock.synchronize do
-          next NONE if @fds.empty?
-
-          taken = @fds
-          @fds = []
-          taken
+          unless @fds.empty?
+            taken = @fds
+            @fds = []
+          end
         end
+        taken
       end
     end
 
@@ -1081,7 +1089,7 @@ class Road
     # raw until close on HTTP/1.0. False on disconnect, stall, shutdown deadline or error
     # (never writes the terminating chunk so the client sees an incomplete body).
     def stream_response(net, fd, block, chunked)
-      out = Road::StreamWriter.new(->(bytes) { write_stream_chunk(net, fd, bytes, chunked) })
+      out = Road::StreamWriter.new(->(bytes) { bytes.is_a?(String) ? write_stream_chunk(net, fd, bytes, chunked) : true })
       block.call(out)
       return true unless chunked
 
@@ -1155,12 +1163,12 @@ class Road
         @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version, peer_for(@net, fd))
       else
         @active_fd = fd
-        ACTIVE[0] = self
+        Server.active = self
         begin
           @handler.respond(req.method, req.target, req.headers, req.body, out, req.body_path, req.version)
         ensure
           @active_fd = -1
-          ACTIVE[0] = nil
+          Server.active = nil
         end
       end
     end
@@ -1230,7 +1238,7 @@ class Road
         net.watch_write(fd)
         return true
       end
-      writer.append(str)
+      writer.append(str) ? true : false
     end
 
     # Advances the pending outbox for fd. Returns :more (still draining), :close (must
@@ -1517,7 +1525,7 @@ class Road
 
         if due <= now
           begin
-            socket.tick(now)
+            socket.run_tick(now)
           rescue StandardError => e
             warn "websocket tick: #{e.class}: #{e.message}"
           end
@@ -1530,7 +1538,7 @@ class Road
         next if due < 0
 
         if due <= now
-          conn.tick(now)
+          conn.run_tick(now)
           due = conn.tick_due
         end
         @tick_at = due if due > 0 && (@tick_at <= 0 || due < @tick_at)
@@ -1737,8 +1745,9 @@ class Road
     def supervise(server, pids)
       loop do
         pid, status = Process.wait2
-        i = pids.index(pid)
-        next if i.nil?
+        i = -1
+        pids.each_with_index { |p, idx| i = idx if p == pid }
+        next if i < 0
 
         how = status.exitstatus.nil? ? "on a signal" : "with status #{status.exitstatus}"
         warn "worker #{pid} exited #{how}; starting another"

@@ -249,11 +249,12 @@ class Road
     end
 
     def close
-      return if @done
+      return nil if @done
 
       @io&.close
       @io = nil
       @done = true
+      nil
     end
   end
 
@@ -506,7 +507,7 @@ class Road
   end
 
   # An IPv4 client on a dual-stack socket shows up as ::ffff:1.2.3.4; this gives 1.2.3.4.
-  def self.plain_ip(addr) = addr.start_with?("::ffff:") && addr.include?(".") ? addr[7, addr.length - 7] : addr
+  def self.plain_ip(addr) = addr.start_with?("::ffff:") && addr.include?(".") ? addr.delete_prefix("::ffff:") : addr
 
   # "203.0.113.9:5123" and "[2001:db8::1]:443", as some proxies write them, without the port.
   def self.without_port(addr)
@@ -707,6 +708,8 @@ class Road
       @temp_paths << path
       moved = 0
       while (chunk = input.read(CHUNK))
+        next unless chunk.is_a?(String)
+
         Road.write_all(io, chunk)
         moved = Road.collect_every(moved + chunk.bytesize)
       end
@@ -754,10 +757,11 @@ class Road
 
     # Removes the temporary files this request made (spooled body, uploads not saved).
     def cleanup
-      return if @temp_paths.empty?
+      return nil if @temp_paths.empty?
 
       @temp_paths.each { |path| File.delete(path) if File.exist?(path) }
       @temp_paths.clear
+      nil
     end
 
     def query = @query ||= Road.parse_pairs(@query_string)
@@ -1215,9 +1219,9 @@ class Road
       return if if_range && !if_range.empty? && !if_range_matches?(if_range)
 
       spec = parse_single_range(range_header)
-      return if spec.nil?
-
       first = spec[0]
+      return if first == -2
+
       last = spec[1]
       if first < 0
         @status = 416
@@ -1373,19 +1377,22 @@ class Road
       tag.b == val
     end
 
+    RANGE_IGNORE = [-2, -2].freeze
+    RANGE_UNSATISFIABLE = [-1, -1].freeze
+
     # Parses a single byte-range-spec against @file_size. Returns [first, last] when
-    # satisfiable, [-1, -1] when unsatisfiable (416), or nil when malformed or multi-range.
+    # satisfiable, [-1, -1] when unsatisfiable (416), or [-2, -2] when malformed or multi-range.
     def parse_single_range(header)
       m = BYTE_RANGE.match(header.b.strip)
-      return nil if m.nil?
+      return RANGE_IGNORE if m.nil?
 
       start_s = m[1]
       end_s = m[2]
-      return nil if start_s.empty? && end_s.empty?
+      return RANGE_IGNORE if start_s.empty? && end_s.empty?
 
       if start_s.empty?
         e = end_s.sub(/\A0+/, "")
-        return [-1, -1] if e.empty? || @file_size == 0
+        return RANGE_UNSATISFIABLE if e.empty? || @file_size == 0
         return [0, @file_size - 1] if e.length > 18
 
         suffix = e.to_i
@@ -1395,10 +1402,10 @@ class Road
 
       s = start_s.sub(/\A0+/, "")
       if end_s.empty?
-        return [-1, -1] if s.length > 18
+        return RANGE_UNSATISFIABLE if s.length > 18
 
         first = s.empty? ? 0 : s.to_i
-        return [-1, -1] if first >= @file_size
+        return RANGE_UNSATISFIABLE if first >= @file_size
 
         return [first, @file_size - 1]
       end
@@ -1406,19 +1413,19 @@ class Road
       e = end_s.sub(/\A0+/, "")
       if s.length > 18 || e.length > 18
         gt = s.length == e.length ? s > e : s.length > e.length
-        return nil if gt
-        return [-1, -1] if s.length > 18
+        return RANGE_IGNORE if gt
+        return RANGE_UNSATISFIABLE if s.length > 18
 
         first = s.empty? ? 0 : s.to_i
-        return [-1, -1] if first >= @file_size
+        return RANGE_UNSATISFIABLE if first >= @file_size
 
         return [first, @file_size - 1]
       end
 
       first = s.empty? ? 0 : s.to_i
       last = e.empty? ? 0 : e.to_i
-      return nil if first > last
-      return [-1, -1] if first >= @file_size
+      return RANGE_IGNORE if first > last
+      return RANGE_UNSATISFIABLE if first >= @file_size
 
       last = @file_size - 1 if last >= @file_size
       [first, last]
@@ -1609,17 +1616,19 @@ class Road
   HTTP_METHODS = %w[GET HEAD POST PUT PATCH DELETE OPTIONS].freeze
   OVERRIDABLE_METHODS = %w[PUT PATCH DELETE].freeze
   POST_OVERRIDE_METHODS = %w[POST PUT PATCH DELETE].freeze
-  OBSERVING = [false]
-  DISPATCHING = [false]
   OBSERVERS = []
+  @observing = false
+  @dispatching = false
 
   def self.dispatching?
     if RUBY_ENGINE == "spinel"
-      DISPATCHING[0]
+      @dispatching
     else
       !Thread.current[:road_context].nil?
     end
   end
+
+  def self.set_dispatching(value) = @dispatching = value ? true : false
 
   # stream and events blocks run after dispatch has returned. Natively the one shared
   # context still holds their request then; on CRuby the block gets its request's
@@ -1646,7 +1655,7 @@ class Road
 
   def self.observing?
     if RUBY_ENGINE == "spinel"
-      OBSERVING[0]
+      @observing ? true : false
     else
       Thread.current[:road_observing] == true
     end
@@ -1654,10 +1663,11 @@ class Road
 
   def self.set_observing(value)
     if RUBY_ENGINE == "spinel"
-      OBSERVING[0] = value
+      @observing = value ? true : false
     else
       Thread.current[:road_observing] = value ? true : nil
     end
+    nil
   end
 
   class Router
@@ -2107,7 +2117,7 @@ class Road
     # request. The branch folds away before Spinel analyses it, so no Thread is linked.
     def dispatch(req, res)
       if RUBY_ENGINE == "spinel"
-        if DISPATCHING[0]
+        if Road.dispatching?
           ctx = CURRENT
           s_req = ctx.req
           s_res = ctx.res
@@ -2144,11 +2154,11 @@ class Road
             ctx.memo = s_memo
           end
         else
-          DISPATCHING[0] = true
+          Road.set_dispatching(true)
           begin
             run(req, res)
           ensure
-            DISPATCHING[0] = false
+            Road.set_dispatching(false)
           end
         end
       else
@@ -2794,6 +2804,7 @@ class Road
     def initialize = @shared = Context.new
 
     if RUBY_ENGINE == "spinel"
+      #: () -> Context
       def current = @shared
     else
       def current = Thread.current[:road_context] || @shared
