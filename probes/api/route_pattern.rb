@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # req.route_pattern: the matched route as the app wrote it, nil without one.
 require_relative "../../lib/road"
 require_relative "../../lib/road/optional_routes"

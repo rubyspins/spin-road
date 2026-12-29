@@ -19,3 +19,22 @@ road-build --timeout 0: exit 2, road-build: --timeout needs a whole number of se
 road-build --timeout: exit 2, road-build: missing argument: --timeout
 road build --timeout 0: exit 2, road-build: --timeout needs a whole number of seconds, at least 1 (got "0")
 road build --timeout: exit 2, road-build: missing argument: --timeout
+default_timeout unset: 180
+default_timeout empty: 180
+default_timeout 1: 1
+default_timeout 300: 300
+default_timeout "0": ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "0")
+default_timeout "-1": ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "-1")
+default_timeout "abc": ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "abc")
+default_timeout "1.5": ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "1.5")
+default_timeout "10000000": ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "10000000")
+road-build ROAD_BUILD_TIMEOUT=0: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "0")
+road-build ROAD_BUILD_TIMEOUT=-1: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "-1")
+road-build ROAD_BUILD_TIMEOUT=abc: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "abc")
+road build ROAD_BUILD_TIMEOUT=0: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "0")
+road build ROAD_BUILD_TIMEOUT=-1: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "-1")
+road build ROAD_BUILD_TIMEOUT=abc: exit 2, road-build: ROAD_BUILD_TIMEOUT needs a whole number of seconds, at least 1 (got "abc")
+road-build --help: exit 0, mentions ROAD_BUILD_TIMEOUT: true
+ROAD_BUILD_TIMEOUT=1 slow compile: exit 1, mentions 1-second budget: true
+--timeout 4 overrides ROAD_BUILD_TIMEOUT=1: exit 0, built: true
+--timeout 4 overrides invalid ROAD_BUILD_TIMEOUT: exit 0, built: true
