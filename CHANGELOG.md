@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- `docs/getting-started.md` no longer claims `road generate authentication` must run before `road generate resource --html`; both orders work, verified by `bin/getting-started-check`.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added
