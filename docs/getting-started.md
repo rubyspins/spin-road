@@ -1,20 +1,19 @@
 # Getting Started
 
-## Install
+In this guide you'll make a small bookstore app, give it a page of books, test it, and turn it into a
+program you can copy to a server. You need to know some Ruby. You don't need to know Road, Rack or Spinel.
 
-Road needs Ruby 3.3 or newer. Both gems are on RubyGems:
+After reading it, you'll know:
 
-```ruby
-source "https://rubygems.org"
+- how to create a Road app and what is in it
+- how routes answer requests
+- how to generate a table with pages to edit it
+- how to test an app on Ruby and as a native program
+- what your code must look like for the compiler to accept it
 
-gem "spin-road"
-gem "spin-off", "~> 0.16.0"             # only for Road::SQLite or Spinoff datasets
-gem "spin-move", "~> 0.1.0", require: false # only for operations: loaded by require "spin_move"
-gem "rack", "~> 3.2"                  # to run on CRuby, with a server such as puma
-gem "puma"
-```
+## Create the app
 
-To create and start a new app in local development:
+Check that `ruby --version` says 3.3 or newer. Then install Road and create the app:
 
 ```sh
 gem install spin-road
@@ -23,150 +22,197 @@ cd bookstore
 road spin-up
 ```
 
-`road new` stays offline and only writes the app; `road spin-up` checks the bundle, runs pending
-development migrations and starts the CRuby dev server (`road server` starts an already prepared
-app). For a Solid 2 + Civet frontend alongside the Road API, install the optional `spin-solid` gem
-and run `road new bookstore --frontend solid`. For a trusted existing checkout with Road installed,
-run `road spin-up` in the project root.
+`road new` only writes files. `road spin-up` does what you'd otherwise do by hand: it installs the gems,
+creates the database and starts the server. If something is missing on your
+machine, `road doctor` tells you what. After a moment it prints:
 
-`road new` writes a Gemfile that asks for exactly the
-road that ran it. Its `--source URL` takes both gems from a gem server you run instead (a
-directory made by `gem generate_index` works, as `file://` or over HTTP).
-
-`bin/package` in each repository builds the committed HEAD of main as `VERSION.N.gSHA`, with
-the same bytes every time, and prints its sha256. A release version is built only from its
-tag. The tags also work as git sources:
-`gem "spin-road", git: "https://github.com/rubyspins/spin-road.git", tag: "v0.13.0"`.
-
-Each Road release supports one spin-off minor, the one it is tested with, so move both together. Without spin-off, `require "road/sqlite"` raises a LoadError that names the gem.
-
-[examples/starter](../examples/starter) is the app to start from: an inventory service
-with a migration, GET and POST, explicit errors, a test that runs on both runtimes and a
-`bin/check`. `bundle exec road new NAME` copies it under your app's name, and
-`road generate migration NAME` adds the next migration ([the road command](road-cli.md)). [examples/installed](../examples/installed)
-is the smallest app using both gems. Copy its three
-files into a directory with the Gemfile above, then:
-
-```sh
-bundle install
-bundle info spin-road
-bundle info spin-off
-bundle exec ruby server.rb migrate
-bundle exec puma -t 1:1 -b tcp://127.0.0.1:4593 config.ru
-curl -s -X POST -H 'content-type: application/json' -d '{"title":"First"}' http://127.0.0.1:4593/notes
-
-bundle exec road build server.rb -o build/app
-build/app migrate
-PORT=4593 build/app serve           # BIND defaults to 127.0.0.1
+```
+listening on http://127.0.0.1:4592
 ```
 
-The first native build installs Spinel from [our fork](https://github.com/rubyspins/spinel)
-at the commit in `Road::SPINEL` into `~/.cache/spin-road`, once per machine. Pass
-`--offline` to refuse instead, or set `SPINEL_ROOT` to your own checkout at that commit.
-`road build` refuses any other revision, because that is the one each Road release is verified on.
+A new app comes with a small table of items, so there is something to talk to. Leave the server running,
+and add an item from another terminal:
 
-## A first app
+```sh
+curl -X POST -H 'content-type: application/json' -d '{"name":"Pen","quantity":3}' http://127.0.0.1:4592/items
+```
+
+```json
+{"id":1,"name":"Pen","quantity":3}
+```
+
+That's your app: it read the JSON, saved a row and answered. Stop the server with Ctrl-C whenever you like;
+the item stays in the database.
+
+### What's in the folder
+
+| File | What it's for |
+| --- | --- |
+| `app.rb` | The app: its routes and its database connection. You'll spend most of your time here |
+| `server.rb` | Where the program starts, and its commands, such as `serve` and `migrate` |
+| `config.ru` | Lets Puma and other Rack servers run the app |
+| `db/migrations/` | Changes to the database, one file each |
+| `test/` | The tests |
+| `bin/check` | Runs the tests on Ruby and natively |
+
+## Write a route
+
+Open `app.rb`, find `class BookstoreApp < Road`, and add a route just inside it:
 
 ```ruby
-# app.rb
-require "road"
-
-class App < Road
-  default_headers "x-content-type-options" => "nosniff"
-  log_requests                                 # GET /hello/Ada 200 0.120ms
-
+class BookstoreApp < Road
   get "/hello/:name" do |name|
     text "Hello, #{name}!"
   end
 
-  on "/api" do
-    get "/posts/:id(int)" do |id|              # id is an Integer
-      halt 404, {error: "not_found"} unless id == 1
-      {id: id, title: "First post"}            # returned Hashes are JSON
-    end
-
-    post "/photos" do
-      photo = upload("photo") or halt 422, {error: "photo is required"}
-      photo.save_as("uploads/#{photo.filename}") # big files stream through temp files
-      status 201
-      {saved: photo.filename, bytes: photo.size}
-    end
-  end
-
-  not_found { {error: "Not found"} }
-  error { |e| {error: "Internal server error"} }
+  # ...the routes that were already there
 end
 ```
 
-Route blocks are written in the class body, so the helpers (`params`, `json_body`,
-`header`, `text`, `json`, `status`, `halt`, `redirect`...) are class methods that act on
-the request in flight. [road-api.md](road-api.md) lists them all.
+Save the file. The server notices and reloads, so you can open http://127.0.0.1:4592/hello/Ada right away
+and read "Hello, Ada!".
 
-## Run it on CRuby
+`:name` matches one part of the address and hands it to the block. If you want a number, say so:
+`"/books/:id(int)"` gives the block an Integer, and `/books/abc` is simply not found.
+
+What the block does decides the answer. Here are the ones you'll use most:
 
 ```ruby
-# config.ru
-require_relative "app"
-run App
+get "/price/:id(int)" do |id|
+  halt 404, {error: "not_found"} unless id == 1  # stop here, with this answer
+  {id: id, price: 1200}                          # a Hash is sent as JSON
+end
+
+post "/photos" do
+  photo = upload("photo") or halt 422, {error: "photo is required"}
+  photo.save_as("uploads/#{photo.filename}")     # big files never fill the memory
+  status 201
+  {saved: photo.filename, bytes: photo.size}
+end
 ```
+
+`text`, `halt`, `status`, `params`, `redirect` and the others are all listed in the [app API](road-api.md).
+
+## Add a page of books
+
+You could write the table, the model, the pages and the tests yourself. Road can also write a first version
+for you:
 
 ```sh
-bundle exec rackup -p 4593
-curl http://127.0.0.1:4593/hello/Ada
+bundle exec road generate resource book title:string author:string --html
+bundle exec road db migrate
 ```
 
-Run one thread per process, as the native server does, and scale with processes:
+The first command creates the files and lists each one. The second creates the table. If the server isn't
+running, start it again with `road spin-up`, then open http://127.0.0.1:4592/books and add a book.
+
+These files are now yours. `routes/books.rb` holds the routes, `models/book.rb` says what a valid book is, and
+`views/books/` has the pages. Edit any of them and reload the page to see the change.
+
+> **Anyone can add and delete books for now.** If only some people should, run
+> `bundle exec road generate authentication` *before* `generate resource --html`, and follow
+> [Accounts and sign-in](authentication.md).
+
+## Test it
 
 ```sh
-bundle exec puma -t 1:1 -w 4 -p 4593 config.ru   # or any forking server
+bundle exec road test
 ```
 
-On CRuby each Rack call keeps its own request context, so overlapping threads or a
-route that calls another app never see each other's request (`probes/rack/isolation.rb`).
-That covers Road's router and helpers only. Your database connections and
-application state still assume one request at a time per process, so keep one thread.
+```
+ruby:   app_test: all checks pass
+ruby:   books_test: all checks pass
+build:  build/bookstore (6611 KiB, 48.9s, spinel 1a2e31e8d)
+native: app_test: all checks pass
+native: books_test: all checks pass
+```
+
+Each test runs twice: on Ruby, then compiled. You develop on one and deploy the other, so you want to hear
+about a difference here and not from a customer.
+
+The first run also downloads and builds the compiler, once per machine. To skip the native half for now, use
+`road test --offline`.
 
 ## Build the native binary
 
-The entry file is the app's whole program. `migrate` brings the database up to date and
-exits; `serve` (the default) serves until SIGTERM:
-
-```ruby
-# server.rb
-require_relative "app"
-require "road/server"
-
-case ARGV.empty? ? "serve" : ARGV[0]
-when "migrate" then nil                        # e.g. Spinoff::Migrator.run(db, MIGRATIONS)
-when "serve" then Road::Server.from_env(App.handler).run
-else
-  $stderr.puts "usage: app [migrate|serve]"
-  exit 2
-end
+```sh
+bundle exec road build server.rb -o build/bookstore
+build/bookstore migrate
+PORT=8080 build/bookstore
 ```
+
+`build/bookstore` is the whole app: the server, your code and the gems it uses. `migrate` brings the database up
+to date and exits. Without a command, the program serves until you stop it.
+
+You set it up through environment variables. These are the ones to know first:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BIND`, `PORT` | `127.0.0.1`, `4592` | Where it listens |
+| `WORKERS` | 1 | Processes that serve requests |
+| `MAX_BODY` | 65536 (64 KiB) | The biggest request it accepts, in bytes. Raise it for uploads |
+| `SPOOL_AT` | 1 MiB | Request bodies bigger than this wait in a file, not in memory |
+| `IDLE_TIMEOUT` | 10 | Seconds before it closes an unused connection |
+| `SHUTDOWN_TIMEOUT` | 5 | Seconds that running requests get to finish when you stop it |
+
+Build on the same operating system and processor as your server. [Deploying](deploy-many-apps.md) takes it from
+there.
+
+## Run it on CRuby
+
+`road spin-up` and `road server` are made for development. To run the app on Ruby in production, use any Rack
+server with one thread per process, and add processes when you need more:
 
 ```sh
-bundle exec road build server.rb -o build/app
-build/app migrate
-PORT=8080 WORKERS=1 MAX_BODY=10485760 build/app
+bundle exec puma -t 1:1 -w 4 -p 4593 config.ru
 ```
 
-The server reads `BIND` (127.0.0.1), `PORT`, `WORKERS` (1), `IDLE_TIMEOUT` (10 s),
-`MAX_BODY` (64 KiB), `SPOOL_AT` (1 MiB) and `SHUTDOWN_TIMEOUT` (5 s) from the environment.
-SIGTERM stops it gracefully within `SHUTDOWN_TIMEOUT`; [operations.md](operations.md)
-says what finishes, what is cancelled and how restarts behave. Keep a buffering proxy
-such as nginx in front of it; [deploy-many-apps.md](deploy-many-apps.md) has the systemd
-unit and the rest of the deploy.
+Why one thread? Road keeps requests in different threads apart, but it can't do that for your database
+connection or your own global state.
 
 ## What Spinel needs from app code
 
-Road follows Spinel's compiler contract, and app code compiled with it must too: literal
-`require`s, no `define_method`, `method_missing`, `instance_exec` or computed `send`, and
-blocks kept in plain instance variables of concrete classes. Methods with the same name
-are typed together across classes, so give methods that take different kinds of
-arguments different names. Also:
+Ruby lets a program change itself while it runs. A compiler has to know the whole program beforehand, so a few
+habits have to go:
 
-- Match strings by byte or index where you can, and never pass a Regexp at a call site that
-  elsewhere gets a String.
-- Don't `yield` inside a `fork` block.
-- In `if RUBY_ENGINE == "spinel" ... else ... end`, the CRuby path goes in the `else`.
+- **Require files by name.** `require_relative "models/book"` works. A `require` of a computed path doesn't.
+- **Don't write methods at run time:** no `define_method`, `method_missing`, `instance_exec`, or `send` with a
+  computed name.
+- **Give different methods different names.** Spinel works out argument types for all methods with the same name
+  together. If two of them take different kinds of arguments, rename one.
+- **Don't mix Strings and Regexps** as the argument of the same call. Compare strings directly where you can.
+- **Don't `yield` inside a `fork` block.**
+- **Keep Ruby-only code in the `else`** of `if RUBY_ENGINE == "spinel"`.
+
+You don't have to memorize them. The compiler stops at code it can't handle, and `road test` catches the rest.
+
+## Other ways to set up
+
+**Your own Gemfile.** `road new` writes one for you. For an existing project:
+
+```ruby
+source "https://rubygems.org"
+
+gem "spin-road"
+gem "spin-off", "~> 0.16.0"                 # for SQLite and models
+gem "spin-move", "~> 0.1.0", require: false # for operations: require "spin_move" where you use them
+gem "rack", "~> 3.2"
+gem "puma"
+```
+
+Each Road release is tested with one minor version of spin-off, so update the two together.
+[examples/installed](../examples/installed) is the smallest complete app that uses both.
+
+**A JavaScript frontend.** Install the `spin-solid` gem and run `road new bookstore --frontend solid` for a Solid
+app beside your Road API.
+
+**Your own compiler.** Road downloads the exact Spinel commit it was tested with, from
+[our fork](https://github.com/rubyspins/spinel), into `~/.cache/spin-road`, and refuses any other. Set
+`SPINEL_ROOT` to use your own checkout of that commit, or pass `--offline` to never download.
+
+**Your own gem server.** `road new bookstore --source URL` takes the gems from there.
+
+## Next
+
+- [Build a booking app](guide.md) shows how to keep two people from getting the same last seat.
+- [The road command](road-cli.md) lists everything `road` can do.
