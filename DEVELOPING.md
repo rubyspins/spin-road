@@ -48,7 +48,7 @@ and must bump MAJOR from 1.0.0.
   `bin/check`, then a replay on Rack and natively compared with
   probes/starter/replay.txt.
 - `bin/probe --ruby-only > build/ruby-only.json` is the fast CRuby gate: no compiler, every
-  probe against probes/expected/. Run it on each supported Ruby (3.3, 3.4, 4.0). When a
+  probe against probes/expected/. Run it on each supported Ruby (3.3, 3.4, 4.0, 4.1). When a
   probe's output changes on purpose, `bin/probe --ruby-only --record` rewrites the
   expected files; review that diff like code. docs/contract.md lists what each probe
   guards and which gates run where.
@@ -68,7 +68,7 @@ and must bump MAJOR from 1.0.0.
 
 - Ruby 4.0.10 and Bundler 4.1.0, which run the whole toolchain (no Python needed)
 - a C toolchain and SQLite development headers
-- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`1a2e31e8db510b9ea27320a6d1367771047131a5`](https://github.com/rubyspins/spinel/tree/1a2e31e8db) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
+- Spinel, built from [rubyspins/spinel](https://github.com/rubyspins/spinel) commit [`d0ddee02acedd7c8eaea8c92972eb08f9f7025d0`](https://github.com/rubyspins/spinel/tree/d0ddee02ac) (`Road::SPINEL` in lib/road/version.rb) following its build instructions. Build the compiler and its runtime packages from that checkout, then set `SPINEL_ROOT` to its absolute directory. The default is a sibling checkout named `spinel`.
 
 ## Verify
 
