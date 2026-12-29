@@ -179,7 +179,8 @@ interrupted build leaves you the last good program.
 - `--offline`, or `ROAD_OFFLINE=1`, refuses to download the compiler or any dependency.
 - `--no-assets` skips the frontend. Otherwise an app with a frontend also gets a `build/bookstore.assets/` folder, which
   belongs with the program.
-- `--no-rbs` skips passing gem `sig/` directories as `--rbs` to Spinel. By default `road build` passes the `.rbs`
+- `--no-rbs` skips automatic signatures, including those from `spin flags`. Explicit `-- --rbs DIR` still works.
+  By default `road build` passes the `.rbs`
   signatures shipped by `spin-road`, `spin-off`, `spin-move` and any `--gem` that includes a `sig/` folder.
 - `--allow-rack-middleware` builds even though `config.ru` uses Rack middleware, which the native program doesn't run.
   Without it, the build stops and tells you ([what to do instead](road-api.md#rack-middleware)).

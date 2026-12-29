@@ -113,4 +113,6 @@ Dir.mktmpdir("road-build-rbs") do |base|
 
   File.write(File.join(app, "spin.toml"), "[dependencies]\nfoo = { git = \"https://example.com/foo.git\" }\n")
   run_build.call("dedup spin flags --rbs")
+  run_build.call("manifest opt-out", "--no-rbs", "--", "--rbs", "/explicit",
+    FAKE_FLAGS: "--strict-require -I /dep/lib --rbs /dep/sig --link -lm")
 end

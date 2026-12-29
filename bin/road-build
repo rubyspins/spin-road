@@ -92,7 +92,7 @@ parser = OptionParser.new do |o|
   o.on("--offline", "never install the pinned compiler or fetch dependencies; fail when they are missing") { offline = true }
   o.on("--allow-native-build", "let gems in spin.toml run their own build steps") { allow_native = true }
   o.on("--no-assets", "skip building frontend assets even when road.frontend.json is present") { build_assets = false }
-  o.on("--no-rbs", "skip passing gem sig/ directories as --rbs to the compiler") { use_rbs = false }
+  o.on("--no-rbs", "skip automatic gem and manifest signatures") { use_rbs = false }
   o.on("--allow-rack-middleware", "build although config.ru adds Rack middleware the binary will not run") { allow_middleware = true }
 end
 split = ARGV.index("--")
@@ -173,10 +173,14 @@ end
 # --gem: Spinel's port of a gem, not the C extension CRuby uses. Gem sig/ directories go to
 # Spinel as --rbs (deduplicated against spin flags and flags after --) unless --no-rbs.
 search = ->(dirs) { dirs.uniq.flat_map { |dir| ["-I", dir] } }
-existing_rbs = (native&.words || []) + compiler_flags
+manifest_flags = native&.words || []
+# SpinManifest validates flag/value pairs. Keep include and link paths even if a
+# value happens to spell --rbs. Explicit compiler arguments remain untouched.
+manifest_flags = manifest_flags.each_slice(2).reject { |pair| pair.first == "--rbs" }.flatten unless use_rbs
+existing_rbs = manifest_flags + compiler_flags
 base_rbs = use_rbs ? Road::Build.rbs_flags(rbs_dirs, existing_rbs) : []
 extra_rbs = use_rbs ? Road::Build.rbs_flags(gem_rbs_dirs, existing_rbs + base_rbs) : []
-command = [toolchain.binary, "--strict-require", *search.call(load_roots + includes), *base_rbs, *native&.words,
+command = [toolchain.binary, "--strict-require", *search.call(load_roots + includes), *base_rbs, *manifest_flags,
            *search.call(gem_roots), *extra_rbs, *compiler_flags, entry.to_s, "-o", tmp.to_s]
 budget = native ? [timeout - native.seconds, 0].max : timeout
 missing = nil # what a require did not find

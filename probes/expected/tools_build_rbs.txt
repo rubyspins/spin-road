@@ -14,3 +14,5 @@ dedup user --rbs: exit 0
   compiler: --strict-require -I <road>/lib -I <tmp>/gems/gems/typed_demo-1.0.0/lib --rbs /custom/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
 dedup spin flags --rbs: exit 0
   compiler: --strict-require -I <road>/lib --rbs <road>/sig <tmp>/app/server.rb -o <tmp>/app/build/app.new
+manifest opt-out: exit 0
+  compiler: --strict-require -I <road>/lib -I /dep/lib --link -lm --rbs /explicit <tmp>/app/server.rb -o <tmp>/app/build/app.new

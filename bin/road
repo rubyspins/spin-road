@@ -90,7 +90,7 @@ module RoadCommand
     "server" => Road::DevServer.help("road server"),
     "db" => Road::DbCommand.help("road db"),
     "build" => <<~TEXT,
-      road build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]
+      road build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--no-rbs] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]
         Runs road-build with these arguments and exits with its status. It refuses (exit 1,
         before compiling) when config.ru beside ENTRY or at the project root adds Rack
         middleware, or cannot be checked: the native binary never runs config.ru.
@@ -104,7 +104,8 @@ module RoadCommand
         --offline (or ROAD_OFFLINE=1) fails instead of installing.
         Gems that bring C code, such as bcrypt, are named in the app's spin.toml: they are
         fetched, compiled and linked within the same budget. --allow-native-build lets them
-        run build steps of their own. Arguments after -- go to the compiler.
+        run build steps of their own. --no-rbs skips automatic gem and manifest signatures.
+        Arguments after -- still go to the compiler, including explicit --rbs flags.
     TEXT
     "test" => <<~TEXT,
       road test [--offline]
