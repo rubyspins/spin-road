@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- On Ruby 4.1, `road build` and `road test` no longer refuse an app because its `config.ru` "cannot be parsed here (no prism)". The gem now depends on `prism`, which Ruby 4.1 no longer includes by default.
+
 ## [0.17.1] - 2026-12-29
 
 ### Changed
