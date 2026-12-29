@@ -122,7 +122,7 @@ bundle exec road test
 ```
 ruby:   app_test: all checks pass
 ruby:   books_test: all checks pass
-build:  build/bookstore (6611 KiB, 48.9s, spinel 1a2e31e8d)
+build:  build/bookstore (6611 KiB, 48.9s, spinel 4f8dd2a60)
 native: app_test: all checks pass
 native: books_test: all checks pass
 ```

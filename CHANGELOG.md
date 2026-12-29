@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `Road::SPINEL` moves from `1a2e31e8db` to `4f8dd2a607`: matz/spinel of 2026-12-27 and our later fixes, among them REXML prefixes declared after their use in the same tag.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added

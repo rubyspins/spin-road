@@ -14,6 +14,6 @@ class Road
   # The Spinel revision and trusted repository this release is verified on: road setup
   # fetches only from SPINEL_REPO and verifies HEAD == SPINEL before building; bin/probe
   # tests against it and bin/road-build refuses any other.
-  SPINEL = "1a2e31e8db510b9ea27320a6d1367771047131a5"
+  SPINEL = "4f8dd2a60745635c22a9b9dc5ccc696cf9d4eb7d"
   SPINEL_REPO = "https://github.com/rubyspins/spinel.git"
 end
