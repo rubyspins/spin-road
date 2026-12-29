@@ -9,9 +9,16 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 ## Build
 
+- [Routing](routing.md): routes, `on`, `mount`, filters, errors, CORS, rate limits, and `on: :loop`
+- [Requests and responses](requests-and-responses.md): params, JSON, uploads, cookies, files, streaming, forms, and i18n
+- [Caching](caching.md): conditional `304`, static cache, HTML page cache, gzip, and event-loop lookups
+- [Live pages](live-pages.md): Server-Sent Events, WebSockets, broadcasts, and Action Cable
+- [Workers and commands](workers-and-commands.md): `Server#every`, `Road::Worker`, and a CLI for your binary
+- [Testing](testing.md): test routes in process on CRuby and Spinel
 - [Accounts and sign-in](authentication.md): let people sign up and sign in, or bring them over from a Rails app
 - [Sessions](sessions.md): remember who someone is, refuse forged forms, and sign them out for good
-- [App API](road-api.md): every route option and helper, and how they compare with Sinatra and Roda
+- [Coming from Sinatra or Roda](coming-from-sinatra-or-roda.md): what matches, what differs, and what replaces Rack middleware
+- [App API](road-api.md): quick one-line reference for every helper
 - [The road command](road-cli.md): everything `road` can do
 - [An outbox](../examples/outbox/README.md): send the email or call the webhook without ever losing one
 

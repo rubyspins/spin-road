@@ -98,6 +98,27 @@ Add a probe beside each feature, compare its CRuby output with the actual native
 
 `rdoc --server` previews the API reference at http://localhost:4000 (RDoc 8.1 or later). The released one is at https://rubyspins.org/api/spin-road/.
 
+### Refusals that shaped the API
+
+Spinel refuses dynamic Ruby shapes that cannot be resolved ahead of time:
+
+| Shape | Who uses it | Spinel says |
+| --- | --- | --- |
+| `instance_eval(&stored_block)` | Sinatra routes, Cuba, Syro | `unsupported call: ... CallNode` for the helper called inside the block |
+| `define_method(name, &block)` with a non-literal block | Sinatra route compilation, Roda plugins | `Module#define_method with & of a block or Proc that is not a literal` |
+| `Class.new(parent)` + `const_set` | Roda's per-app request/response classes | `const_set can only re-assign a constant the program already defines` |
+| `DelegateClass(...)` superclass | Rack, Sinatra | `unsupported superclass expression` |
+| `binding` | Tilt, ERB#result, Rack::Builder | `undefined local variable or method 'binding'` |
+
+The shapes Road uses instead:
+
+- class-body blocks that call inherited class methods (the Sinatra look without `instance_eval`);
+- block-yielding class methods resolved at boot (`on`, nested `on`);
+- stored blocks called with `call(*captures)`;
+- keyword arguments with defaults (`set_cookie`);
+- a custom exception class carrying state (`Road::Halt < Exception`);
+- `JSON.parse` / `JSON.generate` of Hashes and Arrays.
+
 ## Spin index preparation
 
 Start a consumer with `require "road"` or `require "spin-road"`.
