@@ -175,7 +175,8 @@ bundle exec road build server.rb -o build/bookstore
 Compiles the app into one program. The new file replaces the old one only when everything worked, so a failed or
 interrupted build leaves you the last good program.
 
-- `--timeout SECONDS` gives the compiler more than its 180 seconds. A small server may need it.
+- `--timeout SECONDS`, or `ROAD_BUILD_TIMEOUT`, gives the compiler more than its 180 seconds (`--timeout` wins when both
+  are set). A small server may need it.
 - `--offline`, or `ROAD_OFFLINE=1`, refuses to download the compiler or any dependency.
 - `--no-assets` skips the frontend. Otherwise an app with a frontend also gets a `build/bookstore.assets/` folder, which
   belongs with the program.

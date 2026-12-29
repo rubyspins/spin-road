@@ -33,7 +33,8 @@ and must bump MAJOR from 1.0.0.
   Release workflow (`.github/workflows/release.yml`) then pushes the gem to RubyGems and
   publishes the GitHub release, so the two always match. Never `gem push` by hand.
 - `bin/package` builds the committed HEAD of main as `VERSION.N.gSHA`, with the same bytes every time, and prints its
-  sha256. It builds a release version only from its tag.
+  sha256. It builds a release version only from its tag; pass `--dev` to stamp an untagged commit on a release version as
+  `VERSION.dev.N.gSHA` for local smoke tests (the `bin/*-check` scripts use it).
 - `bin/probe` fails its `meta/version` check when `Road::VERSION` is not the newest release
   in CHANGELOG.md.
 - Apps depend on a released gem (`gem "spin-road", "~> 0.7"`), never on main.

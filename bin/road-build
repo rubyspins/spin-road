@@ -3,7 +3,8 @@
 
 # Compiles one Road app into one native executable with the pinned Spinel, the way
 # bin/probe compiles the probes: --strict-require, and a time budget (180 s unless
-# --timeout SECONDS says otherwise; lib/road/build.rb runs and cleans up the compiler).
+# ROAD_BUILD_TIMEOUT or --timeout SECONDS says otherwise; lib/road/build.rb runs and
+# cleans up the compiler).
 #
 #   bin/road-build examples/starter/server.rb -o build/inventory
 #
@@ -44,7 +45,7 @@ def usage_error(message)
 end
 
 out = nil
-timeout = Road::Build::DEFAULT_TIMEOUT
+timeout = nil
 allow_middleware = false
 build_assets = true
 offline = false
@@ -72,7 +73,7 @@ parser = OptionParser.new do |o|
     abort "no gem #{v} in this bundle"
   end
   o.on("-I DIR", "prepend a search root for require \"name\"") { |v| load_roots << File.expand_path(v) }
-  o.on("--timeout SECONDS", "compile budget in whole seconds (default #{Road::Build::DEFAULT_TIMEOUT})") do |v|
+  o.on("--timeout SECONDS", "compile budget in whole seconds (default ROAD_BUILD_TIMEOUT or #{Road::Build::DEFAULT_TIMEOUT})") do |v|
     timeout = Road::Build.timeout_value(v)
   rescue ArgumentError => e
     usage_error(e.message)
@@ -89,6 +90,11 @@ usage_error("#{refused} makes no program, or not at OUTPUT") if refused
 begin
   parser.parse!
 rescue OptionParser::ParseError => e
+  usage_error(e.message)
+end
+begin
+  timeout ||= Road::Build.default_timeout(ENV)
+rescue ArgumentError => e
   usage_error(e.message)
 end
 entry = ARGV.shift

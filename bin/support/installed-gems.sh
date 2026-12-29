@@ -23,10 +23,11 @@ git -C "$WORK/src/spin-move-git" archive HEAD | tar -x -C "$WORK/src/spin-move"
 echo "road:      $(git -C "$ROAD_ROOT" rev-parse --short=12 HEAD)$(git -C "$ROAD_ROOT" diff --quiet HEAD || echo ' (working tree has uncommitted changes, not included)')"
 echo "spin-off:  $SPINOFF_REF $(git -C "$WORK/src/spinoff-git" rev-parse --short=12 HEAD)"
 echo "spin-move: $SPIN_MOVE_REF $(git -C "$WORK/src/spin-move-git" rev-parse --short=12 HEAD)"
-# Each package as its own repository makes it: bin/package stamps a .dev version with
-# its commit. A spin-off release before bin/package existed is built with gem build.
+# Each package as its own repository makes it: bin/package --dev stamps an untagged
+# road commit with .dev.N.gSHA so local smoke tests work on feature branches too. A
+# spin-off release before bin/package existed is built with gem build.
 mkdir -p "$WORK/registry/gems"
-"$ROAD_ROOT/bin/package" --out "$WORK/registry/gems" > "$WORK/packages/road.txt" 2> /dev/null || fail "bin/package (road)"
+"$ROAD_ROOT/bin/package" --dev --out "$WORK/registry/gems" > "$WORK/packages/road.txt" 2> /dev/null || fail "bin/package (road)"
 if [ -x "$WORK/src/spinoff-git/bin/package" ]; then
   "$WORK/src/spinoff-git/bin/package" --out "$WORK/registry/gems" > "$WORK/packages/spin-off.txt" 2> /dev/null || fail "bin/package (spin-off)"
 else
