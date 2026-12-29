@@ -94,7 +94,8 @@ is also a Rack app: `run App` in a `config.ru` works with Puma and the rest.
 - [Getting Started](docs/getting-started.md): from an empty folder to a running program
 - [Build a booking app](docs/guide.md): tables, pages, access rules, and two people wanting the last seat
 - [Accounts and sign-in](docs/authentication.md), also for people coming from a Rails app
-- [App API](docs/road-api.md): every route option and helper, and how they compare with Sinatra and Roda
+- [App API](docs/road-api.md): quick reference linking to guides on routing, requests, caching, live pages, workers, and testing
+- [Coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md): what matches, what differs, and replacing Rack middleware
 - [Deploying](docs/deploy-many-apps.md) and [running the server](docs/operations.md)
 - [Benchmarks](docs/benchmarks.md) against Rails, Sinatra, Hanami and Roda
 - [All documentation](docs/README.md)

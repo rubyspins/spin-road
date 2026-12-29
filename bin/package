@@ -2,13 +2,15 @@
 # Builds the spin-road gem from this checkout's committed HEAD, so every package has its own
 # version and names its source:
 #
-#   bin/package [--out DIR]      # default DIR: pkg/
+#   bin/package [--dev] [--out DIR]  # default DIR: pkg/
 #
 # On main, Road::VERSION ends in ".dev" (say 0.6.0.dev). The package is stamped
 # VERSION.N.gSHA, where N counts the commits on HEAD and SHA is HEAD's first 12 digits:
 # 0.6.0.dev.214.g55ac61c0a1b2. Later commits give higher versions, any two commits give
 # different ones, and every one sorts below the 0.6.0 release. A release version (no
-# ".dev") is built only from a commit tagged vVERSION, so a tag's package never changes.
+# ".dev") is built only from a commit tagged vVERSION, so a tag's package never changes;
+# pass --dev to stamp an untagged commit on a release version as VERSION.dev.N.gSHA for
+# local smoke tests.
 #
 # Uncommitted changes are not packaged. SOURCE_DATE_EPOCH is HEAD's commit time, so
 # building the same commit twice gives the same bytes. Prints the version, the path,
@@ -16,6 +18,7 @@
 require "digest"
 require "fileutils"
 require "open3"
+require "optparse"
 require "tmpdir"
 
 ROOT = File.expand_path("..", __dir__)
@@ -28,18 +31,37 @@ def git(*args)
   out.strip
 end
 
-out_dir = File.expand_path(ARGV[ARGV.index("--out") + 1], Dir.pwd) if ARGV.include?("--out")
-out_dir ||= File.join(ROOT, "pkg")
+def dev_stamp(prefix, sha)
+  abort "bin/package needs full history for development versions" if git("rev-parse", "--is-shallow-repository") == "true"
+
+  "#{prefix}.#{git("rev-list", "--count", sha)}.g#{sha[0, 12]}"
+end
+
+out_dir = File.join(ROOT, "pkg")
+dev = false
+parser = OptionParser.new do |o|
+  o.banner = "usage: bin/package [--dev] [--out DIR]"
+  o.on("--dev", "stamp an untagged commit on a release version as VERSION.dev.N.gSHA") { dev = true }
+  o.on("--out DIR", "directory to write the .gem into (default pkg/)") { |v| out_dir = File.expand_path(v, Dir.pwd) }
+end
+begin
+  parser.parse!
+  abort parser.banner unless ARGV.empty?
+rescue OptionParser::ParseError => e
+  abort "bin/package: #{e.message}\n#{parser.banner}"
+end
+
 sha = git("rev-parse", "HEAD")
 base = git("show", "#{sha}:#{VERSION_FILE}")[/VERSION = "([^"]+)"/, 1] or abort "no VERSION in #{VERSION_FILE}"
 version =
   if base.end_with?(".dev")
-    abort "bin/package needs full history for development versions" if git("rev-parse", "--is-shallow-repository") == "true"
-    "#{base}.#{git("rev-list", "--count", sha)}.g#{sha[0, 12]}"
-  else
-    tags = git("tag", "--points-at", sha).split("\n")
-    abort "#{base} is a release: build it from the commit tagged v#{base}" unless tags.include?("v#{base}")
+    dev_stamp(base, sha)
+  elsif git("tag", "--points-at", sha).split("\n").include?("v#{base}")
     base
+  elsif dev
+    dev_stamp("#{base}.dev", sha)
+  else
+    abort "#{base} is a release: build it from the commit tagged v#{base} (or pass --dev for a local smoke-test build)"
   end
 warn "note: uncommitted changes are not in the package" unless git("status", "--porcelain").empty?
 
