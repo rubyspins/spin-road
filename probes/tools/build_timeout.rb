@@ -5,6 +5,7 @@ require "tmpdir"
 require "fileutils"
 require "rbconfig"
 require "open3"
+require_relative "../../lib/road/version"
 require_relative "../../lib/road/build"
 
 ROOT = File.expand_path("../..", __dir__)
@@ -91,8 +92,63 @@ Dir.mktmpdir do |dir|
   # Both spellings refuse a bad budget before looking for the compiler.
   [["road-build", [File.join(ROOT, "bin/road-build")]], ["road build", [File.join(ROOT, "bin/road"), "build"]]].each do |name, cmd|
     [["--timeout", "0"], ["--timeout"]].each do |args|
-      _, err, status = Open3.capture3(RbConfig.ruby, *cmd, "x.rb", "-o", "y", *args, chdir: dir)
+      _, err, status = Open3.capture3({ "ROAD_BUILD_TIMEOUT" => nil }, RbConfig.ruby, *cmd, "x.rb", "-o", "y", *args, chdir: dir)
       puts "#{name} #{args.join(" ")}: exit #{status.exitstatus}, #{err.lines.first.strip}"
     end
   end
+
+  puts "default_timeout unset: #{Road::Build.default_timeout({})}"
+  puts "default_timeout empty: #{Road::Build.default_timeout({ "ROAD_BUILD_TIMEOUT" => "" })}"
+  %w[1 300].each { |v| puts "default_timeout #{v}: #{Road::Build.default_timeout({ "ROAD_BUILD_TIMEOUT" => v })}" }
+  ["0", "-1", "abc", "1.5", "10000000"].each do |v|
+    Road::Build.default_timeout({ "ROAD_BUILD_TIMEOUT" => v })
+    puts "default_timeout #{v.inspect}: accepted"
+  rescue ArgumentError => e
+    puts "default_timeout #{v.inspect}: #{e.message}"
+  end
+
+  [["road-build", [File.join(ROOT, "bin/road-build")]], ["road build", [File.join(ROOT, "bin/road"), "build"]]].each do |name, cmd|
+    %w[0 -1 abc].each do |v|
+      _, err, status = Open3.capture3({ "ROAD_BUILD_TIMEOUT" => v }, RbConfig.ruby, *cmd, "x.rb", "-o", "y", chdir: dir)
+      puts "#{name} ROAD_BUILD_TIMEOUT=#{v}: exit #{status.exitstatus}, #{err.lines.first.strip}"
+    end
+  end
+
+  help_out, _, help_status = Open3.capture3({ "ROAD_BUILD_TIMEOUT" => "bad" }, RbConfig.ruby, File.join(ROOT, "bin/road-build"), "--help")
+  puts "road-build --help: exit #{help_status.exitstatus}, mentions ROAD_BUILD_TIMEOUT: #{help_out.include?("ROAD_BUILD_TIMEOUT")}"
+
+  # End-to-end ROAD_BUILD_TIMEOUT and --timeout precedence with a fake compiler.
+  fake_bin = File.join(dir, "fake_bin")
+  fake_spinel = File.join(dir, "fake_spinel")
+  app = File.join(dir, "sample_app")
+  FileUtils.mkdir_p([fake_bin, File.join(fake_spinel, "bin"), app])
+  File.write(File.join(fake_bin, "git"), "#!/bin/sh\necho #{Road::SPINEL}\n")
+  File.chmod(0o755, File.join(fake_bin, "git"))
+  File.write(File.join(fake_spinel, "bin/spinel"), <<~SH)
+    #!/bin/sh
+    if [ "$1" = "--version" ]; then echo "spinel #{Road::SPINEL[0, 12]}"; exit 0; fi
+    if [ -n "$FAKE_SLEEP" ]; then sleep "$FAKE_SLEEP"; fi
+    while [ $# -gt 1 ]; do if [ "$1" = "-o" ]; then printf '#!/bin/sh\\n' > "$2"; chmod +x "$2"; fi; shift; done
+  SH
+  File.chmod(0o755, File.join(fake_spinel, "bin/spinel"))
+  File.write(File.join(app, "server.rb"), "puts 'ok'\n")
+  cli_env = {
+    "PATH" => "#{fake_bin}:#{File.dirname(RbConfig.ruby)}:/bin:/usr/bin",
+    "SPINEL_ROOT" => fake_spinel,
+    "HOME" => dir,
+    "LANG" => "en_US.UTF-8"
+  }
+
+  _, err, status = Open3.capture3(cli_env.merge("ROAD_BUILD_TIMEOUT" => "1", "FAKE_SLEEP" => "5"),
+    RbConfig.ruby, File.join(ROOT, "bin/road-build"), "server.rb", "-o", "build/app", chdir: app, unsetenv_others: true)
+  puts "ROAD_BUILD_TIMEOUT=1 slow compile: exit #{status.exitstatus}, mentions 1-second budget: #{err.include?("1-second budget")}"
+
+  _, _, status = Open3.capture3(cli_env.merge("ROAD_BUILD_TIMEOUT" => "1", "FAKE_SLEEP" => "1.2"),
+    RbConfig.ruby, File.join(ROOT, "bin/road-build"), "server.rb", "-o", "build/app", "--timeout", "4", chdir: app, unsetenv_others: true)
+  puts "--timeout 4 overrides ROAD_BUILD_TIMEOUT=1: exit #{status.exitstatus}, built: #{File.file?(File.join(app, "build/app"))}"
+
+  File.delete(File.join(app, "build/app"))
+  _, _, status = Open3.capture3(cli_env.merge("ROAD_BUILD_TIMEOUT" => "abc", "FAKE_SLEEP" => "0"),
+    RbConfig.ruby, File.join(ROOT, "bin/road-build"), "server.rb", "-o", "build/app", "--timeout", "4", chdir: app, unsetenv_others: true)
+  puts "--timeout 4 overrides invalid ROAD_BUILD_TIMEOUT: exit #{status.exitstatus}, built: #{File.file?(File.join(app, "build/app"))}"
 end

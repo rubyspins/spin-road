@@ -10,9 +10,23 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
+
+### Changed
+
+- Split `docs/road-api.md` into focused guides ([routing](docs/routing.md), [requests and responses](docs/requests-and-responses.md), [caching](docs/caching.md), [live pages](docs/live-pages.md), [workers and commands](docs/workers-and-commands.md), [testing](docs/testing.md), and [coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md)) with `docs/road-api.md` as a one-line-per-helper reference index, and moved Spinel API refusal notes to [DEVELOPING.md](DEVELOPING.md#refusals-that-shaped-the-api).
+
 ### Fixed
 
 - `docs/getting-started.md` no longer claims `road generate authentication` must run before `road generate resource --html`; both orders work, verified by `bin/getting-started-check`.
+
+## [0.17.1] - 2026-12-29
+
+### Changed
+
+- `Road::SPINEL` moves from `1a2e31e8db` to `d0ddee02ac`: matz/spinel of 2026-12-28 and our later fixes, among them REXML prefixes declared after their use in the same tag.
 
 ## [0.17.0] - 2026-12-29
 
@@ -649,7 +663,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/rubyspins/spin-road/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/rubyspins/spin-road/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/rubyspins/spin-road/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/rubyspins/spin-road/compare/v0.16.0...v0.16.1
