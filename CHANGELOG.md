@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `Road::Upload#save_as`: creates missing parent directories automatically before saving the file.
+
 ## [0.17.1] - 2026-12-29
 
 ### Changed

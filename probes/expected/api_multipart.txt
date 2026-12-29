@@ -31,3 +31,4 @@ fields=game,note
 files=
 clip=none
 rack: game=Azul note=Ура! ゲーム
+save_as mkdir: nested=12 abs_spooled=12

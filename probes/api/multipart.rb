@@ -48,3 +48,46 @@ _status, _headers, parts = UploadApp.call({ "REQUEST_METHOD" => "POST", "PATH_IN
                                            "CONTENT_TYPE" => "multipart/form-data; boundary=#{BOUNDARY}",
                                            "rack.input" => StringIO.new(body) })
 puts "rack: #{parts.join.split("\n").first(2).join(" ")}"
+
+# save_as creates missing parent directories (nested relative, absolute, and spooled)
+# and handles bare filenames without failing.
+def remove_if_present(files, dirs)
+  files.each do |path|
+    File.delete(path)
+  rescue Errno::ENOENT
+    nil
+  end
+  dirs.each do |path|
+    Dir.rmdir(path)
+  rescue Errno::ENOENT
+    nil
+  end
+end
+
+nested_file = "build/multipart-nested/2026/04/photo.bin"
+nested_dirs = %w[build/multipart-nested/2026/04 build/multipart-nested/2026 build/multipart-nested]
+remove_if_present([nested_file], nested_dirs)
+
+mem_upload = Road::Upload.new("image", "photo.png", "image/png", IMAGE)
+saved_nested = mem_upload.save_as(nested_file)
+raise "nested bytes mismatch" unless saved_nested == nested_file && File.binread(saved_nested) == IMAGE
+
+abs_root = File.expand_path("build/multipart-abs")
+abs_file = "#{abs_root}/deep/dir/photo.bin"
+abs_dirs = ["#{abs_root}/deep/dir", "#{abs_root}/deep", abs_root]
+remove_if_present([abs_file], abs_dirs)
+
+spool_src = "build/multipart-spool-src.bin"
+File.binwrite(spool_src, IMAGE)
+spooled_upload = Road::Upload.new("image", "photo.png", "image/png", nil, spool_src)
+saved_abs = spooled_upload.save_as(abs_file)
+raise "abs spooled bytes mismatch" unless saved_abs == abs_file && File.binread(saved_abs) == IMAGE
+raise "spool temp should have been moved" if File.exist?(spool_src)
+
+# Re-saving into an existing directory and checking a bare filename's parent dir are no-ops.
+mem_upload.save_as(nested_file)
+Road.make_parent_dirs("photo.png")
+raise "existing dir bytes mismatch" unless File.binread(nested_file) == IMAGE
+
+remove_if_present([nested_file, abs_file], nested_dirs + abs_dirs)
+puts "save_as mkdir: nested=#{IMAGE.bytesize} abs_spooled=#{IMAGE.bytesize}"
