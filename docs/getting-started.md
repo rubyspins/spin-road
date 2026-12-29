@@ -200,7 +200,7 @@ You don't have to memorize them. The compiler stops at code it can't handle, and
 source "https://rubygems.org"
 
 gem "spin-road"
-gem "spin-off", "~> 0.16.0"                 # for SQLite and models
+gem "spin-off", "~> 0.17.0"                 # for SQLite and models
 gem "spin-move", "~> 0.1.0", require: false # for operations: require "spin_move" where you use them
 gem "rack", "~> 3.2"
 gem "puma"

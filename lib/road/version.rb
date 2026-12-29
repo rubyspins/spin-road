@@ -8,7 +8,7 @@ class Road
   VERSION = "0.18.0"
   # The spin-off releases road/sqlite supports: the minor this release is tested with
   # (bin/spinoff-check).
-  SPINOFF = "~> 0.16.0"
+  SPINOFF = "~> 0.17.0"
   # The spin-move releases generated apps include in their Gemfile (loaded on demand).
   SPIN_MOVE = "~> 0.1.0"
   # The Spinel revision and trusted repository this release is verified on: road setup

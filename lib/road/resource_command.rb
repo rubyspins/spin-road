@@ -263,7 +263,7 @@ class Road
 
     # Adds the resource to app.rb: requires, sessions for the forms when there are none, and the mount.
     def self.edit_app(app, name:, plural:, routes_class:, html:)
-      requires = ['require "spinoff/model"']
+      requires = ['require "spinoff/model"', 'require "road/pagination"']
       requires.push('require "road/session"', 'require "road/forms"', 'require_relative "views"') if html
       app.add_top_requires(requires)
       app.add_class_requires(["models/#{name}", "routes/#{plural}"])
