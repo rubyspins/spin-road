@@ -21,6 +21,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Fixed
 
 - `docs/getting-started.md` no longer claims `road generate authentication` must run before `road generate resource --html`; both orders work, verified by `bin/getting-started-check`.
+- `road/page_cache`: `cached_page` works in apps without `sessions` or `server_sessions`, instead of raising `ArgumentError` on the session check.
 
 ## [0.17.1] - 2026-12-29
 

@@ -94,9 +94,9 @@ commits. Wrap queries and rendering in `cached_page`, keeping access checks outs
   header alongside `Accept-Encoding`).
 - **Cache hit:** skips the block and replays the body with its `content-type`, `cache-control`, `vary`,
   `content-language`, and `content-encoding` (compressed once when stored).
-- **What is kept:** only non-empty `200` `text/html` answers that set no cookie, leave the session
-  unchanged, and have no `content-encoding`, file, stream, or event stream. Because `cached_page` checks the
-  session for changes when caching is active, configure `sessions` or `server_sessions` in the app.
+- **What is kept:** only non-empty `200` `text/html` answers that set no cookie and have no
+  `content-encoding`, file, stream, or event stream. When sessions are on, the page must also leave the
+  session unchanged.
 - **Invalidation:** the version is read before lookup and again before storing, so a write committed during
   rendering is never cached. A new version empties the worker's cache. Pass `version:` when your access
   check already read it so a hit queries the database once.
