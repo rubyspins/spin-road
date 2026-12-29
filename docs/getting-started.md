@@ -169,6 +169,10 @@ server with one thread per process, and add processes when you need more:
 bundle exec puma -t 1:1 -w 4 -p 4593 config.ru
 ```
 
+Once the app has HTML forms or sessions, set a shared `SESSION_SECRET` (at least 32 bytes) in the environment
+before starting multiple workers; otherwise each worker invents its own secret and session or CSRF cookies fail
+when a request lands on another worker.
+
 Why one thread? Road keeps requests in different threads apart, but it can't do that for your database
 connection or your own global state.
 

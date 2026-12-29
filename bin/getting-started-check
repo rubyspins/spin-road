@@ -319,6 +319,7 @@ case "$puma_cmd" in
   *"-p 4593"*) ;;
   *) fail "Run it on CRuby expected \"-p 4593\" in \"$puma_cmd\"" ;;
 esac
+guide_extract has "Run it on CRuby" "SESSION_SECRET"
 
 replay() { # port
   ruby -rnet/http -ruri -e '
