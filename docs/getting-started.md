@@ -15,7 +15,7 @@ After reading it, you'll know:
 
 ## Create the app
 
-Check that `ruby --version` says 3.3 or newer. Then install Road and create the app:
+Check that `ruby --version` says 3.4 or newer. Then install Road and create the app:
 
 ```sh
 gem install spin-road

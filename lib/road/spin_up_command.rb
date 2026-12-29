@@ -477,7 +477,7 @@ class Road
 
     def self.check_prerequisites(check_native:, layout:, out:, err:, env:)
       missing = []
-      missing << "Ruby #{RUBY_VERSION} (Road needs 3.3 or later)" unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
+      missing << "Ruby #{RUBY_VERSION} (Road needs 3.4 or later)" unless Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.4")
       missing << "spin-off gem not in bundle (needed for Road::SQLite and migrations)" if layout[:uses_sqlite] && gem_version("spin-off").nil?
       if layout[:entry] == "config.ru"
         missing << "rack gem not in bundle (needed to serve config.ru)" if gem_version("rack").nil?

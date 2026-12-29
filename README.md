@@ -29,7 +29,7 @@ metaprogramming that a compiler can't follow.
 
 ## Start an app
 
-You need Ruby 3.3 or newer.
+You need Ruby 3.4 or newer.
 
 ```sh
 gem install spin-road

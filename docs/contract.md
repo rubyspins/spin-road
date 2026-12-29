@@ -16,7 +16,7 @@ every break.
   and methods not listed here or in [road-api.md](road-api.md), and everything under
   `Road::Server` other than the methods listed below. These can change in any release.
 
-**Runtime columns.** *Rack* means CRuby 3.3 or later behind any Rack 3 server, one thread
+**Runtime columns.** *Rack* means CRuby 3.4 or later behind any Rack 3 server, one thread
 per process (see "Rack threads" below). *Native* means a binary built by `road-build`
 with the Spinel revision in `Road::SPINEL`. *Both* means the same bytes on both
 runtimes, checked by the probe.
@@ -25,7 +25,7 @@ runtimes, checked by the probe.
 
 | Dependency | Supported | Checked by |
 |---|---|---|
-| CRuby | 3.3, 3.4, 4.0 (`required_ruby_version >= 3.3`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
+| CRuby | 3.4, 4.0, 4.1 (`required_ruby_version >= 3.4`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
 | Spinel | exactly `Road::SPINEL` (one revision per Road release) | `bin/probe` refuses any other; `road doctor` |
 | spin-off (optional) | `~> 0.16.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.16.0); `bin/installed-pair` |
 | rack | 3.x on CRuby | the Gemfile pins 3.2.9 for the probes |
@@ -246,7 +246,7 @@ across threads (class instance variables, caches) is not made thread-safe by Roa
 
 | Gate | Command | Where | When |
 |---|---|---|---|
-| CRuby fast check | `bin/probe --ruby-only` | 3.3, 3.4, 4.0 on Ubuntu (hosted) | every PR |
+| CRuby fast check | `bin/probe --ruby-only` | 3.4, 4.1 on Ubuntu (hosted); 4.0 weekly | every PR |
 | Native parity | `SPINEL_ROOT=... bin/probe` | macOS arm64 and Linux amd64; hosted runners when the compiler builds there, else a required local run | every PR that touches lib/ or probes/, and before a tag |
 | Installed packages | `bin/installed-pair`, `bin/starter-check`, `bin/cli-check` | macOS arm64 | before a tag |
 | Compiler canary | `bin/probe --edge` | any | advisory, weekly |

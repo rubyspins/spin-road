@@ -88,8 +88,8 @@ class Road
     def check(id, title, good, detail) = Check.new(id, good ? :pass : :failure, title, detail, nil)
 
     def ruby
-      good = Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
-      check("ruby.version", "Ruby", good, good ? RUBY_VERSION : "#{RUBY_VERSION}, Road needs 3.3 or later")
+      good = Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.4")
+      check("ruby.version", "Ruby", good, good ? RUBY_VERSION : "#{RUBY_VERSION}, Road needs 3.4 or later")
     end
 
     def road = check("gem.spin-road", "road", true, Road::VERSION)

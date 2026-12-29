@@ -23,7 +23,7 @@
 #
 #   SPINEL_ROOT=/path/to/spinel bin/probe --rbs > build/rbs/matrix.json
 #
-# --ruby-only: the fast gate for CRuby versions (3.3, 3.4, 4.0). No Spinel: it runs the
+# --ruby-only: the fast gate for CRuby versions (3.4, 4.0, 4.1). No Spinel: it runs the
 # version check, the generated-view check and every probe on CRuby against its expected
 # output, plus the CRuby-only probes in probes/rack/. Without bundler (PROBE_BUNDLE=0)
 # probes run on plain ruby, for a Ruby that has only Road's own files; the probes that
