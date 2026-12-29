@@ -23,6 +23,7 @@ require_relative "version"
 require_relative "toolchain"
 require_relative "frontend"
 require_relative "setup_command"
+require_relative "doctor_command"
 require_relative "db_command"
 require_relative "dev_server"
 
@@ -398,6 +399,11 @@ class Road
         effective_env["SPINEL_ROOT"] = resolution.root if resolution&.ok? && resolution.root
       end
 
+      unless provided_checks_pass?(dir, effective_env, options[:check_native], err)
+        err.puts "road: spin-up failed at step 'road doctor' (exit 1); retry with: bundle exec road doctor"
+        return 1
+      end
+
       check_status = check_prerequisites(
         check_native: options[:check_native],
         layout:,
@@ -498,6 +504,16 @@ class Road
 
       missing.each { |item| err.puts "road: missing #{item}" }
       1
+    end
+
+    # What the optional spin-doctor gem finds beyond the checks made here. Warnings don't stop the app.
+    def self.provided_checks_pass?(dir, env, check_native, err)
+      made = %w[project.kind bundle.gems spinel.compiler tools.cc]
+      found = DoctorCommand.provided(dir, env, skip: made, runtime: check_native ? :native : :ruby)
+      found.reject { |check| check.status == :pass }.each do |check|
+        err.puts "road: #{check.status}: #{check.title}: #{[check.evidence, check.remedy].compact.join(". ")}"
+      end
+      found.none? { |check| check.status == :failure }
     end
 
     def self.check_port_available(host, port)

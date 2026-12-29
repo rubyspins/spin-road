@@ -14,7 +14,7 @@
 #   road test [--offline]                     the app's bin/check (CRuby, then native)
 #   road spin-up [--dry-run] [--check-native] [...]  prepare and start an app in local development
 #   road setup [--dry-run]                    install the pinned Spinel compiler into the user cache
-#   road doctor                               Ruby, gems, the compiler pin and tools: ok, or what is missing
+#   road doctor [--json]                      Ruby, gems, the compiler pin and tools: ok, or what is missing
 #   road help [COMMAND]
 #
 # road new installs and fetches nothing. road build and road test install the pinned
@@ -35,6 +35,7 @@ require_relative "../lib/road/db_command"
 require_relative "../lib/road/model_command"
 require_relative "../lib/road/resource_command"
 require_relative "../lib/road/toolchain"
+require_relative "../lib/road/doctor_command"
 require_relative "../lib/road/frontend"
 require_relative "../lib/road/setup_command"
 require_relative "../lib/road/spin_up_command"
@@ -115,13 +116,7 @@ module RoadCommand
         (or ROAD_OFFLINE=1) skips that and runs only what the cache allows.
     TEXT
     "setup" => Road::SetupCommand.help("road setup"),
-    "doctor" => <<~TEXT,
-      road doctor
-        Checks Ruby, the road, spin-off, rack and puma gems, a Spinel checkout at
-        Road::SPINEL, a C compiler, git, SQLite, and Argon2id availability. Prints ok or
-        what is missing, and never the values of environment variables. Exits 1 when a
-        required check is missing.
-    TEXT
+    "doctor" => Road::DoctorCommand.help("road doctor"),
     "help" => "road help [COMMAND]\n"
   }.freeze
 
@@ -141,7 +136,7 @@ module RoadCommand
     when "build" then build(argv)
     when "test" then test_app(argv)
     when "setup" then Road::SetupCommand.run(argv, "road setup")
-    when "doctor" then doctor(argv)
+    when "doctor" then Road::DoctorCommand.run(argv, "road doctor")
     when nil, "help", "-h", "--help" then help(argv.first)
     when "-v", "--version"
       puts "road #{Road::VERSION} (Spinel #{Road::SPINEL[0, 12]})"
@@ -469,82 +464,6 @@ module RoadCommand
     return 1 if process.nil?
 
     process.exitstatus || 128 + process.termsig.to_i
-  end
-
-  # ---- road doctor -------------------------------------------------------------
-
-  def doctor(argv)
-    return refuse("usage: road doctor", 2) unless argv.empty?
-
-    missing = 0
-    line = lambda do |label, ok, detail|
-      missing += 1 unless ok
-      puts format("%-8s %-15s %s", ok ? "ok" : "missing", label, detail)
-    end
-    ruby_ok = Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3")
-    line.call("Ruby", ruby_ok, ruby_ok ? RUBY_VERSION : "#{RUBY_VERSION}, Road needs 3.3 or later")
-    line.call("road", true, Road::VERSION)
-    { "spin-off" => "Road::SQLite, Spinoff and migrations", "rack" => "serving on CRuby", "puma" => "serving on CRuby" }.each do |gem, use|
-      version = gem_version(gem)
-      line.call(gem, !version.nil?, version || "not in this bundle (needed for #{use})")
-    end
-    line.call("Spinel", *spinel_status)
-    cc = %w[cc clang gcc].find { |tool| on_path(tool) }
-    line.call("C compiler", !cc.nil?, cc ? "#{cc} on PATH" : "none of cc, clang, gcc on PATH (Spinel needs one)")
-    line.call("git", !on_path("git").nil?, on_path("git") ? "on PATH" : "not on PATH (road-build reads the Spinel revision with it)")
-    sqlite = sqlite_library
-    line.call("SQLite", !sqlite.nil?, sqlite || "libsqlite3 not found (native apps with Road::SQLite link it)")
-    argon2_ok, argon2_detail = argon2_status
-    puts format("%-8s %-15s %s", argon2_ok ? "ok" : "optional", "Argon2id", argon2_detail)
-    middleware = Road::RackMiddleware.warning(Dir.pwd)
-    puts format("%-8s %-15s %s", middleware ? "warning" : "ok", "config.ru", middleware || "no Rack middleware detected")
-    if Road::Frontend.present?(Dir.pwd)
-      fe_spec, fe_err = Road::Frontend.load(Dir.pwd)
-      if fe_err
-        line.call("frontend", false, fe_err)
-      else
-        fe_missing = Road::Frontend.check_prerequisites(fe_spec, env: ENV, require_installed: false)
-        if fe_missing.empty?
-          state = fe_spec.installed? ? "dependencies installed" : "dependencies not installed (run road spin-up)"
-          line.call("frontend", true, "#{fe_spec.dir}/ (#{fe_spec.package_manager}, #{state})")
-        else
-          line.call("frontend", false, fe_missing.join("; "))
-        end
-      end
-    end
-    puts missing.zero? ? "doctor: all checks pass" : "doctor: #{missing} missing"
-    missing.zero? ? 0 : 1
-  end
-
-  def argon2_status
-    if Road::Argon2.available?
-      backend = Road::Argon2.backend == :argon2_gem ? "argon2 gem" : "OpenSSL EVP_KDF"
-      [true, "available (#{backend})"]
-    else
-      [false, "unavailable (optional; needs OpenSSL 3.2+ natively, or on CRuby OpenSSL 3.2+ with gem \"fiddle\" in the Gemfile, or gem \"argon2\"; PBKDF2 works)"]
-    end
-  end
-
-  def spinel_status
-    toolchain = Road::Toolchain.resolve
-    [toolchain.ok?, toolchain.detail]
-  end
-
-  def gem_version(name)
-    Gem::Specification.find_by_name(name).version.to_s
-  rescue Gem::MissingSpecError
-    nil
-  end
-
-  def on_path(tool) = Road::Toolchain.on_path(tool)
-
-  def sqlite_library
-    found = %w[/opt/homebrew/opt/sqlite/lib/libsqlite3.dylib /usr/local/opt/sqlite/lib/libsqlite3.dylib
-               /usr/lib/x86_64-linux-gnu/libsqlite3.so.0 /usr/lib/aarch64-linux-gnu/libsqlite3.so.0
-               /usr/lib64/libsqlite3.so.0 /usr/lib/libsqlite3.so.0].find { |path| File.exist?(path) }
-    return found if found
-
-    RbConfig::CONFIG["host_os"].include?("darwin") ? "the system libsqlite3" : nil # macOS keeps it in the dyld cache
   end
 end
 

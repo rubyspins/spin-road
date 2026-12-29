@@ -13,6 +13,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Added
 
 - `ROAD_BUILD_TIMEOUT` sets the default compile budget for `road build` and `road-build` in whole seconds (`--timeout SECONDS` still takes precedence).
+- `road doctor --json` prints the checks as one JSON document, each with an ID that stays the same. With the optional `spin-doctor` gem in the bundle, `road doctor` adds its checks of the project, and `road spin-up` stops at the ones that fail.
 
 ### Changed
 
