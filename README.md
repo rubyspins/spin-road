@@ -64,7 +64,7 @@ Ruby and as a native program, and the two answers must be the same, byte for byt
 
 ```sh
 bundle add spin-road                        # then require "road"
-bundle add spin-off --version "~> 0.16.0"   # only for SQLite (road/sqlite)
+bundle add spin-off --version "~> 0.17.0"   # only for SQLite (road/sqlite)
 ```
 
 With the `app.rb` above, one more file starts the server:

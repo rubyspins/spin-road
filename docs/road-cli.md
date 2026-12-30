@@ -83,7 +83,8 @@ bundle exec road generate resource book title:string year:integer:optional --htm
 ```
 
 Writes a first version of everything a kind of record needs: a migration, a model in `models/`, routes in `routes/` and
-tests. With `--html` you also get pages and forms; without it, a JSON API.
+tests. With `--html` you also get pages and forms; without it, a JSON API. The list shows
+[25 records a page](pagination.md).
 
 - **Types:** `string`, `text`, `integer`, `float`, `boolean`, `date`, `datetime` and `json`. Add `:optional`, or `?`, for a
   column that may be empty.

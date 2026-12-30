@@ -205,6 +205,12 @@ class Road
   def self.rate_limiter: () -> untyped
   def self.rate_limit: (String | Symbol name, to: Integer, within: Integer | Float, ?by: untyped) ?{ (Integer retry_after) -> untyped } -> bool
 
+  # With road/pagination: lists in pages. number is an Integer or nil, as a page's next_page is.
+  def self.page_number: () -> Integer
+  def self.page_href: (untyped number) -> String?
+  def self.query_with: (String | Symbol name, untyped value) -> String
+  def self.link_pages: (untyped page) -> nil
+
   def self.path: () -> String
   def self.host: () -> String
   def self.ip: () -> String?

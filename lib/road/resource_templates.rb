@@ -110,7 +110,9 @@ class Road
         # Add app authorization (for example a `before` filter) before exposing write routes publicly.
         class #{routes_class} < Road
           get "" do
-            #{model_class}.order(:id).all.map { |record| record.to_api }
+            page = #{model_class}.order(:id).page(page_number, per: 25)
+            link_pages page # the Link header says where the next page is
+            page.rows.map { |record| record.to_api }
           end
 
           get "/:id(int)" do |id|
@@ -172,11 +174,13 @@ class Road
           csrf_protection
 
           get "" do
-            records = #{model_class}.order(:id).all
+            page = #{model_class}.order(:id).page(page_number, per: 25)
+            previous_href = page_href(page.previous_page)
+            next_href = page_href(page.next_page)
             # Bound outside the layout block: Spinel befde675d raises NameError on bare csrf_tag
             # inside a nested block on a Road subclass when spinoff/model is also required.
             tag = csrf_tag
-            html Views.layout(title: #{title_plural.inspect}) { Views.#{plural}_index(records: records, csrf_tag: tag) }
+            html Views.layout(title: #{title_plural.inspect}) { Views.#{plural}_index(records: page.rows, csrf_tag: tag, previous_href: previous_href, next_href: next_href) }
           end
 
           get "/new" do
@@ -269,7 +273,7 @@ class Road
       first_field = fields.first
       summary_expr = first_field.type == :date || first_field.type == :datetime ? "record.stored(#{first_field.name.inspect})" : "record.#{first_field.name}"
       <<~ERB
-        <%# locals: (records:, csrf_tag:) %>
+        <%# locals: (records:, csrf_tag:, previous_href:, next_href:) %>
         <h1>#{title_plural}</h1>
         <p><a href="/#{plural}/new">New #{model_class}</a></p>
         <ul>
@@ -283,6 +287,12 @@ class Road
           </li>
         <% end %>
         </ul>
+        <% if previous_href || next_href %>
+        <nav aria-label="Pages">
+          <% if previous_href %><a href="<%= previous_href %>" rel="prev">Previous</a><% end %>
+          <% if next_href %><a href="<%= next_href %>" rel="next">Next</a><% end %>
+        </nav>
+        <% end %>
       ERB
     end
 
@@ -379,6 +389,8 @@ class Road
         listed = client.get("/#{plural}")
         check "list", listed.status, 200
         check "list body", JSON.parse(listed.body), [#{expected_created.inspect}]
+        beyond = client.get("/#{plural}?page=2")
+        check "page after the last", "\#{beyond.status} \#{beyond.body} \#{beyond.header("link")}", '200 [] <?>; rel="prev"'
 
         shown = client.get("/#{plural}/1")
         check "show", shown.status, 200
@@ -508,6 +520,8 @@ class Road
         check "show", shown.status, 200
         listed = client.get("/#{plural}")
         check "index", listed.status, 200
+        beyond = client.get("/#{plural}?page=2")
+        check "page after the last", beyond.status == 200 && beyond.body.include?('rel="prev"'), true
         #{escape_checks.rstrip}
         missing = client.get("/#{plural}/999")
         check "missing id", missing.status, 404

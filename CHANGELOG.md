@@ -10,6 +10,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
+
+### Changed
+
+- `road generate resource` shows 25 records a page, with Previous and Next links, or a `Link` header in JSON. It loaded the whole table before.
+- `road/sqlite` supports spin-off 0.17: move to `gem "spin-off", "~> 0.17.0"`. `road new` asks for it.
+
 ## [0.18.0] - 2026-12-29
 
 ### Added

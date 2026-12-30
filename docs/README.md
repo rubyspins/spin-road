@@ -11,6 +11,7 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 - [Routing](routing.md): routes, `on`, `mount`, filters, errors, CORS, rate limits, and `on: :loop`
 - [Requests and responses](requests-and-responses.md): params, JSON, uploads, cookies, files, streaming, forms, and i18n
+- [Lists in pages](pagination.md): numbered pages, long feeds, and links that keep the search
 - [Caching](caching.md): conditional `304`, static cache, HTML page cache, gzip, and event-loop lookups
 - [Live pages](live-pages.md): Server-Sent Events, WebSockets, broadcasts, and Action Cable
 - [Workers and commands](workers-and-commands.md): `Server#every`, `Road::Worker`, and a CLI for your binary

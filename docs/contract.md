@@ -27,7 +27,7 @@ runtimes, checked by the probe.
 |---|---|---|
 | CRuby | 3.4, 4.0, 4.1 (`required_ruby_version >= 3.4`) | `bin/probe --ruby-only` per version (workflow `ruby`) |
 | Spinel | exactly `Road::SPINEL` (one revision per Road release) | `bin/probe` refuses any other; `road doctor` |
-| spin-off (optional) | `~> 0.16.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.16.0); `bin/installed-pair` |
+| spin-off (optional) | `~> 0.17.0`, needed only for `road/sqlite`, `road/sqlite_sessions`, `road/schema_status` | `bin/probe` (bundle at v0.17.0); `bin/installed-pair` |
 | rack | 3.x on CRuby | the Gemfile pins 3.2.9 for the probes |
 | sqlite3 gem | 2.x, CRuby side of spin-off | the Gemfile pins 2.10.2 |
 | libsqlite3 | 3.37 or later, native | macOS system 3.43.2; Debian 12/13 |
@@ -171,6 +171,7 @@ not undone: use a transaction.
 | `server.cached_get(prefix) { \|req, res\| ... }`: GET/HEAD answered on the event loop, before routing, filters and sessions, with or without a thread pool; `Road::PageCache#serve_cached` for pages `cached_page` kept | experimental | both (`Road::Server` only) | [loop_cache](../probes/loop_cache.rb), [concurrency](../probes/concurrency.rb) |
 | `road/flash` (`flash["notice"] = ...`, `flash.now`, `flash.keep`, `flash.discard`: works with cookie and server sessions, preserved on 5xx) | experimental | both | [api/flash](../probes/api/flash.rb) |
 | `road/paths` (`as: :name` on routes, `Road::PathHelpers.generate`/`segment`/`splat`/`with_query`, `road paths [--check]`) | experimental | both (CLI CRuby only) | [api/paths](../probes/api/paths.rb), [tools/paths_command](../probes/tools/paths_command.rb) |
+| `road/pagination` (`page_number`, `page_href`, `query_with`, `link_pages`: a page number that is always from 1 to 1,000,000, links that keep and re-encode the other parameters, `Link` with `next` and `prev`) | experimental | both | [api/pagination](../probes/api/pagination.rb) |
 | `road/forms` (`Road::Form`, `form_for`: escaped labels/fields/errors, automatic CSRF on non-GET when sessions are active, 422 value preservation) | experimental | both | [api/forms](../probes/api/forms.rb) |
 | `road/formats` (`accepts(:html, :json)`: RFC 9110 `Accept` quality negotiation, `Vary: Accept`, 406) | experimental | both | [api/formats](../probes/api/formats.rb) |
 | `road/optional_routes` (optional `(...)` groups and `.:format` suffixes expanded into plain segment-tree routes at boot) | experimental | both | [api/optional_routes](../probes/api/optional_routes.rb) |
@@ -274,7 +275,7 @@ For apps upgrading from 0.5.x:
 
 - **Custom `SessionStore` subclasses:** rename `load(ctx)` to `load_session(ctx)` and
   `save(ctx)` to `save_session(ctx)`. The built-in stores are already renamed.
-- **spin-off:** move to `~> 0.16.0` if you use `road/sqlite`.
+- **spin-off:** move to `~> 0.17.0` if you use `road/sqlite`.
 - **Spinel:** rebuild your compiler at the new `Road::SPINEL`. `road doctor` checks it.
 - **Apps made from the starter:** in the original inventory example, the starter's `bin/check` exited 0 when a
   test failed. Take the new `bin/check` from `road new`.
