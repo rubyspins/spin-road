@@ -1,12 +1,12 @@
 GET /admin/users/9: boom (ArgumentError)
-/: HTTP/1.1 200 OK [content-type: text/plain | content-length: 1] /
-/posts/7: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] /posts/:id(int)
-/filtered/token: HTTP/1.1 403 Forbidden [content-type: text/plain | content-length: 15] /filtered/:name
-/files/a/b: HTTP/1.1 200 OK [content-type: text/plain | content-length: 12] /files/*rest
-/feed: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] /feed(.:format)
-/feed.xml: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] /feed(.:format)
-/admin/users/9: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 22] error /admin/users/:id
-/nope: HTTP/1.1 404 Not Found [content-type: text/plain | content-length: 8] none nil
-/posts/x: HTTP/1.1 404 Not Found [content-type: text/plain | content-length: 8] none nil
-head: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] 
-wrong method: HTTP/1.1 405 Method Not Allowed [allow: GET | content-length: 0] 
+/: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 1] /
+/posts/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] /posts/:id(int)
+/filtered/token: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] /filtered/:name
+/files/a/b: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 12] /files/*rest
+/feed: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] /feed(.:format)
+/feed.xml: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] /feed(.:format)
+/admin/users/9: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] error /admin/users/:id
+/nope: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 8] none nil
+/posts/x: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 8] none nil
+head: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] 
+wrong method: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: GET | content-length: 0] 

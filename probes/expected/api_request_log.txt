@@ -1,20 +1,20 @@
 GET / 200 1.500ms
-GET /: HTTP/1.1 200 OK [content-type: text/plain | content-length: 4] home
+GET /: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] home
 GET /posts/7 200 1.500ms
-GET /posts/7?x=1: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] post 7
+GET /posts/7?x=1: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] post 7
 GET /slow 200 2001.500ms
-GET /slow: HTTP/1.1 200 OK [content-type: text/plain | content-length: 4] slow
+GET /slow: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] slow
 GET /missing 404 1.500ms
-GET /missing: HTTP/1.1 404 Not Found [content-length: 0] 
+GET /missing: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
 DELETE / 405 1.500ms
-DELETE /: HTTP/1.1 405 Method Not Allowed [allow: GET | content-length: 0] 
+DELETE /: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: GET | content-length: 0] 
 POST /halt 422 1.500ms
 GET /boom: boom (ArgumentError)
-POST /halt: HTTP/1.1 422 Unprocessable Content [content-type: text/plain | content-length: 2] no
+POST /halt: HTTP/1.1 422 Unprocessable Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 2] no
 GET /boom 500 1.500ms
-GET /boom: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 21] Internal Server Error
+GET /boom: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
 HEAD / 200 1.500ms
-HEAD /: HTTP/1.1 200 OK [content-type: text/plain | content-length: 4] 
-GET / (not logged): HTTP/1.1 200 OK [content-type: text/plain | content-length: 5] quiet
+HEAD /: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] 
+GET / (not logged): HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 5] quiet
 GET /posts/9 200 1.500ms
 rack GET /posts/9: 200

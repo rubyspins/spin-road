@@ -8,9 +8,9 @@ list preflight unknown origin (405): HTTP/1.1 405 Method Not Allowed [x-frame-op
 list OPTIONS without request method (405): HTTP/1.1 405 Method Not Allowed [x-frame-options: DENY | access-control-allow-origin: https://games.example.org | vary: origin | access-control-expose-headers: x-total] 
 list GET missing (404 keeps CORS): HTTP/1.1 404 Not Found [x-frame-options: DENY | access-control-allow-origin: https://games.example.org | vary: origin | access-control-expose-headers: x-total] 
 list GET /boom (500 keeps CORS): HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | access-control-allow-origin: https://games.example.org | vary: origin | access-control-expose-headers: x-total] Internal Server Error
-any GET echoes origin: HTTP/1.1 200 OK [access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] me
-any preflight echoes headers: HTTP/1.1 204 No Content [access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-headers: content-type, x-custom | access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] 
-any preflight without headers: HTTP/1.1 204 No Content [access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] 
-open GET star: HTTP/1.1 200 OK [access-control-allow-origin: *] open
-open preflight: HTTP/1.1 204 No Content [access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-headers: content-type, x-custom | access-control-max-age: 600 | access-control-allow-origin: *] 
+any GET echoes origin: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] me
+any preflight echoes headers: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-headers: content-type, x-custom | access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] 
+any preflight without headers: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-origin: https://evil.example | vary: origin | access-control-allow-credentials: true] 
+open GET star: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | access-control-allow-origin: *] open
+open preflight: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | access-control-allow-methods: GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS | access-control-allow-headers: content-type, x-custom | access-control-max-age: 600 | access-control-allow-origin: *] 
 rack preflight: 204 origin=https://games.example.com methods=GET, POST

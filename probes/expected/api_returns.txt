@@ -1,13 +1,13 @@
 GET /boom: boom (ArgumentError)
-GET /hash: HTTP/1.1 200 OK [content-type: application/json | x-frame-options: deny | content-length: 60] {"id":1,"name":"Ada","tags":["a","b"],"ok":true,"none":null}
-GET /symbols: HTTP/1.1 200 OK [content-type: application/json | x-frame-options: deny | content-length: 31] {"error":"not_found","count":2}
-GET /array: HTTP/1.1 201 Created [content-type: application/json | x-frame-options: deny | content-length: 15] [1,2.5,"three"]
-HEAD /array: HTTP/1.1 201 Created [content-type: application/json | x-frame-options: deny | content-length: 15] 
-GET /written: HTTP/1.1 200 OK [content-type: text/plain | x-frame-options: deny | content-length: 18] explicit body wins
-GET /string: HTTP/1.1 200 OK [content-type: application/json | x-frame-options: deny | x-trace: returned a String | content-length: 0] 
-GET /halt/404: HTTP/1.1 404 Not Found [content-type: application/json | x-frame-options: deny | content-length: 27] {"error":"nope","code":404}
-GET /halt-text (default content-type kept): HTTP/1.1 409 Conflict [content-type: application/json | x-frame-options: deny | content-length: 14] plain conflict
-GET /halt-array: HTTP/1.1 422 Unprocessable Content [content-type: application/json | x-frame-options: deny | content-length: 40] ["title is required","body is too long"]
-GET /missing (not_found Hash): HTTP/1.1 404 Not Found [content-type: application/json | x-frame-options: deny | content-length: 21] {"error":"Not found"}
-GET /boom (error Hash): HTTP/1.1 500 Internal Server Error [content-type: application/json | x-frame-options: deny | content-length: 56] {"error":"Internal server error","kind":"ArgumentError"}
+GET /hash: HTTP/1.1 200 OK [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 60] {"id":1,"name":"Ada","tags":["a","b"],"ok":true,"none":null}
+GET /symbols: HTTP/1.1 200 OK [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 31] {"error":"not_found","count":2}
+GET /array: HTTP/1.1 201 Created [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 15] [1,2.5,"three"]
+HEAD /array: HTTP/1.1 201 Created [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 15] 
+GET /written: HTTP/1.1 200 OK [x-frame-options: deny | x-content-type-options: nosniff | content-type: text/plain | content-length: 18] explicit body wins
+GET /string: HTTP/1.1 200 OK [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | x-trace: returned a String | content-length: 0] 
+GET /halt/404: HTTP/1.1 404 Not Found [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 27] {"error":"nope","code":404}
+GET /halt-text (default content-type kept): HTTP/1.1 409 Conflict [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 14] plain conflict
+GET /halt-array: HTTP/1.1 422 Unprocessable Content [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 40] ["title is required","body is too long"]
+GET /missing (not_found Hash): HTTP/1.1 404 Not Found [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 21] {"error":"Not found"}
+GET /boom (error Hash): HTTP/1.1 500 Internal Server Error [x-frame-options: deny | x-content-type-options: nosniff | content-type: application/json | content-length: 56] {"error":"Internal server error","kind":"ArgumentError"}
 rack GET /symbols: 200 application/json {"error":"not_found","count":2}

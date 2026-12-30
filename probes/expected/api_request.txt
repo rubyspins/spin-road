@@ -1,21 +1,21 @@
 GET /next: CR or LF in a header: "/\r\nset-cookie: x=1" (ArgumentError)
-params: path wins over query: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] id=7 page=2 q=x
-params: form needs urlencoded: HTTP/1.1 200 OK [content-type: text/plain | content-length: 26] a=1 id=7 q=query path_id=7
-params: form beats query: HTTP/1.1 200 OK [content-type: text/plain | content-length: 30] a=2 b=3 id=7 q=query path_id=7
-params: content type with charset: HTTP/1.1 200 OK [content-type: text/plain | content-length: 22] a=café id=1 path_id=1
-json body: HTTP/1.1 201 Created [content-type: application/json | content-length: 61] {"title":"Ü <b>","tags":["a","b"],"n":3,"nested":{"k":null}}
-json malformed: HTTP/1.1 400 Bad Request [content-type: text/plain | content-length: 19] Malformed JSON body
-json empty: HTTP/1.1 400 Bad Request [content-type: text/plain | content-length: 19] Malformed JSON body
-json array: HTTP/1.1 200 OK [content-type: application/json | content-length: 29] [1,"two",null,true,{"x":1.5}]
-json string: HTTP/1.1 200 OK [content-type: application/json | content-length: 21] {"already":"encoded"}
-cookies: HTTP/1.1 200 OK [content-type: text/plain | content-length: 43] empty= sid=abc def theme=dark | sid=abc def
-no cookies: HTTP/1.1 200 OK [content-type: text/plain | content-length: 11]  | sid=none
-set cookies: HTTP/1.1 302 Found [location: / | set-cookie: sid=a%20b%3Bc%3Dd%2F%C3%A9; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax | set-cookie: theme=dark; Path=/app; Secure | set-cookie: old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax | content-length: 0] 
-content type: HTTP/1.1 200 OK [content-type: text/csv | content-length: 8] a,b
+params: path wins over query: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] id=7 page=2 q=x
+params: form needs urlencoded: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 26] a=1 id=7 q=query path_id=7
+params: form beats query: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 30] a=2 b=3 id=7 q=query path_id=7
+params: content type with charset: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] a=café id=1 path_id=1
+json body: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 61] {"title":"Ü <b>","tags":["a","b"],"n":3,"nested":{"k":null}}
+json malformed: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 19] Malformed JSON body
+json empty: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 19] Malformed JSON body
+json array: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 29] [1,"two",null,true,{"x":1.5}]
+json string: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 21] {"already":"encoded"}
+cookies: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 43] empty= sid=abc def theme=dark | sid=abc def
+no cookies: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 11]  | sid=none
+set cookies: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: / | set-cookie: sid=a%20b%3Bc%3Dd%2F%C3%A9; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax | set-cookie: theme=dark; Path=/app; Secure | set-cookie: old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax | content-length: 0] 
+content type: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/csv | content-length: 8] a,b
 1,2
-redirect: HTTP/1.1 302 Found [location: /home | content-length: 0] 
-redirect refuses CRLF: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 21] Internal Server Error
-HEAD keeps cookies: HTTP/1.1 302 Found [location: / | set-cookie: sid=a%20b%3Bc%3Dd%2F%C3%A9; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax | set-cookie: theme=dark; Path=/app; Secure | set-cookie: old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax | content-length: 0] 
+redirect: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /home | content-length: 0] 
+redirect refuses CRLF: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+HEAD keeps cookies: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: / | set-cookie: sid=a%20b%3Bc%3Dd%2F%C3%A9; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax | set-cookie: theme=dark; Path=/app; Secure | set-cookie: old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax | content-length: 0] 
 rack cookies: 200 [] sid=r1 | sid=r1
 rack set cookies: 302 [sid=a%20b%3Bc%3Dd%2F%C3%A9; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax + theme=dark; Path=/app; Secure + old=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax] 
 rack form params: 200 [] id=5 y=2 z=1 path_id=5
@@ -34,7 +34,7 @@ query_component: a%2Bb%20%26%E9%9B%AA
   42 -> 42 -> round trip true
   nil ->  -> round trip true
   frozen: frozen%20value (input still "frozen value")
-query_component through a request: HTTP/1.1 200 OK [content-type: text/plain | content-length: 46] id=3 key with space=Київ/将棋 q=a+b &雪
+query_component through a request: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 46] id=3 key with space=Київ/将棋 q=a+b &雪
   title Ü n 3
 spooled json: body 20 of 20, again 20, path kept true
   a café b 2

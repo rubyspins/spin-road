@@ -1,23 +1,23 @@
-root: HTTP/1.1 200 OK [content-type: text/plain | content-length: 4] home
-on: empty pattern: HTTP/1.1 200 OK [content-type: text/plain | content-length: 10] post index
-on: post: HTTP/1.1 201 Created [content-type: text/plain | content-length: 7] created
-on: relative: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] post 7
-on: 405: HTTP/1.1 405 Method Not Allowed [allow: GET | content-length: 0] 
-nested on with capture: HTTP/1.1 200 OK [x-trace: comments | content-type: text/plain | content-length: 13] comments of 7
-nested on, two captures: HTTP/1.1 200 OK [x-trace: comments | content-type: text/plain | content-length: 14] comment 3 of 7
-scoped filter does not leak: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] post 7
-on prefix with slash: HTTP/1.1 200 OK [content-type: text/plain | content-length: 23] api with trailing slash
-on prefix without slash: HTTP/1.1 404 Not Found [content-length: 0] 
-on splat: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] v1 a/b
-capture filter misses shorter path: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] post 7
-capture filter misses empty segment: HTTP/1.1 404 Not Found [content-length: 0] 
-mount denied: HTTP/1.1 401 Unauthorized [content-type: text/plain | content-length: 11] admins only
-mount allowed: HTTP/1.1 200 OK [content-type: text/plain | content-length: 10] admin root
-mount capture: HTTP/1.1 200 OK [content-type: text/plain | content-length: 12] admin user 9
-mount filter scoped: HTTP/1.1 200 OK [content-type: text/plain | content-length: 10] post index
-mount at root: HTTP/1.1 200 OK [content-type: application/json | content-length: 11] {"ok":true}
-HEAD from GET: HTTP/1.1 200 OK [content-type: text/plain | content-length: 6] 
-HEAD of 404: HTTP/1.1 404 Not Found [content-length: 0] 
-HEAD explicit route: HTTP/1.1 200 OK [x-trace: explicit | content-length: 0] 
-HEAD where only POST: HTTP/1.1 404 Not Found [x-trace: comments | content-length: 0] 
+root: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] home
+on: empty pattern: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 10] post index
+on: post: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 7] created
+on: relative: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] post 7
+on: 405: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: GET | content-length: 0] 
+nested on with capture: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: comments | content-type: text/plain | content-length: 13] comments of 7
+nested on, two captures: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: comments | content-type: text/plain | content-length: 14] comment 3 of 7
+scoped filter does not leak: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] post 7
+on prefix with slash: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] api with trailing slash
+on prefix without slash: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+on splat: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] v1 a/b
+capture filter misses shorter path: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] post 7
+capture filter misses empty segment: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+mount denied: HTTP/1.1 401 Unauthorized [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 11] admins only
+mount allowed: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 10] admin root
+mount capture: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 12] admin user 9
+mount filter scoped: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 10] post index
+mount at root: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 11] {"ok":true}
+HEAD from GET: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] 
+HEAD of 404: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+HEAD explicit route: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: explicit | content-length: 0] 
+HEAD where only POST: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: comments | content-length: 0] 
 join: / /x /a /a/:id /a/b

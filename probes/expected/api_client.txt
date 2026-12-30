@@ -1,12 +1,12 @@
-no headers: HTTP/1.1 200 OK [content-type: text/plain | content-length: 12] host= ip=nil
-host with port: HTTP/1.1 200 OK [content-type: text/plain | content-length: 27] host=api.example.com ip=nil
-ipv6 host: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] host=::1 ip=nil
-nginx hop: HTTP/1.1 200 OK [content-type: text/plain | content-length: 28] host=a.test ip="203.0.113.7"
-client, then proxies: HTTP/1.1 200 OK [content-type: text/plain | content-length: 23] host= ip="198.51.100.2"
-spoofed left entry: HTTP/1.1 200 OK [content-type: text/plain | content-length: 23] host= ip="198.51.100.9"
-only proxies: HTTP/1.1 200 OK [content-type: text/plain | content-length: 22] host= ip="192.168.1.4"
-172.32 is public: HTTP/1.1 200 OK [content-type: text/plain | content-length: 21] host= ip="172.32.0.1"
-x-real-ip: HTTP/1.1 200 OK [content-type: text/plain | content-length: 23] host= ip="203.0.113.50"
-ipv6 client: HTTP/1.1 200 OK [content-type: text/plain | content-length: 22] host= ip="2001:db8::1"
+no headers: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 12] host= ip=nil
+host with port: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] host=api.example.com ip=nil
+ipv6 host: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] host=::1 ip=nil
+nginx hop: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 28] host=a.test ip="203.0.113.7"
+client, then proxies: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] host= ip="198.51.100.2"
+spoofed left entry: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] host= ip="198.51.100.9"
+only proxies: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] host= ip="192.168.1.4"
+172.32 is public: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] host= ip="172.32.0.1"
+x-real-ip: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] host= ip="203.0.113.50"
+ipv6 client: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] host= ip="2001:db8::1"
 rack remote addr: host=rack.test ip="192.0.2.1"
 rack behind proxy: host=games.example.com ip="198.51.100.77"

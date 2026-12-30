@@ -1,26 +1,26 @@
-scoped, authorized: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,api-in,before,route,after,api-out,outer-out | content-type: application/json | content-length: 13] {"items":[1]}
+scoped, authorized: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,api-in,before,route,after,api-out,outer-out | content-type: application/json | content-length: 13] {"items":[1]}
   route runs: 1
-scoped, denied: HTTP/1.1 401 Unauthorized [x-frame-options: DENY | x-trace: outer-in,api-in,outer-out | content-type: application/json | content-length: 24] {"error":"unauthorized"}
+scoped, denied: HTTP/1.1 401 Unauthorized [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,api-in,outer-out | content-type: application/json | content-length: 24] {"error":"unauthorized"}
   route runs: 0
-outside the scope: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,before,route,after,outer-out | content-type: text/plain | content-length: 5] plain
+outside the scope: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,before,route,after,outer-out | content-type: text/plain | content-length: 5] plain
   route runs: 1
-prefix is a segment: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-trace: outer-in,before,after,outer-out | content-length: 0] 
+prefix is a segment: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,before,after,outer-out | content-length: 0] 
   route runs: 0
-405: HTTP/1.1 405 Method Not Allowed [x-frame-options: DENY | x-trace: outer-in,before,after,outer-out | allow: GET | content-length: 0] 
+405: HTTP/1.1 405 Method Not Allowed [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,before,after,outer-out | allow: GET | content-length: 0] 
   route runs: 0
-HEAD: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,before,route,after,outer-out | content-type: text/plain | content-length: 5] 
+HEAD: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,before,route,after,outer-out | content-type: text/plain | content-length: 5] 
   route runs: 1
 GET /boom: route broke (RuntimeError)
-route error: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | content-type: text/plain | x-trace: after,outer-out | content-length: 21] Internal Server Error
+route error: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | x-content-type-options: nosniff | content-type: text/plain | x-trace: after,outer-out | content-length: 21] Internal Server Error
   route runs: 1
 GET /fail-in-filter: filter broke (RuntimeError)
-filter error after the route: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | content-type: text/plain | x-trace: outer-out | content-length: 21] Internal Server Error
+filter error after the route: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | x-content-type-options: nosniff | content-type: text/plain | x-trace: outer-out | content-length: 21] Internal Server Error
   route runs: 1
-continuation called twice: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,before,route,after,twice-out,outer-out | content-type: text/plain | content-length: 4] once
+continuation called twice: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,before,route,after,twice-out,outer-out | content-type: text/plain | content-length: 4] once
   route runs: 1
-filter answers itself: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,answered,outer-out | content-type: text/plain | content-length: 15] from the filter
+filter answers itself: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,answered,outer-out | content-type: text/plain | content-length: 15] from the filter
   route runs: 0
-filter redirects: HTTP/1.1 302 Found [x-frame-options: DENY | x-trace: outer-in,outer-out | location: /elsewhere | content-length: 0] 
+filter redirects: HTTP/1.1 302 Found [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,outer-out | location: /elsewhere | content-length: 0] 
   route runs: 0
-mounted app: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: outer-in,mounted-in,before,mounted-route,after,mounted-out,outer-out | content-type: text/plain | content-length: 4] pong
+mounted app: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: outer-in,mounted-in,before,mounted-route,after,mounted-out,outer-out | content-type: text/plain | content-length: 4] pong
   route runs: 1
