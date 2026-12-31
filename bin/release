@@ -2,7 +2,7 @@
 # Cuts a Road release, so versions move with the changes instead of piling up on one.
 #
 #   bin/release 0.3.0     # or 0.3.0.pre1. On a release branch: Unreleased -> [0.3.0] - today, bumps
-#                         # Road::VERSION and Gemfile.lock, adds the compare links and commits
+#                         # Road::VERSION, Gemfile.lock and the starter's Gemfile, adds the compare links and commits
 #   bin/release --tag     # on main after the release PR merged: tags vVERSION and pushes it. The
 #                         # Release workflow then pushes the gem to RubyGems and publishes the GitHub release
 #
@@ -14,6 +14,7 @@ ROOT = Pathname(__dir__).parent.expand_path
 VERSION_FILE = ROOT / "lib/road/version.rb"
 CHANGELOG = ROOT / "CHANGELOG.md"
 LOCKFILE = ROOT / "Gemfile.lock"
+STARTER = ROOT / "examples/starter/Gemfile"
 REPO = "https://github.com/rubyspins/spin-road"
 SEMVER = /\A(\d+)\.(\d+)\.(\d+)(?:\.pre\d+)?\z/
 
@@ -48,12 +49,13 @@ def cut(version)
     updated = manifest.read.sub(/^version = "[^"]+"$/, %(version = "#{version}"))
     abort "missing package version in spin.toml" unless updated.include?(%(version = "#{version}"))
     manifest.write(updated)
+    STARTER.write(STARTER.read.sub(/^gem "spin-road", .*$/, %(gem "spin-road", "~> #{version}")))
   end
   LOCKFILE.write(lock.gsub(entry) { "#{Regexp.last_match(1)}spin-road (#{version})" })
   CHANGELOG.write(log)
   VERSION_FILE.write(VERSION_FILE.read.sub(/VERSION = "[^"]+"/, %(VERSION = "#{version}")))
   system("git", "-C", ROOT.to_s, "commit", "--quiet", "-m", "chore: Release #{version}",
-    VERSION_FILE.to_s, LOCKFILE.to_s, CHANGELOG.to_s, manifest.to_s) or abort "git commit failed"
+    VERSION_FILE.to_s, LOCKFILE.to_s, CHANGELOG.to_s, manifest.to_s, STARTER.to_s) or abort "git commit failed"
   puts "Released #{version} in a commit. Merge it, then run bin/release --tag on main."
 end
 
