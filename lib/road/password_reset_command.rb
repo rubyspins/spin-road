@@ -21,7 +21,8 @@ class Road
       <<~TEXT
         #{USAGE}
           In an app with accounts (road generate authentication): adds pages to ask for a link by
-          email and to choose a new password with it, a mailer.rb for the app's email, and tests.
+          email and to choose a new password with it, a mailer.rb for the app's email, a jobs.rb
+          for its background jobs, and tests.
           A link works once, for 15 minutes. The server sends the email in the background, with
           the spin-jobs and spin-mail gems, which this adds to the Gemfile and bin/check. Until
           SMTP_HOST is set, email goes to files in tmp/mail. --dry-run lists every change and
@@ -39,6 +40,7 @@ class Road
       migration, problem = MigrationPlan.make("create_password_resets", index_text)
       refuse problem if problem
 
+      check_jobs
       templates = PasswordResetTemplates.new(app)
       @creates << [migration.path, templates.migration(migration)]
       @creates.concat(templates.files.to_a)
@@ -55,6 +57,14 @@ class Road
       end
       refuse "app.rb has password resets already (it requires password_reset)" if app.requires?("password_reset")
       refuse "app.rb already routes #{PATH}: move it, then run this again" if app.routes?(PATH)
+    end
+
+    # Two workers on one queue fail each other's jobs, so an app with a worker of its own is left alone.
+    def check_jobs
+      return unless File.file?("Gemfile") && read("Gemfile").match?(/^\s*gem ["']spin-jobs["']/)
+
+      refuse "the app uses spin-jobs already, and its worker would fail the jobs that send these emails. " \
+             "Generate password resets in a new app, and copy them from there"
     end
 
     def sign_in_view
@@ -88,7 +98,7 @@ class Road
 
     def edit_app(app)
       app.add_top_requires(TOP_REQUIRES)
-      app.add_class_requires(["mailer", "password_reset", "routes/password_reset"])
+      app.add_class_requires(["jobs", "mailer", "password_reset", "routes/password_reset"])
       app.add_mount(PATH, "PasswordResetRoutes")
       app.text
     end

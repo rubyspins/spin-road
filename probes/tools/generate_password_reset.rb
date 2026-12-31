@@ -66,6 +66,15 @@ generate app, "again"
 run app, "views are compiled", ROAD, "views", "--check"
 run app, "tests", ROAD, "test"
 puts File.read(File.join(app, "build/password_reset_test-ruby.txt"))
+edit(app, "jobs.rb", "PasswordReset::Email.new)", 'PasswordReset::Email.new).register("resize", Resize.new)')
+run app, "a job of the app's own", "-rbundler/setup", "-e", <<~'RUBY'
+  require "./app"
+  class Resize; def perform(job) = puts("resize #{job.payload}"); end
+  Inventory.path = "build/password_reset_test.sqlite3"
+  Jobs.queue.enqueue("resize-1", "resize", "42")
+  Jobs.work
+  puts Jobs.queue.counts.values_at("pending", "failed").inspect
+RUBY
 status = ["-rbundler/setup", "-e", 'require "./app"; puts Mailer.status']
 run app, "email, not set up", *status
 run app, "email, set up", *status,
@@ -80,3 +89,8 @@ generate own, "a server.rb of its own"
 edit(own, "server.rb", "Road::Server.new(InventoryApp.handler).run", "Road::Server.from_env(InventoryApp.handler).run")
 File.write(File.join(own, "mailer.rb"), "# mine\n")
 generate own, "a mailer.rb of its own"
+
+jobs = starter("own jobs")
+generate jobs, "accounts", "authentication"
+File.write(File.join(jobs, "Gemfile"), "gem \"spin-jobs\"\n", mode: "a")
+generate jobs, "jobs of its own"

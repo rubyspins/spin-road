@@ -46,7 +46,10 @@ To send real email, set these where the app runs:
 | `SMTP_PORT`, `SMTP_SECURITY` | `587` and `starttls` unless you say otherwise. For port 465, use `tls` |
 
 The server sends email in the background, and tries a failed one again, five times in all. Only `server.rb` does this: with
-`config.ru` under Puma, call `PasswordReset.send_waiting` every second from a process of your own.
+`config.ru` under Puma, call `Jobs.work` every second from a process of your own.
+
+To run other jobs in the background, add their handlers to `jobs.rb`. Keep them all there: a worker fails a job it has no
+handler for. For the same reason, the command refuses an app that already uses `spin-jobs`.
 
 The email comes from [spin-mail](https://github.com/rubyspins/spin-mail) and waits in
 [spin-jobs](https://github.com/rubyspins/spin-jobs). `bin/check` names both for native tests. Do the same when you build:

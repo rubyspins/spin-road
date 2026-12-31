@@ -6,7 +6,7 @@ class Road
     SERVE = <<~RUBY.gsub(/^/, "  ")
       $stderr.puts Mailer.status
       server = Road::Server.from_env(%s.handler)
-      server.every(1) { PasswordReset.send_waiting }
+      server.every(1) { Jobs.work }
       server.run
     RUBY
     SIGN_IN_LINK = %(<p><a href="/password-reset">Forgot your password?</a></p>\n)
@@ -29,9 +29,37 @@ class Road
     # Path => text, all but the migration and the views.
     def files
       {
-        "mailer.rb" => mailer, "password_reset.rb" => password_reset, "routes/password_reset.rb" => routes,
-        "test/password_reset_test.rb" => test
+        "jobs.rb" => jobs, "mailer.rb" => mailer, "password_reset.rb" => password_reset,
+        "routes/password_reset.rb" => routes, "test/password_reset_test.rb" => test
       }
+    end
+
+    def jobs
+      <<~RUBY
+        # The app's background jobs, which wait in its database. server.rb calls Jobs.work every second.
+        module Jobs
+          # Every kind of job the app queues. A job of a kind that is missing here fails.
+          def self.registry
+            SpinJobs::Registry.new.register(PasswordReset::HANDLER, PasswordReset::Email.new)
+          end
+
+          # Runs up to ten waiting jobs. A failed one is tried again later, five times in all.
+          def self.work
+            ran = SpinJobs::Worker.new(queue, registry, poll_ms: 0).drain(10)
+            queue.prune_done(3_600_000) if ran > 0
+            ran
+          end
+
+          @queue = nil
+
+          def self.queue
+            @queue ||= begin
+              SpinJobs.install(#{@app.app_module}.db)
+              SpinJobs::Queue.new(#{@app.app_module}.db)
+            end
+          end
+        end
+      RUBY
     end
 
     def mailer
@@ -93,7 +121,7 @@ class Road
           # neither the answer nor its time tells who has one.
           def self.ask(email)
             account = Account.where(email: email.strip).first
-            queue.enqueue("\#{HANDLER}-\#{SecureRandom.hex(16)}", HANDLER, account.nil? ? "0" : account.id.to_s)
+            Jobs.queue.enqueue("\#{HANDLER}-\#{SecureRandom.hex(16)}", HANDLER, account.nil? ? "0" : account.id.to_s)
           end
 
           # The account a link belongs to, or nil when the link is no use.
@@ -143,25 +171,8 @@ class Road
             token
           end
 
-          # Sends what is waiting; server.rb calls it every second. A failed email is tried again later, five times in all.
-          def self.send_waiting
-            registry = SpinJobs::Registry.new.register(HANDLER, Email.new)
-            sent = SpinJobs::Worker.new(queue, registry, poll_ms: 0).drain(10)
-            queue.prune_done(3_600_000) if sent > 0
-            sent
-          end
-
           def self.links = #{@app.app_module}.db[:password_resets]
           def self.digest(token) = OpenSSL::Digest::SHA256.hexdigest(token)
-
-          @queue = nil
-
-          def self.queue
-            @queue ||= begin
-              SpinJobs.install(#{@app.app_module}.db)
-              SpinJobs::Queue.new(#{@app.app_module}.db)
-            end
-          end
         end
       RUBY
     end
@@ -271,7 +282,7 @@ class Road
 
         # The link in the newest email, after sending what waits.
         def link(outbox)
-          PasswordReset.send_waiting
+          Jobs.work
           text = outbox.messages.empty? ? "" : outbox.messages.last.body.unpack1("m")
           text[%r{/password-reset/[A-Za-z0-9_-]+}].to_s
         end
