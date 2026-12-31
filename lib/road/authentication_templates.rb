@@ -6,6 +6,44 @@ class Road
       "  server_sessions Authentication::SESSIONS, secure: ENV.fetch(\"SECURE_COOKIES\", \"1\") != \"0\"\n"
     ].freeze
 
+    # For generated tests.
+    BROWSER = <<~RUBY
+      # A browser: keeps its cookies and sends the page's form token.
+      class Browser
+        attr_accessor :cookies
+
+        def initialize
+          @client = Road::Testing::Client.new(APP)
+          @cookies = {}
+        end
+
+        def get(path) = keep(@client.get(path, headers: { "Cookie" => cookie }))
+
+        def post(path, fields, page:, site: "same-origin", raw: "")
+          token = get(page).body[/name="_csrf" value="([^"]+)"/, 1].to_s
+          pairs = fields.merge("_csrf" => token).map { |k, v| "\#{Road.query_component(k)}=\#{Road.query_component(v)}" }
+          headers = { "Content-Type" => "application/x-www-form-urlencoded", "Cookie" => cookie, "Sec-Fetch-Site" => site }
+          keep(@client.request("POST", path, headers: headers, body: pairs.join("&") + raw))
+        end
+
+        def sign_in(email, password, to: "")
+          post("/session", { "email" => email, "password" => password, "to" => to }, page: "/session/new")
+        end
+
+        private
+
+        def cookie = @cookies.map { |name, value| "\#{name}=\#{value}" }.join("; ")
+
+        def keep(response)
+          response.header_values("set-cookie").each do |line|
+            name, value = line.split(";", 2).first.split("=", 2)
+            @cookies[name] = value
+          end
+          response
+        end
+      end
+    RUBY
+
     def initialize(app, sign_up:)
       @app = app
       @sign_up = sign_up
@@ -358,6 +396,7 @@ class Road
         require_relative "../app"
         require "road/testing"
 
+        APP = #{@app.app_class}
         $failures = 0
 
         def check(label, actual, expected)
@@ -366,41 +405,7 @@ class Road
           puts "\#{ok ? "ok  " : "FAIL"} \#{label}: \#{actual}\#{ok ? "" : " (expected \#{expected})"}"
         end
 
-        # A browser: keeps its cookies and sends the page's form token.
-        class Browser
-          attr_accessor :cookies
-
-          def initialize
-            @client = Road::Testing::Client.new(#{@app.app_class})
-            @cookies = {}
-          end
-
-          def get(path) = keep(@client.get(path, headers: { "Cookie" => cookie }))
-
-          def post(path, fields, page:, site: "same-origin", raw: "")
-            token = get(page).body[/name="_csrf" value="([^"]+)"/, 1].to_s
-            pairs = fields.merge("_csrf" => token).map { |k, v| "\#{Road.query_component(k)}=\#{Road.query_component(v)}" }
-            headers = { "Content-Type" => "application/x-www-form-urlencoded", "Cookie" => cookie, "Sec-Fetch-Site" => site }
-            keep(@client.request("POST", path, headers: headers, body: pairs.join("&") + raw))
-          end
-
-          def sign_in(email, password, to: "")
-            post("/session", { "email" => email, "password" => password, "to" => to }, page: "/session/new")
-          end
-
-          private
-
-          def cookie = @cookies.map { |name, value| "\#{name}=\#{value}" }.join("; ")
-
-          def keep(response)
-            response.header_values("set-cookie").each do |line|
-              name, value = line.split(";", 2).first.split("=", 2)
-              @cookies[name] = value
-            end
-            response
-          end
-        end
-
+        #{BROWSER}
         path = ENV.fetch(#{@app.db_env.inspect}, "build/authentication_test.sqlite3")
         Dir.mkdir("build") if path.start_with?("build/") && !Dir.exist?("build")
         [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
