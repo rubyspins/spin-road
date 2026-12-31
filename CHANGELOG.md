@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-31
+
 ### Added
 
 - `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
@@ -702,7 +704,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.18.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/rubyspins/spin-road/compare/v0.18.2...v0.19.0
 [0.18.1]: https://github.com/rubyspins/spin-road/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/rubyspins/spin-road/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/rubyspins/spin-road/compare/v0.17.0...v0.17.1
