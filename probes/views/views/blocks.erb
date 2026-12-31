@@ -1,0 +1,9 @@
+<%# locals: (names:) %>
+<%== Views.card(title: "Names & more") do %>
+  <% names.each do |name| %>
+    <%== Views.card(title: name) do %>
+      <% if name.length > 3 %><p>long: <%= name %></p><% else %><p>short</p><% end %>
+    <% end %>
+  <% end %>
+<% end %>
+<p><%== names.map do |name| %><%= name.upcase %>, <% end.join %><%= Views.card title: "Escaped" do %>x<% end %></p>

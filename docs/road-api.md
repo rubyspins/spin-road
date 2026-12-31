@@ -71,7 +71,7 @@ Every helper in a route or filter is a class method on `Road` reading the active
 | `Road.h(text)`, `Road.query_component(value)` | HTML and query-component escaping — [Escaping](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
 | `accepts(*formats)` (`road/formats`) | RFC 9110 `Accept` content negotiation (`Vary: Accept`, `406`) — [Negotiation](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
 | `flash` (`road/flash`), `form_for` / `Road::Form` (`road/forms`) | One-time flash messages and escaped HTML forms — [Forms and flash](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
-| `translations`, `t`, `locale` (`road/i18n`), `road views` | Compiled JSON translations and precompiled ERB views — [i18n and views](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
+| `translations`, `t`, `locale` (`road/i18n`), `road views` | Compiled JSON translations and precompiled views — [i18n and views](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
 | `page_number`, `page_href(number)`, `query_with(name, value)`, `link_pages(page)` (`road/pagination`) | Page number, links that keep the other parameters, and the `Link` header — [Lists in pages](pagination.md) |
 | `res` | Active `Road::Response` (`res.status`, `res.write`, `res.body=`, `res.file`) — [Responses](requests-and-responses.md#writing-the-response) |
 

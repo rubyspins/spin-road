@@ -99,6 +99,10 @@ Save it as `views/workshops.erb`, next to a [`layout.erb`](../examples/guide/vie
 it. `<%= %>` escapes what it prints, so a title with HTML in it stays text. In a link, `Road.query_component` does
 the same job for addresses: `鉛` becomes `%E9%89%9B`.
 
+If you prefer Haml or Slim, add `gem "spin-weave"` to the Gemfile and write `.haml` or `.slim` files. All three work in
+the same app, and a view in one can call a view in another. In Haml the first line is `-# locals: (rows:, q: "")`, in
+Slim `/ locals: (rows:, q: "")`.
+
 Road compiles views into Ruby, in `views.rb`. The development server does it when you save. This does it by hand:
 
 ```sh

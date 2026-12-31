@@ -24,3 +24,14 @@
 ---
 No locals, raw <b>bold</b> and escaped &lt;b&gt;bold&lt;/b&gt;, & 'quotes' "too".
 <li class="even">solo: 1</li>
+---
+<p>Admin: &lt;Aki&gt;<br></p>
+<p></p>
+---
+<section><h2>Names &amp; more</h2>
+    <section><h2>Aki</h2>
+      <p>short</p>
+</section>    <section><h2>&lt;Hanako&gt;</h2>
+      <p>long: &lt;Hanako&gt;</p>
+</section></section><p>AKI, &lt;HANAKO&gt;, &lt;section&gt;&lt;h2&gt;Escaped&lt;/h2&gt;x&lt;/section&gt;</p>
+<section><h2>Frame</h2>No locals, raw <b>bold</b> and escaped &lt;b&gt;bold&lt;/b&gt;, & 'quotes' "too".</section>

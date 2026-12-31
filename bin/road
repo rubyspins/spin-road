@@ -7,7 +7,7 @@
 #   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]  migration, model, routes and tests
 #   road generate password-reset [--dry-run]  a page to choose a new password through an emailed link
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
-#   road views [--check] [VIEWS_DIR] [OUT.rb]  views/**/*.erb into views.rb, as road-views does
+#   road views [--check] [VIEWS_DIR] [OUT.rb]  the templates in views/ into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
 #   road db migrate | seed | check [--db PATH]  migrate the app database, add sample data, or check models for schema drift

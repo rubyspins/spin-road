@@ -188,13 +188,12 @@ class Road
       if html
         return refuse(err, "views.rb is a directory, not a file: move it away, then run this again") if File.directory?("views.rb")
 
-        layout_path = File.join("views", "layout.erb")
         new_views = {
           File.join(plural, "index.erb") => ResourceTemplates.render_index_erb(model_class, plural, fields),
           File.join(plural, "show.erb") => ResourceTemplates.render_show_erb(model_class, plural, fields),
           File.join(plural, "form.erb") => ResourceTemplates.render_form_erb(plural, fields)
         }
-        new_views["layout.erb"] = ResourceTemplates.render_layout_erb(app_info[:app_module]) unless File.exist?(layout_path)
+        new_views["layout.erb"] = ResourceTemplates.render_layout_erb(app_info[:app_module]) unless Template.exist?("views/layout")
         new_views.keys.sort.each do |rel|
           creates << [File.join("views", rel), new_views[rel]]
         end
@@ -271,14 +270,7 @@ class Road
     end
 
     def self.compile_views_with(new_views)
-      sources = {}
-      if File.directory?("views")
-        Dir.glob("**/*.erb", base: "views").sort.each do |rel|
-          sources[rel] = File.read(File.join("views", rel), encoding: "UTF-8")
-        end
-      end
-      new_views.each { |rel, text| sources[rel] = text }
-      [Template.compile_sources(sources, "views", "Views"), nil]
+      [Template.compile_sources(Template.sources("views").merge(new_views)), nil]
     rescue ArgumentError => e
       [nil, "cannot compile views (#{e.message})"]
     end

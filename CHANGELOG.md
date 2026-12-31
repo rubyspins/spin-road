@@ -10,6 +10,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- A view can pass a block of HTML to another: `<%== Views.card(title: "New") do %>…<% end %>`, which `card` inserts with `<%= yield %>`.
+- Views can be Haml or Slim files beside the ERB ones, with the [spin-weave](https://github.com/rubyspins/spin-weave) gem in the Gemfile. `road views` compiles them all into `views.rb`, and the native binary needs neither gem. `road server` recompiles them when you save.
+
+### Fixed
+
+- A view can write `<%= "new" if admin %>`. `road views` refused a modifier, and a Ruby comment, in an output tag.
+
 ## [0.19.0] - 2026-12-31
 
 ### Added

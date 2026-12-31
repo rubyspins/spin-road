@@ -35,3 +35,9 @@ puts body_of("/empty")
 puts "---"
 puts Views.plain
 puts Views.items_row(item: Item.new("solo", 1))
+puts "---"
+puts Views.modifiers(admin: true, name: "<Aki>")
+puts Views.modifiers(admin: false, name: "")
+puts "---"
+puts Views.blocks(names: ["Aki", "<Hanako>"])
+puts Views.framed(title: "Frame") { Views.plain }

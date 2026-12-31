@@ -253,10 +253,12 @@ end
   (`locales.rb`). Call `translations Locales, default: "en"` in the app, then `t("cart.items", count: 2)`
   for CLDR plurals (`en`, `ja`, `uk`) and single-pass `%{var}` interpolation. Use `locale` / `locale=` and
   `Road::I18n.from_accept_language` to pick the visitor's language.
-- **Precompiled ERB views (`road views`).** `road views` compiles `views/**/*.erb` into `views.rb` with one
+- **Precompiled views (`road views`).** `road views` compiles the ERB files in `views/` into `views.rb` with one
   method per template and Rails-style keyword locals (`<%# locals: (post:) %>`). `<%= %>` escapes, `<%== %>`
   is raw, and `<%= yield %>` takes a layout block:
-  `html Views.layout(title: title) { Views.show(post: post) }`.
+  `html Views.layout(title: title) { Views.show(post: post) }`. A view can pass a block too:
+  `<%== Views.card(title: title) do %>…<% end %>`. Haml and Slim files compile with the
+  [spin-weave](https://github.com/rubyspins/spin-weave) gem.
 - **Signed tokens, JWTs, and User-Agent.** `road/signed` provides purpose-scoped HMAC-SHA256 tokens with
   optional expiry (`Road::Signed#generate` / `verify`). `road/jwt` provides HS256 JWTs (`Road::JWT.encode` /
   `decode`, checking `alg`, signature, `exp`, and `nbf`) and `bearer_token`. `road/user_agent` parses

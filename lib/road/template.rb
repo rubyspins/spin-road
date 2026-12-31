@@ -1,4 +1,5 @@
-# Road::Template turns ERB files into plain Ruby view methods at build time. Spinel
+# Road::Template turns ERB files, and with the spin-weave gem Haml and Slim files, into
+# plain Ruby view methods at build time. Spinel
 # refuses `binding`, so Tilt and ERB#result cannot render at run time; the generated
 # file is ordinary Ruby that both runtimes compile. bin/road-views drives it. This file
 # runs on CRuby only and is never required by an app.
@@ -15,6 +16,8 @@
 # Tags: <%= expr %> HTML-escapes through Road.h, <%== expr %> inserts as is (for
 # partials: <%== Views.row(post: post) %>), <% code %> runs Ruby, <%# ... %> is a
 # comment, <%% writes a literal "<%". <%= yield %> inserts the block's HTML unescaped.
+# <%== Views.card(title: t) do %>...<% end %> passes the HTML between the tags to card,
+# whose <%= yield %> inserts it. Use <%== here: <%= escapes the HTML that card returns.
 # A line holding only a <% %> or <%# %> tag leaves no blank line behind, and -%>
 # drops the newline after any tag. The file's final newline is dropped, so a partial
 # inserted on its own line adds no blank line. The first comment may declare the method's keyword
@@ -23,8 +26,13 @@
 # views/posts/_row.erb becomes Views.posts_row: directories join with "_" and a
 # leading "_" is dropped. Other methods of the module (helpers) can live in a file
 # that reopens it.
+require "prism"
+
 class Road
   module Template
+    # What a views directory may hold, side by side. spin-weave writes Haml and Slim as ERB.
+    EXTENSIONS = %w[.erb .haml .slim].freeze
+
     TAG = /<%(%|==|=|#)?(.*?)(-?)%>/m # the grammar next_tag scans without backtracking
     KINDS = ["%", "==", "=", "#"].freeze
 
@@ -65,55 +73,134 @@ class Road
     LOCALS = /\A\s*locals:\s*\((.*)\)\s*\z/m
 
     # The Ruby source of one view method named name, from ERB source.
-    def self.method_source(name, erb, path = name)
-      params = nil
-      body = []
-      text = erb.delete_suffix("\n")
-      pos = 0
-      while (m = next_tag(text, pos))
-        literal = text[pos...m.first]
-        kind = m.kind
-        inner = m.inner
-        trim = m.trim
-        after = m.last
-        if kind == "%"
-          body << literal_line(literal + "<%")
-          pos = m.first + 3
-          next
-        end
-        line_only = (kind.nil? || kind == "#") && blank_tail?(literal) &&
-                    text[after..].match?(/\A[ \t]*(\n|\z)/)
-        if line_only
-          literal = literal[0, (literal.rindex("\n") || -1) + 1] # drop the tag line's indentation
-          after = text.index("\n", after)&.+(1) || text.length
-        elsif trim == "-" && text[after] == "\n"
-          after += 1
-        end
-        body << literal_line(literal) unless literal.empty?
-        case kind
-        when "#"
-          if (decl = inner.match(LOCALS))
-            raise ArgumentError, "#{path}: locals declared twice" if params
+    def self.method_source(name, erb, path = name) = MethodSource.new(name, erb.delete_suffix("\n"), path).to_s
 
-            params = decl[1].strip
-          end
-        when "=="
-          body << "  __out << (#{inner.strip}).to_s"
-        when "="
-          expr = inner.strip
-          body << (expr == "yield" ? "  __out << yield.to_s" : "  __out << Road.h(#{expr})")
-        else
-          body << "  #{inner.strip}"
-        end
-        pos = after
+    # Writes one view method, a tag at a time.
+    class MethodSource
+      # An output tag's block that is still open: its own buffer, what closes the statement
+      # after "end", and how many Ruby blocks were open before it.
+      OutputBlock = Struct.new(:buffer, :closing, :depth)
+
+      def initialize(name, text, path)
+        @name = name
+        @text = text
+        @path = path
+        @params = nil
+        @body = []
+        @depth = 0
+        @blocks = []
+        @buffers = 0
       end
-      rest = text[pos..]
-      body << literal_line(rest) unless rest.empty?
-      signature = params.nil? || params.empty? ? "" : "(#{params})"
-      ["def self.#{name}#{signature}", "  __out = +\"\"", *body, "  __out", "end"].join("\n")
+
+      def to_s
+        pos = 0
+        while (tag = Template.next_tag(@text, pos))
+          pos = tag.kind == "%" ? escaped_tag(tag, pos) : tag(tag, pos)
+        end
+        literal(@text[pos..])
+        signature = @params.nil? || @params.empty? ? "" : "(#{@params})"
+        ["def self.#{@name}#{signature}", "  __out = +\"\"", *@body, "  __out", "end"].join("\n")
+      end
+
+      private
+
+      # The buffer the text goes to: the innermost open block's.
+      def out = @blocks.empty? ? "__out" : @blocks.last.buffer
+
+      # <%% writes "<%". Returns where the text goes on, as tag does.
+      def escaped_tag(tag, pos)
+        literal("#{@text[pos...tag.first]}<%")
+        tag.first + 3
+      end
+
+      def tag(tag, pos)
+        before, after = trimmed(tag, @text[pos...tag.first])
+        literal(before)
+        case tag.kind
+        when "#" then locals(tag.inner)
+        when "==", "=" then output(tag.kind, tag.inner.strip)
+        else code(tag.inner.strip)
+        end
+        after
+      end
+
+      # The text before the tag and where the text after it starts, without the line of a tag that
+      # stands alone on it.
+      def trimmed(tag, before)
+        after = tag.last
+        if (tag.kind.nil? || tag.kind == "#") && Template.blank_tail?(before) && @text[after..].match?(/\A[ \t]*(\n|\z)/)
+          return [before[0, (before.rindex("\n") || -1) + 1], @text.index("\n", after)&.+(1) || @text.length]
+        end
+
+        [before, tag.trim == "-" && @text[after] == "\n" ? after + 1 : after]
+      end
+
+      def literal(str)
+        @body << Template.literal_line(str, out) unless str.empty?
+      end
+
+      def locals(comment)
+        return unless (declared = comment.match(LOCALS))
+        raise ArgumentError, "#{@path}: locals declared twice" if @params
+
+        @params = declared[1].strip
+      end
+
+      def output(kind, code)
+        opens = Template.nesting(code)
+        opening, closing = Template.output_call(kind, code, opens.positive?)
+        return open_block("#{opening}#{code}", closing, opens) if opens.positive?
+
+        closing = "\n  #{closing}" if Template.comment?(code) # which would comment it out
+        @body << "  #{out} << #{opening}#{code}#{closing}"
+      end
+
+      def open_block(statement, closing, opens)
+        @body << "  #{out} << #{statement}"
+        @blocks << OutputBlock.new("__out#{@buffers += 1}", closing, @depth)
+        @depth += opens
+        @body << "  #{out} = +\"\""
+      end
+
+      def code(code)
+        @depth += Template.nesting(code)
+        return close_block(code) if @blocks.any? && @depth <= @blocks.last.depth && code.match?(/\Aend\b/)
+
+        @body << "  #{code}"
+      end
+
+      def close_block(code)
+        block = @blocks.pop
+        @body << "  #{block.buffer}" << "  #{code}#{block.closing}"
+      end
     end
 
-    def self.literal_line(str) = "  __out << #{literal(str)}"
+    # DO_BLOCK is the do of a call without parentheses, DO_LAMBDA a lambda's. DO_LOOP belongs to
+    # a while, until or for, which counts already.
+    OPENERS = %w[IF UNLESS CASE WHILE UNTIL FOR BEGIN DO DO_BLOCK DO_LAMBDA DEF CLASS MODULE].freeze
+
+    # How many blocks code opens and leaves open: 1 for `list.each do |x|`, -1 for `end`.
+    def self.nesting(code)
+      words = keywords(code)
+      words.count { |word| OPENERS.include?(word) } - words.count("END")
+    end
+
+    # The names of the Ruby keywords in code, which need not be complete: an <% if x %> is not.
+    def self.keywords(code) = Prism.lex(code).value.filter_map { |token, _| token.type[/\AKEYWORD_(.+)/, 1] }
+
+    # True for `<%= name # why %>`.
+    def self.comment?(code) = Prism.lex(code).value.any? { |token, _| token.type == :COMMENT }
+
+    # What goes before and after an output tag's code. A modifier (`"new" if admin`) and a call
+    # with a do block are arguments only inside their own parentheses.
+    def self.output_call(kind, code, block)
+      return ["(", ").to_s"] if kind == "=="
+      return ["", ".to_s"] if code == "yield"
+
+      block || keywords(code).any? { |word| word.end_with?("_MODIFIER") } ? ["Road.h((", "))"] : ["Road.h(", ")"]
+    end
+
+    def self.literal_line(str, out = "__out") = "  #{out} << #{literal(str)}"
 
     NAMED = { "\n" => "\\n", "\t" => "\\t", "\r" => "\\r", "\f" => "\\f", "\v" => "\\v", "\b" => "\\b",
              "\a" => "\\a", "\e" => "\\e", "\"" => "\\\"", "\\" => "\\\\" }.freeze
@@ -138,7 +225,7 @@ class Road
 
     # Views.<name> for a template path relative to the views directory.
     def self.method_name(relative)
-      parts = relative.delete_suffix(".erb").split("/")
+      parts = relative.delete_suffix(File.extname(relative)).split("/")
       parts[-1] = parts[-1].delete_prefix("_")
       name = parts.join("_")
       raise ArgumentError, "#{relative}: #{name.inspect} is not a method name" unless name.match?(/\A[a-z_][a-z0-9_]*\z/)
@@ -156,19 +243,44 @@ class Road
       raise ArgumentError, "#{relative}: the template is not valid Ruby (#{detail})"
     end
 
-    # The whole generated file for every .erb under dir.
-    def self.compile_dir(dir, module_name = "Views")
-      files = Dir.glob("**/*.erb", base: dir).sort
-      raise ArgumentError, "no .erb files in #{dir}" if files.empty?
-
-      sources = {}
-      files.each { |relative| sources[relative] = File.read(File.join(dir, relative), encoding: "UTF-8") }
-      compile_sources(sources, File.basename(dir), module_name)
+    # The templates under dir: relative path => source.
+    def self.sources(dir)
+      Dir.glob("**/*{#{EXTENSIONS.join(",")}}", base: dir).sort.to_h do |relative|
+        [relative, File.read(File.join(dir, relative), encoding: "UTF-8")]
+      end
     end
 
-    # The whole generated file for a relative-path => ERB-source Hash.
-    def self.compile_sources(sources, dir_name = "views", module_name = "Views")
-      raise ArgumentError, "no .erb files in #{dir_name}" if sources.empty?
+    # Whether there is a template at path, given without its extension.
+    def self.exist?(path) = EXTENSIONS.any? { |ext| File.exist?("#{path}#{ext}") }
+
+    # The patterns of the templates in paths: "views/*.erb", or "views/*.{erb,slim}".
+    def self.pattern(dir, paths)
+      found = EXTENSIONS.select { |ext| paths.any? { |path| path.end_with?(ext) } }.map { |ext| ext.delete_prefix(".") }
+      "#{dir}/*.#{found.one? ? found.first : "{#{found.join(",")}}"}"
+    end
+
+    # A template's source as ERB. Only a Haml or Slim file loads spin-weave, on CRuby at build time.
+    def self.erb(source, relative)
+      return source if relative.end_with?(".erb")
+
+      begin
+        require "spin_weave"
+      rescue LoadError => e
+        raise ArgumentError, "#{relative} needs the spin-weave gem: add gem \"spin-weave\" to the Gemfile (#{e.message})"
+      end
+      begin
+        SpinWeave.to_erb(source, relative)
+      rescue SpinWeave::Error => e
+        raise ArgumentError, e.message
+      end
+    end
+
+    # The whole generated file for every template under dir.
+    def self.compile_dir(dir, module_name = "Views") = compile_sources(sources(dir), File.basename(dir), module_name, dir)
+
+    # The whole generated file for a relative-path => template-source Hash.
+    def self.compile_sources(sources, dir_name = "views", module_name = "Views", dir = dir_name)
+      raise ArgumentError, "no .erb, .haml or .slim files in #{dir}" if sources.empty?
 
       seen = {}
       methods = sources.keys.sort.map do |relative|
@@ -176,12 +288,12 @@ class Road
         raise ArgumentError, "#{relative} and #{seen[name]} both make #{module_name}.#{name}" if seen[name]
 
         seen[name] = relative
-        method = method_source(name, sources[relative], relative)
+        method = method_source(name, erb(sources[relative], relative), relative)
         check_syntax(method, relative)
         ("# #{relative}\n" + method).gsub(/^(?=.)/, "  ")
       end
       <<~RUBY
-        # Generated by bin/road-views from #{dir_name}/*.erb. Do not edit: change the
+        # Generated by bin/road-views from #{pattern(dir_name, sources.keys)}. Do not edit: change the
         # templates and run bin/road-views again. Each template is one method of #{module_name}.
         module #{module_name}
         #{methods.join("\n\n")}

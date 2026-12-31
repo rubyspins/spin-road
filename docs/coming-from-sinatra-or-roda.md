@@ -77,7 +77,7 @@ Road omits features that rely on runtime code generation or `binding`, so the sa
 | `set :x, 1`, `settings.x`, `opts` | Accessors would be defined at runtime | Plain Ruby constants and `ENV` |
 | `configure :production` | Runtime environment blocks | Plain `if ENV["APP_ENV"] == ...` in Ruby |
 | `plugin :x` (runtime `extend`) | Dynamic module loading | Explicit `require "road/..."` files |
-| Tilt / ERB `result(binding)` | Spinel has no `binding` | `road views` compiles `views/**/*.erb` ahead of time into `views.rb` with layouts (`<%= yield %>`) |
+| Tilt / ERB `result(binding)` | Spinel has no `binding` | `road views` compiles ERB ahead of time into `views.rb` with layouts (`<%= yield %>`), and Haml and Slim with the spin-weave gem |
 | Regexp routes and `pass` | Keeps the router a precomputed segment tree | Match a trailing `*rest` and parse inside the route |
 | Code between Roda `r.on` branches | `on` is resolved at boot, not per request | `before "/posts/:id"` filters or per-request `memo(:post) { ... }` helpers |
 | Per-class `error MyError` | One error handler keeps dispatch simple | `case e` inside `error { \|e\| ... }` |

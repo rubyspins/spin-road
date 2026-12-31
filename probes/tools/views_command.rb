@@ -9,15 +9,15 @@ require "digest"
 
 ROOT = File.expand_path("../..", __dir__)
 
-def run(dir, *args)
-  out, err, status = Open3.capture3({ "LC_ALL" => "C", "LANG" => nil }, RbConfig.ruby, *args, chdir: dir)
+def run(dir, *args, env: {})
+  out, err, status = Open3.capture3({ "LC_ALL" => "C", "LANG" => nil }.merge(env), RbConfig.ruby, *args, chdir: dir)
   text = (out + err).gsub($tmp, "<tmp>").lines.map(&:rstrip)
   # The parser's own wording differs across Ruby versions; the template's name does not.
   text = text.map { |line| line.sub(/(is not valid Ruby) \(.*\)\z/, '\1 (...)') }
   [status.exitstatus, text]
 end
 
-def road(dir, *args) = run(dir, File.join(ROOT, "bin/road"), "views", *args)
+def road(dir, *args, env: {}) = run(dir, File.join(ROOT, "bin/road"), "views", *args, env:)
 def road_views(dir, *args) = run(dir, File.join(ROOT, "bin/road-views"), *args)
 
 def show(label, result)
@@ -72,6 +72,38 @@ Dir.mktmpdir do |base|
   show "invalid template", road(app)
   puts "invalid template wrote nothing: #{sha(File.join(app, "views.rb")) == before}"
   File.delete(File.join(app, "views/broken.erb"))
+
+  File.write(File.join(app, "views/comment.erb"), "<%# locals: (name:) %>\n<p><%= name # why %></p>\n")
+  show "a Ruby comment in an output tag", road(app)
+  File.delete(File.join(app, "views/comment.erb"))
+
+  # Haml and Slim go through the spin-weave gem; a stand-in for it keeps this probe to Road's side.
+  FileUtils.mkdir_p(File.join($tmp, "weave"))
+  File.write(File.join($tmp, "weave/spin_weave.rb"), <<~RUBY)
+    module SpinWeave
+      class Error < StandardError; end
+
+      def self.to_erb(source, path)
+        raise Error, "\#{path}:1: bad indentation" if source.include?("bad")
+
+        source.sub(/^= (.*)/, '<p><%= \\1 %></p>')
+      end
+    end
+  RUBY
+  weave = { "RUBYLIB" => [File.join($tmp, "weave"), ENV["RUBYLIB"]].compact.join(":") }
+  File.write(File.join(app, "views/posts/note.slim"), "= 1 + 1\n")
+  show "Slim without spin-weave", road(app)
+  show "Slim with spin-weave", road(app, env: weave)
+  puts "the Slim view: #{File.read(File.join(app, "views.rb"), encoding: "UTF-8")[/def self.posts_note.*?end/m].inspect}"
+  show "Slim is current", road(app, "--check", env: weave)
+  File.write(File.join(app, "views/posts/note.slim"), "= 3\n")
+  show "Slim is stale", road(app, "--check", env: weave)
+  File.write(File.join(app, "views/posts/note.slim"), "bad\n")
+  show "Slim that does not convert", road(app, env: weave)
+  File.delete(File.join(app, "views/posts/note.slim"))
+  File.write(File.join(app, "views/layout.haml"), "%main= yield\n")
+  show "layout.erb and layout.haml", road(app, env: weave)
+  File.delete(File.join(app, "views/layout.haml"))
 
   File.binwrite(File.join(app, "views.rb"), "\xff".b)
   show "corrupt output", road(app, "--check")

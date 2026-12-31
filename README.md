@@ -48,7 +48,7 @@ Road is still experimental. Until 1.0, a minor release may change the API, and t
 
 ## What you can build with it
 
-- **Pages and JSON APIs.** Routes, filters, forms, file uploads, and ERB views compiled ahead of time.
+- **Pages and JSON APIs.** Routes, filters, forms, file uploads, and ERB, Haml or Slim views compiled ahead of time.
 - **Apps people sign in to.** `road generate authentication` writes the sign-up and sign-in pages into
   your app, where you can change them. [Sessions](docs/sessions.md) and protection against forged forms
   are part of Road.
