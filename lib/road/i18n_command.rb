@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Compiles locales/*.json into plain Ruby (`locales.rb`), with --check for CI, mirroring
 # road views (lib/road/views_command.rb). CRuby only, never required by an app.
 #

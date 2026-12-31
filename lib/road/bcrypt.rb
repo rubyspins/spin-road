@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in: signs people in with the bcrypt digests of has_secure_password, for accounts that come
 # from a Rails app.
 #

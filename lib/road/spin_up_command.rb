@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road spin-up`: prepares and starts an existing Road app in development.
 #
 #   1. Checks environment (refuses production) and project layout (Gemfile, entry point,

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in compiled translations and CLDR pluralization (English, Japanese, Ukrainian)
 # for Road apps. Translation files (locales/*.json) compile into plain Ruby with
 # `road i18n` (with `--check` for CI), so runtime lookup needs no YAML/JSON parsing

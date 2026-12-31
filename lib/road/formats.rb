@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in HTTP Accept content negotiation for Road routes (RFC 9110 section 12.5.1).
 #
 #   require "road/formats"

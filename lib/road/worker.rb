@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Road::Worker: the loop of an app's own background process (a mail sender, an outbox
 # relay), with the server's SIGTERM semantics. Opt-in: require "road/worker".
 #

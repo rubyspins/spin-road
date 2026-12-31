@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road generate resource NAME FIELD:TYPE... [--html] [--dry-run]`: generates an editable
 # CRUD resource in an app made by `road new`: a numbered Spinoff migration, a Spinoff::Model
 # with literal columns and explicit permitted fields, mounted Road routes (JSON by default,

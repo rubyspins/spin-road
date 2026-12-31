@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # How road build takes in gems that bring C code, such as bcrypt. The app names them in a
 # spin.toml, and the pinned compiler's own `spin flags` fetches them, compiles their C into
 # a shared cache and prints the compiler flags. CRuby only, never required by an app.

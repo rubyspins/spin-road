@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Browser and operating system parsing from an HTTP User-Agent header.
 #
 #   require "road/user_agent"

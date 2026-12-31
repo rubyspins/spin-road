@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in in-memory per-process rate limiting for Road routes and before filters.
 #
 #   require "road/rate_limit"

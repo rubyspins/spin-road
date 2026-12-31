@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Pure source templates for `road generate resource`: migration, Spinoff::Model, JSON and
 # HTML Road routes, ERB views, and CRuby + native tests. No filesystem IO.
 # CRuby only, never required by an app.
