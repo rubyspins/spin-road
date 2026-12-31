@@ -115,8 +115,22 @@ tests. With `--html` you also get pages and forms; without it, a JSON API. The l
   `created_at`, `updated_at` or the name of a model method as a field.
 - **Unknown fields** in a request get a 422, so nobody can set a column you didn't mean to offer.
 
-**The new routes are open to everyone.** Add a `before` filter, or [sign-in](authentication.md#close-your-pages), before you
-put them online.
+**The new routes are open to everyone** unless you say otherwise. In an app with [accounts](authentication.md), choose with
+`--access`:
+
+```sh
+bundle exec road generate resource note title:string --access owner
+```
+
+| `--access` | Who can read and change the records |
+| --- | --- |
+| `public` | Everyone. This is the default |
+| `signed-in` | Everyone who is signed in. They all share the records |
+| `owner` | Only the person who made a record. For others it doesn't exist (404) |
+
+With `owner`, the table gets an `account_id`, filled in from the session; a request that sends one is refused. Pages send
+visitors to sign in, and JSON answers 401. The generated tests check all of this. To close routes you already have, see
+[Close your pages](authentication.md#close-your-pages).
 
 ## road generate authentication
 

@@ -122,6 +122,9 @@ In a route, `Authentication.account` is the person's `Account`, or `nil` when no
 Signing in tells you who someone is, not what they may see. If Ada opens `/orders/7`, check that order 7 is hers before you
 show it.
 
+For new records, `road generate resource note title:string --access owner` writes all of this for you, tests included.
+[Who may use it](road-cli.md#road-generate-resource) lists the choices.
+
 ## Coming from Rails
 
 Nobody has to choose a new password when you move an app from Rails. `road/bcrypt` can check the passwords that

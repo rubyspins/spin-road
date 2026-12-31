@@ -7,12 +7,14 @@ class Road
   module ResourceTemplates
     def self.camel(name) = name.split("_").map(&:capitalize).join
 
-    def self.render_migration(plan, plural, fields)
+    def self.render_migration(plan, plural, fields, access)
       body = [
         "schema.create_table(:#{plural}) do |t|",
         "  t.primary_key :id",
+        *access.migration_lines,
         *fields.map { |f| "  #{f.migration_line}" },
-        "end"
+        "end",
+        *access.index_lines
       ]
       plan.source(body)
     end

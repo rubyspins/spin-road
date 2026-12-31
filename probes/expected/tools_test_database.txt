@@ -27,6 +27,7 @@ a resource: exit 0, files changed
   create test/notes_test.rb
   update db/migrations.rb: require_relative "migrations/003_create_notes"
   update app.rb: mount "/notes", NotesRoutes
+  note: /notes is open to everyone. --access owner or --access signed-in closes it
   next: road db migrate && road test
 a resource with pages: exit 0, files changed
   create views/letters/
@@ -40,6 +41,7 @@ a resource with pages: exit 0, files changed
   update db/migrations.rb: require_relative "migrations/004_create_letters"
   update app.rb: mount "/letters", LettersRoutes
   update views.rb
+  note: /letters is open to everyone. --access owner or --access signed-in closes it
   next: road db migrate && road test
 password reset: exit 0, files changed
   create views/password_reset/
