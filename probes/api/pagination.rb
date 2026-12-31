@@ -1,29 +1,27 @@
-# road/pagination with Spinoff's page and after: the code of docs/pagination.md.
+# road/pagination, with pages kept in memory: loading Spinoff's models takes most of the compile
+# budget. bin/cli-check builds and tests an app that shows Spinoff's own pages.
 require_relative "../../lib/road/pagination"
 require_relative "../../lib/road/testing"
-require "spinoff/model"
 
-PAGED_DB = Spinoff.sqlite(":memory:")
-PAGED_DB.create_table(:books) do |t|
-  t.primary_key :id
-  t.text :title, null: false
-  t.integer :year, null: false
+PagedBook = Struct.new(:id, :title)
+BOOKS = (1..7).map { |id| PagedBook.new(id, "Book #{id}") }
+
+# Answers what road/pagination asks of a Spinoff page.
+class BookPage
+  PER = 3
+
+  attr_reader :number
+
+  def initialize(number) = @number = number
+  def rows = BOOKS.drop((@number - 1) * PER).first(PER)
+  def last_page = (BOOKS.length + PER - 1) / PER
+  def next_page = @number < last_page ? @number + 1 : nil
+  def previous_page = @number > 1 ? @number - 1 : nil
 end
-
-class PagedBook < Spinoff::Model
-  def self.db = PAGED_DB
-
-  table :books
-  column :id, :integer
-  column :title, :text, null: false
-  column :year, :integer, null: false
-end
-
-7.times { |i| PagedBook.create(title: "Book #{i + 1}", year: 2000 + (i / 3)) }
 
 class PagedApp < Road
   get "/books" do
-    page = PagedBook.order(:title).page(page_number, per: 3)
+    page = BookPage.new(page_number)
     previous_href = page_href(page.previous_page)
     next_href = page_href(page.next_page)
     links = +""
@@ -33,16 +31,16 @@ class PagedApp < Road
   end
 
   get "/api/books" do
-    page = PagedBook.order(:id).page(page_number, per: 3)
+    page = BookPage.new(page_number)
     link_pages page
     page.rows.map(&:id)
   end
 
   get "/feed" do
-    list = PagedBook.order(year: :desc, id: :desc)
-    last = PagedBook[query["after"].to_i]
-    list = list.after(last) if last
-    books = list.limit(4).all # one more than shown says whether more follow
+    after = query["after"].to_i
+    list = BOOKS.reverse
+    list = list.select { |book| book.id < after } if after.between?(1, BOOKS.length)
+    books = list.first(4) # one more than shown says whether more follow
     more = books.length > 3
     books = books.first(3)
     set_header "link", %(<#{query_with("after", books.last.id)}>; rel="next") if more
