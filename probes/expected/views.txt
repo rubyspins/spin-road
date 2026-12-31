@@ -24,3 +24,6 @@
 ---
 No locals, raw <b>bold</b> and escaped &lt;b&gt;bold&lt;/b&gt;, & 'quotes' "too".
 <li class="even">solo: 1</li>
+---
+<p>Admin: &lt;Aki&gt;<br></p>
+<p></p>

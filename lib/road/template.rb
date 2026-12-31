@@ -23,6 +23,8 @@
 # views/posts/_row.erb becomes Views.posts_row: directories join with "_" and a
 # leading "_" is dropped. Other methods of the module (helpers) can live in a file
 # that reopens it.
+require "prism"
+
 class Road
   module Template
     TAG = /<%(%|==|=|#)?(.*?)(-?)%>/m # the grammar next_tag scans without backtracking
@@ -101,7 +103,7 @@ class Road
           body << "  __out << (#{inner.strip}).to_s"
         when "="
           expr = inner.strip
-          body << (expr == "yield" ? "  __out << yield.to_s" : "  __out << Road.h(#{expr})")
+          body << (expr == "yield" ? "  __out << yield.to_s" : "  __out << Road.h(#{argument(expr)})")
         else
           body << "  #{inner.strip}"
         end
@@ -112,6 +114,12 @@ class Road
       signature = params.nil? || params.empty? ? "" : "(#{params})"
       ["def self.#{name}#{signature}", "  __out = +\"\"", *body, "  __out", "end"].join("\n")
     end
+
+    # The names of the Ruby keywords in code, which need not be complete: an <% if x %> is not.
+    def self.keywords(code) = Prism.lex(code).value.filter_map { |token, _| token.type[/\AKEYWORD_(.+)/, 1] }
+
+    # expr as a method argument: `"new" if admin` is one only inside its own parentheses.
+    def self.argument(expr) = keywords(expr).any? { |word| word.end_with?("_MODIFIER") } ? "(#{expr})" : expr
 
     def self.literal_line(str) = "  __out << #{literal(str)}"
 

@@ -52,6 +52,17 @@ module Views
     __out
   end
 
+  # modifiers.erb
+  def self.modifiers(admin:, name:)
+    __out = +""
+    __out << "<p>"
+    __out << Road.h(("Admin: " if admin))
+    __out << Road.h((name unless name == ""))
+    __out << ("<br>" if admin).to_s
+    __out << "</p>"
+    __out
+  end
+
   # plain.erb
   def self.plain
     __out = +""
