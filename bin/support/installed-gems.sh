@@ -62,7 +62,7 @@ grep -qx "examples/starter/AGENTS.md" "$WORK/packages/road.files" || fail "road 
 for file in spin.toml spin-road.rb road.rb road/{cli,server,session,sqlite,sqlite_sessions}.rb; do
   grep -qxF "$file" "$WORK/packages/road.files" || fail "road package lacks $file"
 done
-if grep -qEv '^(lib/.*|spin[.]toml|(spin-)?road[.]rb|road/.*[.]rb|sig/.*[.]rbs|bin/road|bin/road-build|bin/road-views|examples/starter/.*|README.md|CHANGELOG.md|LICENSE)$' "$WORK/packages/road.files"; then
+if grep -qEv '^(lib/.*|spin[.]toml|(spin-)?road[.]rb|road/.*[.]rb|sig/.*[.]rbs|bin/road|bin/road-build|bin/road-views|examples/starter/.*|docs/[a-z-]*[.]md|docs/README[.]md|README.md|CHANGELOG.md|LICENSE)$' "$WORK/packages/road.files"; then
   fail "road package carries unexpected files"
 fi
 

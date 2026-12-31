@@ -44,6 +44,9 @@ road new bookstore
 Creates `bookstore/` from [the starter app](../examples/starter), under your name: `BookstoreApp`, `build/bookstore`, and
 `BOOKSTORE_DB` for the database's path. It installs nothing. The Gemfile asks for the version of Road that made the app.
 
+`AGENTS.md` tells coding agents which command to run or which guide to read for each task. The guides come with the gem, in
+`$(bundle show spin-road)/docs/`. The file is yours: Road never changes it again.
+
 A name has up to 40 lowercase letters, digits and `_`, and starts with a letter. Road refuses names that clash with a gem,
 and never writes into a folder that exists.
 

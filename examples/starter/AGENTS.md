@@ -1,25 +1,39 @@
 # Working on this app
 
-A Road service on one SQLite database, through Spinoff. The same files run on CRuby
-(Rack, puma) and compile into one native executable with `road-build` (Spinel).
+A Road service on one SQLite database, through Spinoff. The same files run on CRuby and compile into one
+native executable with Spinel.
 
-- Use only what the spin-road and spin-off gems document: Road's docs/road-api.md and
-  docs/getting-started.md, Spinoff's README and docs/migrations.md. Don't add other gems
-  to app code: they won't compile natively.
-- Keep every `require` literal. A new migration is a new numbered file in
-  db/migrations/ plus a `require_relative` line in db/migrations.rb. Never edit a
-  migration that has run; add the next number instead.
-- Errors are JSON with an `error` key and an explicit status: 404 not_found, 409 for
-  a conflict, 422 invalid with `fields`. For "must be unique", add a unique index
-  (`schema.add_index(:items, :sku, unique: true)`, or `t.index ..., unique: true` in
-  `create_table`) and turn `rescue Spinoff::UniqueConstraintViolation` around the insert
-  into a 409. The index settles races; don't check first and insert after.
-- A unique index allows any number of NULLs, so rows made before a new unique column
-  existed can keep NULL there.
+The guides for the installed version are on this machine: `$(bundle show spin-road)/docs/`, and
+`$(bundle show spin-off)/README.md` for the database. Read the one you need instead of guessing an API.
+
+| To | Run or read |
+| --- | --- |
+| Add a table with routes and tests | `bundle exec road generate resource book title:string pages:integer` (`--html` for pages) |
+| Let people sign in | `bundle exec road generate authentication` |
+| Keep records private to their owner | `bundle exec road generate resource note title:string --access owner` |
+| Change a table | `bundle exec road generate migration add_isbn_to_books`, then fill in the new file |
+| Update the database | `bundle exec road db migrate` |
+| Start the app | `bundle exec road server` |
+| Write routes, forms and JSON | `docs/routing.md`, `docs/requests-and-responses.md`, and `docs/road-api.md` to look up a name |
+| Write a test | `docs/testing.md` |
+| Check your work | `bundle exec road verify --ruby-only` while you work, `bundle exec road verify` before you finish |
+
+**Generated routes are open to everyone** unless you pass `--access`. Accounts don't close the routes you already have:
+`docs/authentication.md` shows how.
+
+`road verify` names the file and the next step for whatever did not pass. The full output of a test is in
+`build/NAME_test-ruby.txt` and `build/NAME_test-native.txt`. `NOT RUN` is not a pass: without the compiler, run
+`bundle exec road setup` first.
+
+## Rules
+
+- Don't add gems to app code unless they compile natively. Keep every `require` literal.
+- Never edit a migration that has run: add the next one. Each is a numbered file in `db/migrations/` and a
+  `require_relative` line in `db/migrations.rb`. The generators write both.
+- Errors are JSON with an `error` key and an explicit status: 404 `not_found`, 409 for a conflict, 422 `invalid` with
+  `fields`.
+- For "must be unique", add a unique index (`schema.add_index :books, :isbn, unique: true`) and turn
+  `rescue Spinoff::UniqueConstraintViolation` around the insert into a 409. Don't check first and insert after: two
+  requests can race. The index allows any number of NULLs, so old rows can keep NULL.
 - To test an upgrade, migrate a throwaway database part way with
-  `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run
-  the rest. `Spinoff::Migrator.missing("db/migrations")` lists files the index forgot.
-- Before you finish, run `bundle exec road verify`. It checks the migrations, models and views
-  and runs the tests on both runtimes, and says what to do about each thing that did not pass.
-  `NOT RUN` is not a pass: without the compiler, run `bundle exec road setup` first.
-  While you work, `bundle exec road verify --ruby-only` is quicker.
+  `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run the rest.
