@@ -1,0 +1,273 @@
+an unknown kind: exit 2, nothing changed
+  road: --access is one of public, signed-in, owner (got "everyone")
+no kind: exit 2, nothing changed
+  road: --access is one of public, signed-in, owner (got nil)
+without accounts: exit 1, nothing changed
+  road: --access owner needs accounts: run road generate authentication first, then this again
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+a field called account_id: exit 1, nothing changed
+  road: account_id is the owner's column with --access owner: choose another name for the field
+dry run: exit 0, nothing changed
+  would create db/migrations/003_create_notes.rb
+  would create models/note.rb
+  would create routes/notes.rb
+  would create test/notes_test.rb
+  would update db/migrations.rb: require_relative "migrations/003_create_notes"
+  would update app.rb: mount "/notes", NotesRoutes
+owner, JSON: exit 0, files changed
+  create db/migrations/003_create_notes.rb
+  create models/note.rb
+  create routes/notes.rb
+  create test/notes_test.rb
+  update db/migrations.rb: require_relative "migrations/003_create_notes"
+  update app.rb: mount "/notes", NotesRoutes
+  next: road db migrate && road test
+owner, HTML: exit 0, files changed
+  create views/letters/
+  create db/migrations/004_create_letters.rb
+  create models/letter.rb
+  create routes/letters.rb
+  create test/letters_test.rb
+  create views/letters/form.erb
+  create views/letters/index.erb
+  create views/letters/show.erb
+  update db/migrations.rb: require_relative "migrations/004_create_letters"
+  update app.rb: mount "/letters", LettersRoutes
+  update views.rb
+  next: road db migrate && road test
+signed-in, JSON: exit 0, files changed
+  create db/migrations/005_create_plans.rb
+  create models/plan.rb
+  create routes/plans.rb
+  create test/plans_test.rb
+  update db/migrations.rb: require_relative "migrations/005_create_plans"
+  update app.rb: mount "/plans", PlansRoutes
+  next: road db migrate && road test
+signed-in, HTML: exit 0, files changed
+  create views/memos/
+  create db/migrations/006_create_memos.rb
+  create models/memo.rb
+  create routes/memos.rb
+  create test/memos_test.rb
+  create views/memos/form.erb
+  create views/memos/index.erb
+  create views/memos/show.erb
+  update db/migrations.rb: require_relative "migrations/006_create_memos"
+  update app.rb: mount "/memos", MemosRoutes
+  update views.rb
+  next: road db migrate && road test
+public, chosen: exit 0, files changed
+  create db/migrations/007_create_posters.rb
+  create models/poster.rb
+  create routes/posters.rb
+  create test/posters_test.rb
+  update db/migrations.rb: require_relative "migrations/007_create_posters"
+  update app.rb: mount "/posters", PostersRoutes
+  next: road db migrate && road test
+public, not chosen: exit 0, files changed
+  create db/migrations/008_create_leaflets.rb
+  create models/leaflet.rb
+  create routes/leaflets.rb
+  create test/leaflets_test.rb
+  update db/migrations.rb: require_relative "migrations/008_create_leaflets"
+  update app.rb: mount "/leaflets", LeafletsRoutes
+  note: /leaflets is open to everyone. --access owner or --access signed-in closes it
+  next: road db migrate && road test
+# create_notes: write the change below. The app applies it once, the next time its migrate
+# command runs (bundle exec ruby server.rb migrate, or the binary's migrate). Never edit a
+# migration that has run: add another. The operations: spin-off's docs/migrations.md.
+Spinoff.migration(3) do |schema|
+  schema.create_table(:notes) do |t|
+    t.primary_key :id
+    t.integer :account_id, null: false
+    t.string :title, null: false
+    t.integer :pages
+  end
+  schema.add_index :notes, :account_id
+end
+# Note: editable Spinoff::Model for the notes table.
+# Columns stay literal so CRuby and Spinel native builds share the same file.
+class Note < Spinoff::Model
+  PERMITTED = ["title", "pages"].freeze
+
+  def self.db = Inventory.db
+
+  table :notes
+  column :id, :integer
+  column :account_id, :integer, null: false # the owner, never taken from a request
+  column :title, :string, null: false
+  column :pages, :integer
+# NotesRoutes: editable JSON CRUD routes mounted at /notes.
+# People see and change their own records only. Others answer 404, as if they did not exist.
+class NotesRoutes < Road
+  same_origin_writes
+  before { halt 401, {error: "sign_in_required"} if Authentication.account.nil? }
+
+  def self.mine = Note.where(account_id: Authentication.account.id)
+
+  get "" do
+    page = mine.order(:id).page(page_number, per: 25)
+    link_pages page # the Link header says where the next page is
+    page.rows.map { |record| record.to_api }
+  end
+
+  get "/:id(int)" do |id|
+    record = mine.where(id: id).first
+    halt 404, {error: "not_found"} if record.nil?
+    record.to_api
+  end
+
+  post "" do
+    attrs, fields = Note.permit(json_body)
+    halt 422, {error: "invalid", fields: fields} unless fields.empty?
+    record = Note.new(attrs)
+    record.account_id = Authentication.account.id
+    halt 422, {error: "invalid", fields: Note.error_fields(record)} unless record.valid?
+    record.save
+    status 201
+    record.to_api
+  end
+
+  patch "/:id(int)" do |id|
+    record = mine.where(id: id).first
+    halt 404, {error: "not_found"} if record.nil?
+    attrs, fields = Note.permit(json_body, partial: true)
+    halt 422, {error: "invalid", fields: fields} unless fields.empty?
+    record.set(attrs)
+    halt 422, {error: "invalid", fields: Note.error_fields(record)} unless record.valid?
+    record.save
+    record.to_api
+  end
+
+  put "/:id(int)" do |id|
+    record = mine.where(id: id).first
+    halt 404, {error: "not_found"} if record.nil?
+    attrs, fields = Note.permit(json_body, partial: false)
+    halt 422, {error: "invalid", fields: fields} unless fields.empty?
+    record.set(attrs)
+    halt 422, {error: "invalid", fields: Note.error_fields(record)} unless record.valid?
+    record.save
+    record.to_api
+  end
+
+  delete "/:id(int)" do |id|
+    record = mine.where(id: id).first
+    halt 404, {error: "not_found"} if record.nil?
+    record.destroy
+    status 204
+    nil
+  end
+end
+# LettersRoutes: editable HTML CRUD routes mounted at /letters, refusing forms from other sites.
+# People see and change their own records only. Others answer 404, as if they did not exist.
+class LettersRoutes < Road
+  same_origin_writes
+  csrf_protection
+  before { Authentication.require_sign_in }
+
+  def self.mine = Letter.where(account_id: Authentication.account.id)
+
+  get "" do
+    page = mine.order(:id).page(page_number, per: 25)
+    previous_href = page_href(page.previous_page)
+    next_href = page_href(page.next_page)
+    # Bound outside the layout block: Spinel befde675d raises NameError on bare csrf_tag
+    # inside a nested block on a Road subclass when spinoff/model is also required.
+    tag = csrf_tag
+# PlansRoutes: editable JSON CRUD routes mounted at /plans.
+# For people who are signed in. All of them see and change every record.
+class PlansRoutes < Road
+  same_origin_writes
+  before { halt 401, {error: "sign_in_required"} if Authentication.account.nil? }
+
+  get "" do
+    page = Plan.order(:id).page(page_number, per: 25)
+    link_pages page # the Link header says where the next page is
+    page.rows.map { |record| record.to_api }
+  end
+
+views are compiled: exit 0, nothing changed
+  views.rb is current
+tests: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  ruby:   leaflets_test: all checks pass
+  ruby:   letters_test: all checks pass
+  ruby:   memos_test: all checks pass
+  ruby:   notes_test: all checks pass
+  ruby:   plans_test: all checks pass
+  ruby:   posters_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+notes
+ok   a visitor cannot read: [401, 401]
+ok   or write: 401
+ok   create: [201, false]
+ok   from another site: 422
+ok   a field that is not permitted: 422
+ok   list: 1
+ok   someone else's list: []
+ok   someone else cannot read it: 404
+ok   or change or delete it: [[404, 404, 404], true]
+ok   update: 200
+ok   replace: 200
+ok   delete: [204, 0]
+all checks pass
+letters
+ok   a visitor signs in first: [303, "/session/new?to=%2Fletters%2F1"]
+ok   and cannot write: [303, 0]
+ok   create: [303, "/letters/1"]
+ok   from another site: 422
+ok   a field that is not permitted: 422
+ok   list: true
+ok   someone else's list: false
+ok   someone else cannot read it: [404, 404]
+ok   or change or delete it: [[404, 404], true]
+ok   edit: 200
+ok   update: 303
+ok   delete: [303, 0]
+all checks pass
+plans
+ok   a visitor cannot read: [401, 401]
+ok   or write: 401
+ok   create: [201, false]
+ok   from another site: 422
+ok   a field that is not permitted: 422
+ok   list: 1
+ok   others who are signed in read it: 200
+ok   update: 200
+ok   replace: 200
+ok   delete: [204, 0]
+all checks pass
+memos
+ok   a visitor signs in first: [303, "/session/new?to=%2Fmemos%2F1"]
+ok   and cannot write: [303, 0]
+ok   create: [303, "/memos/1"]
+ok   from another site: 422
+ok   a field that is not permitted: 422
+ok   list: true
+ok   others who are signed in read it: 200
+ok   edit: 200
+ok   update: 303
+ok   delete: [303, 0]
+all checks pass

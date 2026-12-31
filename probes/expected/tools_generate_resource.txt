@@ -1,5 +1,5 @@
 help: exit 0, nothing changed
-  road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]
+  road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]
     In an app made by road new (run it in the app's directory): adds a numbered Spinoff
     migration, a Spinoff::Model under models/, mounted routes under routes/, and tests
     under test/ (run by road test on CRuby and natively), and mounts the routes in app.rb.
@@ -7,10 +7,12 @@ help: exit 0, nothing changed
     irregular names such as person --plural people). Supported types:
     string, text, integer, float, boolean, date, datetime, json (add :optional for nullable, for example summary:text:optional).
     --html generates HTML forms using Road views (views/ and views.rb) and CSRF protection
-    instead of JSON routes. --dry-run lists every change and writes nothing. Generated write
-    routes have no authorization: add an app filter before exposing them.
+    instead of JSON routes. --access says who may use the routes: public (everyone, the
+    default), signed-in, or owner (people see and change their own records only). The last
+    two need road generate authentication first. --dry-run lists every change and writes
+    nothing.
 missing name: exit 2, nothing changed
-  road: usage: road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]
+  road: usage: road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]
 bad name: exit 2, nothing changed
   road: a resource name is singular lowercase letters, digits and _, starting with a letter, up to 40 (got "Blog-Post")
 reserved name: exit 2, nothing changed
@@ -31,7 +33,7 @@ duplicate field: exit 2, nothing changed
   road: duplicate field name "title"
 unknown flag: exit 2, nothing changed
   road: unknown option --bogus
-  road: usage: road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]
+  road: usage: road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]
 plural missing value: exit 2, nothing changed
   road: --plural needs a plural name (for example --plural people)
 plural invalid: exit 2, nothing changed

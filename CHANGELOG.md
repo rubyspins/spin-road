@@ -16,6 +16,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - Views can be Haml or Slim files beside the ERB ones, with the [spin-weave](https://github.com/rubyspins/spin-weave) gem in the Gemfile. `road views` compiles them all into `views.rb`, and the native binary needs neither gem. `road server` recompiles them when you save.
 - `road generate email-confirmation` emails new accounts a link that confirms their address, and `EmailConfirmation.require_confirmed` closes pages until they do. [Confirmed addresses](docs/authentication.md#confirmed-addresses) shows it.
 - `road generate two-factor` lets people protect their account with codes from an authenticator app, and gives them recovery codes. [Two-factor sign-in](docs/authentication.md#two-factor-sign-in) shows it.
+- `road generate resource` takes `--access signed-in`, or `--access owner` so that people see and change their own records only. Without it, routes are open to everyone, as before. [Who may use it](docs/road-cli.md#road-generate-resource) lists the choices.
 
 ### Fixed
 

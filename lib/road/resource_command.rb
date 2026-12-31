@@ -8,6 +8,7 @@ require "json"
 require_relative "app_file"
 require_relative "file_batch"
 require_relative "migration_plan"
+require_relative "resource_access"
 require_relative "resource_field"
 require_relative "resource_templates"
 require_relative "template"
@@ -33,7 +34,7 @@ class Road
 
     def self.help(program = "road generate resource")
       <<~TEXT
-        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]
+        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]
           In an app made by road new (run it in the app's directory): adds a numbered Spinoff
           migration, a Spinoff::Model under models/, mounted routes under routes/, and tests
           under test/ (run by road test on CRuby and natively), and mounts the routes in app.rb.
@@ -41,8 +42,10 @@ class Road
           irregular names such as person --plural people). Supported types:
           #{ResourceField::TYPES.join(", ")} (add :optional for nullable, for example summary:text:optional).
           --html generates HTML forms using Road views (views/ and views.rb) and CSRF protection
-          instead of JSON routes. --dry-run lists every change and writes nothing. Generated write
-          routes have no authorization: add an app filter before exposing them.
+          instead of JSON routes. --access says who may use the routes: public (everyone, the
+          default), signed-in, or owner (people see and change their own records only). The last
+          two need road generate authentication first. --dry-run lists every change and writes
+          nothing.
       TEXT
     end
 
@@ -59,6 +62,7 @@ class Road
       dry = false
       html = false
       plural = nil
+      access = nil
       positional = []
       args = argv.dup
       until args.empty?
@@ -77,6 +81,12 @@ class Road
           end
         when /\A--plural=(.*)\z/
           plural = Regexp.last_match(1)
+        when "--access", /\A--access=/
+          access = arg.include?("=") ? arg.split("=", 2).last : args.shift
+          unless ResourceAccess::KINDS.include?(access)
+            err.puts "road: --access is one of #{ResourceAccess::KINDS.join(", ")} (got #{access.inspect})"
+            return 2
+          end
         when /\A-/
           err.puts "road: unknown option #{arg}"
           err.puts "road: usage: #{help(program).lines.first.strip}"
@@ -115,10 +125,10 @@ class Road
         return 2
       end
 
-      generate(name, fields, plural:, html:, dry:, out:, err:)
+      generate(name, fields, plural:, html:, access:, dry:, out:, err:)
     end
 
-    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil)
+    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil, access: nil)
       dir = File.join("db", "migrations")
       index = File.join("db", "migrations.rb")
       app_path = "app.rb"
@@ -131,25 +141,26 @@ class Road
         file.flock(File::LOCK_EX)
         return refuse(err, "#{index} changed during generation: retry the command") unless File.identical?(file, index)
 
-        plan_and_write(name, fields, plural:, html:, dry:, dir:, index:,
+        plan_and_write(name, fields, plural:, html:, access:, dry:, dir:, index:,
           index_text: file.read, app_path:, out:, err:)
       end
     rescue SystemCallError, IOError => e
       refuse(err, "cannot inspect app files (#{e.message}): check directory permissions")
     end
 
-    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, plural: nil)
+    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, plural: nil, access: nil)
       plural ||= pluralize(name)
       model_class = camel(name)
       routes_class = "#{camel(plural)}Routes"
       migration_name = "create_#{plural}"
+      access = ResourceAccess.new(access, model_class, plural, html:)
 
       plan, problem = MigrationPlan.make(migration_name, index_text, dir:, index:)
       return refuse(err, problem) if problem
 
       app_text = File.read(app_path, encoding: "UTF-8")
       app, problem = AppFile.read(app_text)
-      problem ||= conflict(app, name:, plural:, model_class:, routes_class:)
+      problem ||= conflict(app, name:, plural:, model_class:, routes_class:) || access.problem(app, fields)
       return refuse(err, problem) if problem
 
       app_info = app.names
@@ -167,17 +178,18 @@ class Road
       end
 
       creates = []
-      creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields)]
-      creates << [model_path, ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:)]
-      creates << [routes_path,
-                  if html
-                    ResourceTemplates.render_html_routes(routes_class, model_class, plural,
-                      fields)
-                  else
-                    ResourceTemplates.render_json_routes(routes_class, model_class, plural)
-                  end]
+      creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields, access)]
+      creates << [model_path, access.model(ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:))]
+      routes = if html
+                 ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields)
+               else
+                 ResourceTemplates.render_json_routes(routes_class, model_class, plural)
+               end
+      creates << [routes_path, access.routes(routes)]
       creates << [test_path,
-                  if html
+                  if !access.public?
+                    access.test(app, fields)
+                  elsif html
                     ResourceTemplates.render_html_test(model_class, plural, app_info,
                       fields)
                   else
@@ -237,6 +249,8 @@ class Road
         return refuse(err, "could not write resource (#{e.message}); nothing changed. Check file permissions, then run this again")
       end
       report.call("create", "update")
+      note = access.note(app)
+      out.puts note if note
       out.puts "next: road db migrate && road test"
       0
     end

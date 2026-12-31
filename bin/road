@@ -4,7 +4,7 @@
 #
 #   road new NAME [--path DIR] [--dry-run]    a new app from the starter, in DIR/NAME
 #   road generate migration NAME [--dry-run]  the next db/migrations/NNN_NAME.rb, listed in db/migrations.rb
-#   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]  migration, model, routes and tests
+#   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]  migration, model, routes and tests
 #   road generate password-reset [--dry-run]  a page to choose a new password through an emailed link
 #   road generate email-confirmation [--dry-run]  a link that confirms the address of an account
 #   road generate two-factor [--dry-run]      codes from an authenticator app after the password
