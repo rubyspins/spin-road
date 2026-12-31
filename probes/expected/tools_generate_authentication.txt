@@ -31,7 +31,7 @@ dry run: exit 0, nothing changed
   would update server.rb
   would update app.rb
 unwritable directory rolls back: exit 1, nothing changed
-  road: could not write authentication (Permission denied @ rb_sysopen - models/account.rb); nothing changed. Check file permissions, then run this again
+  road: could not write the files (Permission denied @ rb_sysopen - models/account.rb); nothing changed. Check file permissions, then run this again
 generate: exit 0, files changed
   create routes/
   create views/
