@@ -105,6 +105,11 @@ echo "== 2. road doctor"
 grep -q "^  remote: $REGISTRY/\$" "$APP/Gemfile.lock" || fail "Gemfile.lock does not name the --source gem server"
 grep -q "^    spin-road ($ROAD_VERSION)\$" "$APP/Gemfile.lock" || fail "Gemfile.lock does not lock road $ROAD_VERSION"
 echo "  generated Gemfile resolves road $ROAD_VERSION from the --source gem server"
+ROAD_GUIDES=$(cd "$APP" && BUNDLE_APP_CONFIG="$APP/.bundle" bundle show spin-road)
+for guide in $(grep -o 'docs/[a-z-]*\.md' "$APP/AGENTS.md" | sort -u); do
+  [ -s "$ROAD_GUIDES/$guide" ] || fail "AGENTS.md names $guide, which the installed gem lacks"
+done
+echo "  AGENTS.md names only guides in the installed gem"
 road_in_app doctor | tee "$WORK/doctor.txt" | sed 's/^/    /'
 grep -q '^doctor: all checks pass$' "$WORK/doctor.txt" || fail "road doctor found something missing"
 if grep -qF "$SPINEL_ROOT" "$WORK/doctor.txt"; then fail "road doctor printed SPINEL_ROOT's value"; fi

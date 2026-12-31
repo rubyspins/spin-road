@@ -19,6 +19,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate resource` takes `--access signed-in`, or `--access owner` so that people see and change their own records only. Without it, routes are open to everyone, as before. [Who may use it](docs/road-cli.md#road-generate-resource) lists the choices.
 - `road verify` checks a whole app in one run: gems, migrations, models, generated files, frontend, and the tests on Ruby and natively. It says what to do about each thing that did not pass, and a check that did not run never counts as a pass. `--json` prints it for scripts and agents. [road verify](docs/road-cli.md#road-verify) explains it.
 - `road emails` shows every email an app sends, without sending any. [Look at the emails](docs/authentication.md#look-at-the-emails) says how to add your own.
+- The gem contains its guides, in `docs/`, so people and agents can read the ones for the installed version offline. The `AGENTS.md` of a new app says which to read and which command to run for each task. Apps you already have keep theirs.
 
 ### Fixed
 

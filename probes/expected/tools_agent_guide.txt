@@ -1,0 +1,135 @@
+guides named: 5, missing from the gem: []
+guides in the gem: README authentication caching coming-from-sinatra-or-roda contract deploy-many-apps getting-started guide live-pages operations pagination requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
+packaged guides that do not exist: []
+generate resource book title:string pages:integer: exit 0, files changed
+  create models/
+  create routes/
+  create db/migrations/002_create_books.rb
+  create models/book.rb
+  create routes/books.rb
+  create test/books_test.rb
+  update db/migrations.rb: require_relative "migrations/002_create_books"
+  update app.rb: mount "/books", BooksRoutes
+  next: road db migrate && road test
+generate authentication: exit 0, files changed
+  create views/
+  create views/authentication/
+  create db/migrations/003_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+generate resource note title:string --access owner: exit 0, files changed
+  create db/migrations/004_create_notes.rb
+  create models/note.rb
+  create routes/notes.rb
+  create test/notes_test.rb
+  update db/migrations.rb: require_relative "migrations/004_create_notes"
+  update app.rb: mount "/notes", NotesRoutes
+  next: road db migrate && road test
+generate migration add_isbn_to_books: exit 0, files changed
+  create db/migrations/005_add_isbn_to_books.rb
+  add to db/migrations.rb: require_relative "migrations/005_add_isbn_to_books"
+db migrate: exit 0, nothing changed
+  inventory: <tmp>/app.sqlite3 at schema version 5
+help server: exit 0, nothing changed
+  road server [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS] [--check-native]
+    Starts an already prepared Road app in the foreground on CRuby (default ENTRY:
+    server.rb, else config.ru). Reports the listening URL only after the server accepts
+    connections. Restarts on .rb, .json and view changes unless --no-reload is given, and
+    keeps the previous working server running when an edited Ruby file has a syntax
+    error. For projects opted into a frontend (road.frontend.json), supervises the
+    local frontend dev server alongside Road on one loopback URL. Does not install
+    gems, install frontend packages, or run migrations. With --check-native, reports
+    background builds using an already prepared pinned Spinel. Combine with
+    --no-reload to check at startup only. Repeat --gem NAME and -I DIR to add
+    search paths to the native build.
+verify --ruby-only: exit 0, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       ok        4 of 4 test files ran
+  native     skipped   left out by --ruby-only
+  verify: all checks pass on Ruby. The native tests were left out
+help verify: exit 0, nothing changed
+  road verify [--ruby-only] [--json] [--timeout SECONDS]
+    In an app made by road new: checks its gems, migrations, models, generated files and
+    frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
+    OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
+    and changes nothing outside build/. Migrations run on a temporary database.
+    --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
+    is for each stage (default: 1800). Exits 0 when every stage that is needed
+    passed, 1 when one failed, 3 when none failed but one did not run, and 2 for wrong
+    arguments.
+help setup: exit 0, nothing changed
+  road setup [--dry-run]
+    Installs the pinned Spinel compiler (<commit>) from https://github.com/rubyspins/spinel.git
+    into the user cache (${XDG_CACHE_HOME:-~/.cache}/spin-road/spinel/<platform>-<arch>-<rev>),
+    verifies the checked-out commit before building, smoke-compiles a tiny program, and
+    publishes atomically. Leaves PATH and shell files untouched. If SPINEL_ROOT is set,
+    it takes precedence (a mismatched SPINEL_ROOT fails without modifying that checkout).
+    --dry-run works offline, checks tools and prints the plan without writing anything.
+road new bookstore: exit 0, files changed
+  create <tmp>/bookstore
+    Gemfile
+    .gitignore
+    AGENTS.md
+    README.md
+    app.rb
+    config.ru
+    server.rb
+    db/migrations.rb
+    db/migrations/001_create_items.rb
+    test/app_test.rb
+    bin/check
+  next: cd <tmp>/bookstore && road spin-up
+  the same guide: true
+road new tea_shop: exit 0, files changed
+  create <tmp>/tea_shop
+    Gemfile
+    .gitignore
+    AGENTS.md
+    README.md
+    app.rb
+    config.ru
+    server.rb
+    db/migrations.rb
+    db/migrations/001_create_items.rb
+    test/app_test.rb
+    bin/check
+  next: cd <tmp>/tea_shop && road spin-up
+  the same guide: true
+with a guide of its own: exit 0, files changed
+  create views/password_reset/
+  create db/migrations/006_create_password_resets.rb
+  create jobs.rb
+  create mailer.rb
+  create password_reset.rb
+  create routes/password_reset.rb
+  create test/password_reset_test.rb
+  create views/password_reset/edit.erb
+  create views/password_reset/new.erb
+  update views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update .gitignore
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-jobs --gem spin-mail
+  my guide: My own rules
