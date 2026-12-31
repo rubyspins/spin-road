@@ -260,25 +260,7 @@ class Road
     def test
       <<~RUBY
         # Forgotten passwords: runs on CRuby and as a native binary via bin/check.
-        require_relative "../app"
-        require "road/testing"
-
-        APP = #{@app.app_class}
-        $failures = 0
-
-        def check(label, actual, expected)
-          ok = actual == expected
-          $failures += 1 unless ok
-          puts "\#{ok ? "ok  " : "FAIL"} \#{label}: \#{actual}\#{ok ? "" : " (expected \#{expected})"}"
-        end
-
-        #{AuthenticationTemplates::BROWSER}
-        path = "build/password_reset_test.sqlite3" # never the app's own database, which this would delete
-        Dir.mkdir("build") unless Dir.exist?("build")
-        [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
-        #{@app.app_module}.path = path
-        #{@app.app_module}.migrate
-        Road::Password.use(:pbkdf2, iterations: 1000) # quick digests, in this test only
+        #{AuthenticationTemplates.test_setup(@app, "password_reset")}
 
         # The link in the newest email, after sending what waits.
         def link(outbox)

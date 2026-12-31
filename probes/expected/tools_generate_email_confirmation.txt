@@ -1,0 +1,164 @@
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+without email: exit 1, nothing changed
+  road: the app sends no email yet: run road generate password-reset first
+email: exit 0, files changed
+  create views/password_reset/
+  create db/migrations/003_create_password_resets.rb
+  create jobs.rb
+  create mailer.rb
+  create password_reset.rb
+  create routes/password_reset.rb
+  create test/password_reset_test.rb
+  create views/password_reset/edit.erb
+  create views/password_reset/new.erb
+  update views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update .gitignore
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-jobs --gem spin-mail
+dry run: exit 0, nothing changed
+  would create views/email_confirmation/
+  would create db/migrations/004_create_email_confirmations.rb
+  would create email_confirmation.rb
+  would create routes/email_confirmation.rb
+  would create test/email_confirmation_test.rb
+  would create views/email_confirmation/edit.erb
+  would create views/email_confirmation/new.erb
+  would update views/authentication/account.erb
+  would update views.rb
+  would update db/migrations.rb
+  would update jobs.rb
+  would update routes/sign_up.rb
+  would update app.rb
+generate: exit 0, files changed
+  create views/email_confirmation/
+  create db/migrations/004_create_email_confirmations.rb
+  create email_confirmation.rb
+  create routes/email_confirmation.rb
+  create test/email_confirmation_test.rb
+  create views/email_confirmation/edit.erb
+  create views/email_confirmation/new.erb
+  update views/authentication/account.erb
+  update views.rb
+  update db/migrations.rb
+  update jobs.rb
+  update routes/sign_up.rb
+  update app.rb
+  next: road db migrate && road test
+  def self.registry
+    SpinJobs::Registry.new.register(PasswordReset::HANDLER, PasswordReset::Email.new)
+      .register(EmailConfirmation::HANDLER, EmailConfirmation::Email.new)
+  end
+    if errors.empty?
+      account = Account.where(email: email.strip).first
+      Authentication.sign_in(account)
+      EmailConfirmation.ask(account)
+      redirect "/account", 303
+    else
+<p><a href="/email-confirmation">Confirm your email address</a></p>
+again: exit 1, nothing changed
+  road: app.rb has email confirmation already (it requires email_confirmation)
+views are compiled: exit 0, nothing changed
+  views.rb is current
+tests: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  ruby:   email_confirmation_test: all checks pass
+  ruby:   password_reset_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+ok   a new account is not confirmed: false
+ok   ask for a link: 200
+ok   one email, to the account: ["ada@example.com"]
+ok   the database has no usable link: false
+ok   a visitor signs in first: [303, true]
+ok   the link is no use to another account: [404, 404]
+ok   opening it changes nothing: [200, "no-referrer", false]
+ok   a form from another site: [422, false]
+ok   confirm: [303, true]
+ok   the page says so: true
+ok   a link works once: 404
+ok   a new address is not confirmed: false
+ok   its link goes there: ada@example.org
+ok   a link for an older address: [404, false]
+ok   an expired link: 404
+ok   an inbox cannot be flooded: [200, 200, 200, 429]
+all checks pass
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+email: exit 0, files changed
+  create views/password_reset/
+  create db/migrations/003_create_password_resets.rb
+  create jobs.rb
+  create mailer.rb
+  create password_reset.rb
+  create routes/password_reset.rb
+  create test/password_reset_test.rb
+  create views/password_reset/edit.erb
+  create views/password_reset/new.erb
+  update views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update .gitignore
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-jobs --gem spin-mail
+a registry of another shape: exit 1, nothing changed
+  road: jobs.rb has no line that starts with SpinJobs::Registry.new to add the new job to
+generate: exit 0, files changed
+  create views/email_confirmation/
+  create db/migrations/004_create_email_confirmations.rb
+  create email_confirmation.rb
+  create routes/email_confirmation.rb
+  create test/email_confirmation_test.rb
+  create views/email_confirmation/edit.erb
+  create views/email_confirmation/new.erb
+  update views.rb
+  update db/migrations.rb
+  update jobs.rb
+  update app.rb
+  next: road db migrate && road test. Call EmailConfirmation.ask(account) where you create accounts. Link to /email-confirmation from your account page

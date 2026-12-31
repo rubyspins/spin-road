@@ -15,6 +15,7 @@ Road version the app asks for.
 | [`road generate resource`](#road-generate-resource) | Writes a table, a model, routes, pages and tests |
 | [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
 | [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
+| [`road generate email-confirmation`](#road-generate-email-confirmation) | Confirms the address of an account by email |
 | [`road generate migration`](#road-generate-migration) | Starts a database change |
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the views |
@@ -134,6 +135,15 @@ bundle exec road generate password-reset
 
 For an app with accounts: adds a "Forgot your password?" page, the emails it sends, and tests. It adds the `spin-jobs` and
 `spin-mail` gems to the `Gemfile`. [Forgotten passwords](authentication.md#forgotten-passwords) shows how to set up email.
+
+## road generate email-confirmation
+
+```sh
+bundle exec road generate email-confirmation
+```
+
+For an app with password resets, which set up its email: sends a link after sign-up, and adds a page that confirms the
+address, with tests. See [Confirmed addresses](authentication.md#confirmed-addresses).
 
 ## road generate migration
 

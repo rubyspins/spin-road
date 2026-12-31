@@ -60,6 +60,24 @@ bundle exec road build server.rb -o build/shop --gem spin-jobs --gem spin-mail
 
 To send other email from your app, call `Mailer.deliver` in `mailer.rb`.
 
+## Confirmed addresses
+
+```sh
+bundle exec road generate email-confirmation
+bundle exec road db migrate
+```
+
+Run this after `road generate password-reset`, which sets up email. New accounts then get a link that confirms their address.
+It works for 24 hours, for people who are signed in to that account. An account whose address changes has to confirm the new
+one: call `EmailConfirmation.ask(account)` there.
+
+Nothing is closed to people who have not confirmed, and accounts you already have count as not confirmed. To close pages to
+them, use this in `app.rb`:
+
+```ruby
+before("/orders") { EmailConfirmation.require_confirmed }
+```
+
 ## Close your pages
 
 **The pages you already have stay open to everyone.** Only `/account` asks for a sign-in, because Road can't know which of
