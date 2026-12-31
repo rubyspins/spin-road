@@ -113,6 +113,7 @@ class Road
         when "==", "="
           opens = nesting(code)
           opening, closing = output_call(kind, code, opens.positive?)
+          closing = "\n  #{closing}" if comment?(code) && !opens.positive? # which would comment it out
           body << "  #{out} << #{opening}#{code}#{closing unless opens.positive?}"
           if opens.positive?
             blocks << OutputBlock.new(out, "__out#{buffers += 1}", closing, depth)
@@ -150,6 +151,9 @@ class Road
 
     # The names of the Ruby keywords in code, which need not be complete: an <% if x %> is not.
     def self.keywords(code) = Prism.lex(code).value.filter_map { |token, _| token.type[/\AKEYWORD_(.+)/, 1] }
+
+    # True for `<%= name # why %>`.
+    def self.comment?(code) = Prism.lex(code).value.any? { |token, _| token.type == :COMMENT }
 
     # What goes before and after an output tag's code. A modifier (`"new" if admin`) and a call
     # with a do block are arguments only inside their own parentheses.

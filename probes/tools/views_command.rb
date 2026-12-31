@@ -73,6 +73,10 @@ Dir.mktmpdir do |base|
   puts "invalid template wrote nothing: #{sha(File.join(app, "views.rb")) == before}"
   File.delete(File.join(app, "views/broken.erb"))
 
+  File.write(File.join(app, "views/comment.erb"), "<%# locals: (name:) %>\n<p><%= name # why %></p>\n")
+  show "a Ruby comment in an output tag", road(app)
+  File.delete(File.join(app, "views/comment.erb"))
+
   File.binwrite(File.join(app, "views.rb"), "\xff".b)
   show "corrupt output", road(app, "--check")
   raise "check changed output" unless File.binread(File.join(app, "views.rb")) == "\xff".b

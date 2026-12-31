@@ -29,6 +29,8 @@ check a missing file: exit 1
 invalid template: exit 1
   road views: broken.erb: the template is not valid Ruby (...)
 invalid template wrote nothing: true
+a Ruby comment in an output tag: exit 0
+  views/**/*.erb -> views.rb
 corrupt output: exit 1
   road views: views.rb is stale (invalid UTF-8): run road views
 no templates: exit 1

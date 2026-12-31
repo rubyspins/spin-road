@@ -31,7 +31,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Fixed
 
 - `road paths` takes the app that mounts the others, instead of asking for `--app` when a mounted app has named routes too.
-- A view can write `<%= "new" if admin %>`. `road views` refused a modifier in an output tag.
+- A view can write `<%= "new" if admin %>`. `road views` refused a modifier, and a Ruby comment, in an output tag.
 
 ## [0.18.2] - 2026-12-31
 
