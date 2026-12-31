@@ -2,24 +2,24 @@ GET /boom: boom (ArgumentError)
 GET /boom: plain boom (RuntimeError)
 GET /boom: first (RuntimeError)
 GET /boom: error handler: second (RuntimeError)
-root: HTTP/1.1 200 OK [x-trace: b1,a1 | content-type: text/plain | content-length: 4] home
-admin denied: HTTP/1.1 401 Unauthorized [x-trace: b1,a1,a-admin | content-type: text/plain | content-length: 13] Sign in first
-admin denied deep: HTTP/1.1 401 Unauthorized [x-trace: b1,a1,a-admin | content-type: text/plain | content-length: 13] Sign in first
-admin allowed: HTTP/1.1 200 OK [x-trace: b1,a1,a-admin | content-type: text/html; charset=utf-8 | content-length: 12] <b>stats</b>
-prefix is a segment: HTTP/1.1 200 OK [x-trace: b1,a1 | content-type: text/plain | content-length: 16] not under /admin
-halt 204: HTTP/1.1 204 No Content [x-trace: b1,route,a1] 
-halt 409: HTTP/1.1 409 Conflict [x-trace: b1,route,a1 | content-length: 0] 
-halt keeps content type: HTTP/1.1 403 Forbidden [x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 9] <p>no</p>
-redirect: HTTP/1.1 302 Found [x-trace: b1,a1 | location: /there | content-length: 0] 
-redirect 303: HTTP/1.1 303 See Other [x-trace: b1,a1 | location: /there | content-length: 0] 
-not_found!: HTTP/1.1 404 Not Found [x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 28] <h1>Nothing at /posts/2</h1>
-found: HTTP/1.1 200 OK [x-trace: b1,a1 | content-type: text/plain | content-length: 6] post 1
-unmatched path: HTTP/1.1 404 Not Found [x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 35] <h1>Nothing at /nope/&lt;x&gt;</h1>
-405 keeps default: HTTP/1.1 405 Method Not Allowed [x-trace: b1,a1 | allow: GET | content-length: 0] 
-error handler: HTTP/1.1 503 Service Unavailable [content-type: text/plain | x-trace: ,a1 | content-length: 11] Sorry: boom
-halt is not a StandardError: HTTP/1.1 202 Accepted [x-trace: b1,a1 | content-type: text/plain | content-length: 31] halt passes through rescue => e
-plain error: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 21] Internal Server Error
-plain 404: HTTP/1.1 404 Not Found [content-length: 0] 
-plain halt: HTTP/1.1 418 I'm a teapot [content-length: 0] 
-error handler raises: HTTP/1.1 500 Internal Server Error [content-type: text/plain | content-length: 21] Internal Server Error
-not_found handler halts into itself: HTTP/1.1 404 Not Found [content-length: 0] 
+root: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/plain | content-length: 4] home
+admin denied: HTTP/1.1 401 Unauthorized [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1,a-admin | content-type: text/plain | content-length: 13] Sign in first
+admin denied deep: HTTP/1.1 401 Unauthorized [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1,a-admin | content-type: text/plain | content-length: 13] Sign in first
+admin allowed: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1,a-admin | content-type: text/html; charset=utf-8 | content-length: 12] <b>stats</b>
+prefix is a segment: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/plain | content-length: 16] not under /admin
+halt 204: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,route,a1] 
+halt 409: HTTP/1.1 409 Conflict [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,route,a1 | content-length: 0] 
+halt keeps content type: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 9] <p>no</p>
+redirect: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | location: /there | content-length: 0] 
+redirect 303: HTTP/1.1 303 See Other [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | location: /there | content-length: 0] 
+not_found!: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 28] <h1>Nothing at /posts/2</h1>
+found: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/plain | content-length: 6] post 1
+unmatched path: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/html; charset=utf-8 | content-length: 35] <h1>Nothing at /nope/&lt;x&gt;</h1>
+405 keeps default: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | allow: GET | content-length: 0] 
+error handler: HTTP/1.1 503 Service Unavailable [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | x-trace: ,a1 | content-length: 11] Sorry: boom
+halt is not a StandardError: HTTP/1.1 202 Accepted [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: b1,a1 | content-type: text/plain | content-length: 31] halt passes through rescue => e
+plain error: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+plain 404: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+plain halt: HTTP/1.1 418 I'm a teapot [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+error handler raises: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+not_found handler halts into itself: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 

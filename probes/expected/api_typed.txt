@@ -1,14 +1,14 @@
-int: HTTP/1.1 200 OK [content-type: text/plain | content-length: 27] item 42 (Integer) params=41
-leading zeros: HTTP/1.1 200 OK [content-type: text/plain | content-length: 27] item 8 (Integer) params=007
-static wins over int: HTTP/1.1 200 OK [content-type: text/plain | content-length: 13] new item form
-not digits falls to :slug: HTTP/1.1 200 OK [content-type: text/plain | content-length: 16] item by slug abc
-negative falls to :slug: HTTP/1.1 200 OK [content-type: text/plain | content-length: 15] item by slug -3
-19 digits falls to :slug: HTTP/1.1 200 OK [content-type: text/plain | content-length: 32] item by slug 1234567890123456789
-18 digits: HTTP/1.1 200 OK [content-type: text/plain | content-length: 59] item 123456789012345679 (Integer) params=123456789012345678
-two ints: HTTP/1.1 200 OK [content-type: text/plain | content-length: 19] user 3 post 4 sum 7
-second not int: HTTP/1.1 404 Not Found [content-length: 0] 
-typed on and filter: HTTP/1.1 200 OK [x-trace: order | content-type: text/plain | content-length: 8] order 42
-typed on miss: HTTP/1.1 404 Not Found [content-length: 0] 
-no fallback 404: HTTP/1.1 404 Not Found [content-length: 0] 
-empty segment: HTTP/1.1 404 Not Found [content-length: 0] 
+int: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] item 42 (Integer) params=41
+leading zeros: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] item 8 (Integer) params=007
+static wins over int: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 13] new item form
+not digits falls to :slug: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 16] item by slug abc
+negative falls to :slug: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] item by slug -3
+19 digits falls to :slug: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 32] item by slug 1234567890123456789
+18 digits: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 59] item 123456789012345679 (Integer) params=123456789012345678
+two ints: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 19] user 3 post 4 sum 7
+second not int: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+typed on and filter: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: order | content-type: text/plain | content-length: 8] order 42
+typed on miss: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+no fallback 404: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+empty segment: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
 digits: false true false true

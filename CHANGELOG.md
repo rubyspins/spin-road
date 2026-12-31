@@ -16,6 +16,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Changed
 
+- Every response carries `x-frame-options: SAMEORIGIN` and `x-content-type-options: nosniff`, so apps no longer set them by hand. `default_headers` replaces them, and a `nil` value removes one.
+- **Upgrading:** an app that other sites show in a frame needs `default_headers "x-frame-options" => nil`.
 - `road generate resource` shows 25 records a page, with Previous and Next links, or a `Link` header in JSON. It loaded the whole table before.
 - `road/sqlite` supports spin-off 0.17: move to `gem "spin-off", "~> 0.17.0"`. `road new` asks for it.
 

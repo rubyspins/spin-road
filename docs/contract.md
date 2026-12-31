@@ -50,7 +50,7 @@ supported.
 | `before`/`after` with an optional prefix; `not_found`; `error { \|e\| }`; `halt`; `redirect`; `not_found!` | [api/hooks](../probes/api/hooks.rb) |
 | `Road::Halt < Exception` (`rescue => e` does not catch it) | [api/hooks](../probes/api/hooks.rb) |
 | A route that returns a Hash or Array is sent as JSON | [api/returns](../probes/api/returns.rb) |
-| `default_headers` | [api/default_headers](../probes/api/default_headers.rb) |
+| `default_headers`, with `x-frame-options: SAMEORIGIN` and `x-content-type-options: nosniff` unless changed or removed with `nil` | [api/default_headers](../probes/api/default_headers.rb) |
 | `content_security_policy` | [api/content_security_policy](../probes/api/content_security_policy.rb) |
 | `method_override`: opt-in `POST` form (`application/x-www-form-urlencoded` or `multipart/form-data`) `_method` rewrite to `PUT`, `PATCH` or `DELETE` before filters, logs and `request_method`; widens pre-read `body_limit` across candidate methods and enforces the final route's limit (413) | [api/method_override](../probes/api/method_override.rb), [rack/method_override](../probes/rack/method_override.rb) |
 | `log_requests` line format | [api/request_log](../probes/api/request_log.rb) |

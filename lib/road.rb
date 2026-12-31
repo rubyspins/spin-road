@@ -1722,7 +1722,8 @@ class Road
       @events_last_id = nil
       @upgrade_to = nil
       @upgrade_protocol = nil
-      @default_headers = {} # lowercase name => value, set on every response first
+      # lowercase name => value, set on every response first
+      @default_headers = { "x-frame-options" => "SAMEORIGIN", "x-content-type-options" => "nosniff" }
       @log_requests = false
       @clock = nil # a block returning seconds as a Float; nil means the monotonic clock
       @observer = nil
@@ -3018,14 +3019,21 @@ class Road
     def after(prefix = "", &action) = router.after << Filter.new(scoped(prefix), action)
     def not_found(&action) = router.not_found << action
 
-    # Headers every response starts with, 404, 405 and 500 included:
-    #   default_headers "x-frame-options" => "DENY", "x-content-type-options" => "nosniff"
+    # Headers every response starts with, 404, 405 and 500 included. Road sets two itself:
+    # x-frame-options: SAMEORIGIN and x-content-type-options: nosniff.
+    #   default_headers "x-frame-options" => "DENY", "referrer-policy" => "same-origin"
     # A route, filter or handler may overwrite or delete them. Calling it again adds to
-    # (or replaces) earlier ones. A mounted app's default_headers are not used.
+    # (or replaces) earlier ones, and nil removes one: "x-frame-options" => nil.
+    # A mounted app's default_headers are not used.
     def default_headers(headers)
       defaults = router.default_headers
       headers.each do |name, value|
-        defaults[Response.header_safe(name).downcase] = Response.header_safe(value.to_s)
+        key = Response.header_safe(name).downcase
+        if value.nil?
+          defaults.delete(key)
+        else
+          defaults[key] = Response.header_safe(value.to_s)
+        end
       end
       nil
     end

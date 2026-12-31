@@ -35,6 +35,21 @@ class DefaultsApp < Road
   end
 end
 
+# Sets nothing: Road's own two.
+class PlainApp < Road
+  get "/" do
+    text "plain"
+  end
+end
+
+class RemovedApp < Road
+  default_headers "X-Frame-Options" => nil, "x-never-set" => nil
+
+  get "/" do
+    text "embeddable"
+  end
+end
+
 class HandledApp < Road
   default_headers "x-frame-options" => "DENY"
 
@@ -62,6 +77,9 @@ show(DefaultsApp, "POST / (405)", "POST", "/")
 show(DefaultsApp, "GET /boom (500 restores defaults)", "GET", "/boom")
 show(DefaultsApp, "GET /halt (403)", "GET", "/halt")
 show(DefaultsApp, "GET /gone (not_found!)", "GET", "/gone")
+show(PlainApp, "GET / (Road's own)", "GET", "/")
+show(PlainApp, "GET /missing (Road's own on a 404)", "GET", "/missing")
+show(RemovedApp, "GET / (nil removes one)", "GET", "/")
 show(HandledApp, "GET /boom (error handler)", "GET", "/boom")
 show(HandledApp, "GET /nope (not_found handler)", "GET", "/nope")
 status, headers, _parts = DefaultsApp.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/missing", "QUERY_STRING" => "" })

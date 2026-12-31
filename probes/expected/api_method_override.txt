@@ -1,40 +1,40 @@
-default off: HTTP/1.1 405 Method Not Allowed [allow: DELETE | content-length: 0] 
+default off: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: DELETE | content-length: 0] 
 PUT /items/1 200 1.000ms
-urlencoded put: HTTP/1.1 200 OK [x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 19] put 1 PUT name=desk
+urlencoded put: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 19] put 1 PUT name=desk
 PATCH /items/2 200 1.000ms
-urlencoded patch: HTTP/1.1 200 OK [x-trace: before:PATCH | content-type: text/plain | x-route: after:PATCH | content-length: 24] patch 2 PATCH name=chair
+urlencoded patch: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:PATCH | content-type: text/plain | x-route: after:PATCH | content-length: 24] patch 2 PATCH name=chair
 DELETE /items/3 200 1.000ms
-urlencoded delete: HTTP/1.1 200 OK [x-trace: before:DELETE | content-type: text/plain | x-route: after:DELETE | content-length: 15] delete 3 DELETE
+urlencoded delete: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:DELETE | content-type: text/plain | x-route: after:DELETE | content-length: 15] delete 3 DELETE
 DELETE /only-delete/9 200 1.000ms
-delete-only route: HTTP/1.1 200 OK [x-trace: before:DELETE | content-type: text/plain | x-route: after:DELETE | content-length: 13] only-delete 9
+delete-only route: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:DELETE | content-type: text/plain | x-route: after:DELETE | content-length: 13] only-delete 9
 DELETE /items/3 422 1.000ms
-cross-site delete: HTTP/1.1 422 Unprocessable Content [content-type: text/plain | x-route: after:DELETE | content-length: 17] cross_site DELETE
+cross-site delete: HTTP/1.1 422 Unprocessable Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | x-route: after:DELETE | content-length: 17] cross_site DELETE
 POST /items/3 422 1.000ms
-cross-site unknown get: HTTP/1.1 422 Unprocessable Content [content-type: text/plain | x-route: after:POST | content-length: 15] cross_site POST
+cross-site unknown get: HTTP/1.1 422 Unprocessable Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | x-route: after:POST | content-length: 15] cross_site POST
 PATCH /items/4 200 1.000ms
-multipart patch: HTTP/1.1 200 OK [x-trace: before:PATCH | content-type: text/plain | x-route: after:PATCH | content-length: 44] patch 4 PATCH name=table file=note.txt:hello
+multipart patch: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:PATCH | content-type: text/plain | x-route: after:PATCH | content-length: 44] patch 4 PATCH name=table file=note.txt:hello
 POST /items/5 200 1.000ms
-unknown method on post: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
+unknown method on post: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
 POST /only-delete/5 405 1.000ms
-unknown method on delete-only: HTTP/1.1 405 Method Not Allowed [x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
+unknown method on delete-only: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
 POST /items/5 200 1.000ms
-invalid utf-8: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
+invalid utf-8: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
 POST /items/5 200 1.000ms
-invalid utf-8 suffix: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
+invalid utf-8 suffix: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
 POST /only-post 200 1.000ms
-no route to override: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 14] only-post POST
+no route to override: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 14] only-post POST
 POST /items/5 200 1.000ms
-empty method: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
+empty method: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
 POST /items/5 200 1.000ms
-multipart without boundary: HTTP/1.1 200 OK [x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
+multipart without boundary: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | content-type: text/plain | x-route: after:POST | content-length: 11] post 5 POST
 GET /items/6 200 1.000ms
-get with query _method: HTTP/1.1 200 OK [x-trace: before:GET | content-type: text/plain | x-route: after:GET | content-length: 9] get 6 GET
+get with query _method: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:GET | content-type: text/plain | x-route: after:GET | content-length: 9] get 6 GET
 GET /items/6 200 1.000ms
-get with form body _method: HTTP/1.1 200 OK [x-trace: before:GET | content-type: text/plain | x-route: after:GET | content-length: 9] get 6 GET
+get with form body _method: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:GET | content-type: text/plain | x-route: after:GET | content-length: 9] get 6 GET
 POST /only-delete/6 405 1.000ms
-post with query _method only: HTTP/1.1 405 Method Not Allowed [x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
+post with query _method only: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
 POST /only-delete/6 405 1.000ms
-post json _method: HTTP/1.1 405 Method Not Allowed [x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
+post json _method: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:POST | allow: DELETE | x-route: after:POST | content-length: 0] 
 body_limit items (default 64): 400
 body_limit only-delete (default 64): 64
 body_limit uploads (default 64): 100000
@@ -43,9 +43,9 @@ body_limit default-off: -1
 route_exists only-delete override: true
 route_exists only-delete off: false
 PUT /items/7 200 1.000ms
-put within 40b: HTTP/1.1 200 OK [x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 30] put 7 PUT name=aaaaaaaaaaaaaaa
-delete over 25b: HTTP/1.1 413 Content Too Large [content-length: 0] 
-put over 40b: HTTP/1.1 413 Content Too Large [content-length: 0] 
+put within 40b: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 30] put 7 PUT name=aaaaaaaaaaaaaaa
+delete over 25b: HTTP/1.1 413 Content Too Large [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+put over 40b: HTTP/1.1 413 Content Too Large [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
 PUT /uploads/1 200 1.000ms
-upload put 100b ok: HTTP/1.1 200 OK [x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 22] upload-put 1 bytes=100
-upload delete 100b 413: HTTP/1.1 413 Content Too Large [content-length: 0] 
+upload put 100b ok: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: before:PUT | content-type: text/plain | x-route: after:PUT | content-length: 22] upload-put 1 bytes=100
+upload delete 100b 413: HTTP/1.1 413 Content Too Large [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 

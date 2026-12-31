@@ -31,7 +31,7 @@ Every helper in a route or filter is a class method on `Road` reading the active
 | `around(prefix = "") { \|req, rest\| ... }` | Wrap filters and route on both runtimes — [Filters](routing.md#filters) |
 | `not_found { }`, `error { \|e\| }` | Custom 404 and 500 handlers — [Missing pages and errors](routing.md#missing-pages-and-errors) |
 | `method_override` | Let POST forms send PUT, PATCH, or DELETE via `_method` — [Method override](routing.md#form-method-override) |
-| `default_headers`, `content_security_policy` | Headers applied to every response — [Default headers](routing.md#default-headers-and-content-security-policy) |
+| `default_headers`, `content_security_policy` | Headers applied to every response, two safe ones by default — [Default headers](routing.md#default-headers-and-content-security-policy) |
 | `cors` (`road/cors`) | Built-in CORS preflight and response headers — [CORS](routing.md#cors-roadcors) |
 | `log_requests`, `request_ids` | Structured request logs and `X-Request-Id` propagation — [Logging and IDs](routing.md#request-logging-and-request-ids) |
 | `rate_limit`, `rate_limits` (`road/rate_limit`) | Per-process fixed-window rate limiter — [Rate limiting](routing.md#rate-limiting-roadrate_limit) |

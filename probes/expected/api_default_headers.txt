@@ -9,7 +9,10 @@ POST / (405): HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-c
 GET /boom (500 restores defaults): HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
 GET /halt (403): HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 2] no
 GET /gone (not_found!): HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
-GET /boom (error handler): HTTP/1.1 503 Service Unavailable [x-frame-options: DENY | content-type: text/plain | content-length: 12] handled boom
+GET / (Road's own): HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 5] plain
+GET /missing (Road's own on a 404): HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+GET / (nil removes one): HTTP/1.1 200 OK [x-content-type-options: nosniff | content-type: text/plain | content-length: 10] embeddable
+GET /boom (error handler): HTTP/1.1 503 Service Unavailable [x-frame-options: DENY | x-content-type-options: nosniff | content-type: text/plain | content-length: 12] handled boom
 GET /nope (not_found handler): HTTP/1.1 404 Not Found [x-frame-options: DENY | x-content-type-options: from not_found | content-type: text/plain | content-length: 12] nothing here
 rack GET /missing: 404 x-frame-options=SAMEORIGIN x-content-type-options=nosniff
 ["42", nil]

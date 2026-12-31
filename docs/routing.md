@@ -201,10 +201,18 @@ routes at that path, then enforces the matched route's own limit (`413`).
 
 `default_headers` sets headers at the start of every response — `404`, `405`, halts, and `500` included —
 before filters and routes run, so a route can still overwrite or delete them. Later calls add or replace
-names.
+names, and `nil` removes one.
+
+Road sets two without being asked:
+
+| Header | Value | What it stops |
+| --- | --- | --- |
+| `x-frame-options` | `SAMEORIGIN` | Other sites showing your pages in a frame (clickjacking) |
+| `x-content-type-options` | `nosniff` | Browsers guessing that a file is a script |
 
 ```ruby
-default_headers "x-frame-options" => "DENY", "x-content-type-options" => "nosniff"
+default_headers "x-frame-options" => "DENY" # stricter: no frames at all
+default_headers "x-frame-options" => nil    # let other sites embed this app
 content_security_policy default_src: :self, img_src: [:self, "data:", "https:"]
 ```
 

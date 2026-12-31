@@ -152,7 +152,7 @@ class Road
   def self.not_found: () { (*untyped) -> untyped } -> void
   def self.error: () { (*untyped) -> untyped } -> void
 
-  # Headers every response starts with. Raises ArgumentError for CR or LF.
+  # Headers every response starts with; a nil value removes one. Raises ArgumentError for CR or LF.
   def self.default_headers: (Hash[untyped, untyped] headers) -> void
 
   # The content-security-policy default header. Values are a Symbol, a String or an Array of

@@ -1,43 +1,43 @@
 == AuthFirst
-signed-out write: HTTP/1.1 401 Unauthorized [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 24] {"error":"unauthorized"}
+signed-out write: HTTP/1.1 401 Unauthorized [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 24] {"error":"unauthorized"}
   mutations 0, session loads 1, saves 1
-signed-in, no token: HTTP/1.1 403 Forbidden [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
+signed-in, no token: HTTP/1.1 403 Forbidden [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
   mutations 0, session loads 1, saves 1
-signed-in, wrong token: HTTP/1.1 403 Forbidden [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
+signed-in, wrong token: HTTP/1.1 403 Forbidden [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,after,around-api:out,around-out:out,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
   mutations 0, session loads 1, saves 1
-signed-in, token header: HTTP/1.1 201 Created [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | x-route: kept | content-type: application/json | set-cookie: pref=dark; Path=/; HttpOnly; SameSite=Lax | content-length: 13] {"created":1}
+signed-in, token header: HTTP/1.1 201 Created [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | x-route: kept | content-type: application/json | set-cookie: pref=dark; Path=/; HttpOnly; SameSite=Lax | content-length: 13] {"created":1}
   mutations 1, session loads 1, saves 1
-signed-in, token field: HTTP/1.1 201 Created [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | x-route: kept | content-type: application/json | set-cookie: pref=dark; Path=/; HttpOnly; SameSite=Lax | content-length: 13] {"created":2}
+signed-in, token field: HTTP/1.1 201 Created [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | x-route: kept | content-type: application/json | set-cookie: pref=dark; Path=/; HttpOnly; SameSite=Lax | content-length: 13] {"created":2}
   mutations 1, session loads 1, saves 1
-signed-out read: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,before,handler,after,around-api:out,around-out:out | content-type: application/json | content-length: 11] {"items":2}
+signed-out read: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,before,handler,after,around-api:out,around-out:out | content-type: application/json | content-length: 11] {"items":2}
   mutations 0, session loads 0, saves 0
-HEAD: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,before,handler,after,around-api:out,around-out:out | content-type: application/json | content-length: 11] 
+HEAD: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,before,handler,after,around-api:out,around-out:out | content-type: application/json | content-length: 11] 
   mutations 0, session loads 0, saves 0
-redirect: HTTP/1.1 303 See Other [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | location: /api/items | content-length: 0] 
+redirect: HTTP/1.1 303 See Other [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | location: /api/items | content-length: 0] 
   mutations 0, session loads 1, saves 1
-halt: HTTP/1.1 409 Conflict [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 20] {"error":"conflict"}
+halt: HTTP/1.1 409 Conflict [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 20] {"error":"conflict"}
   mutations 0, session loads 1, saves 1
 POST /api/boom: handler broke (RuntimeError)
-exception: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | x-trace: error,after,around-api:out,around-out:out | content-type: application/json | content-length: 25] {"error":"handler broke"}
+exception: HTTP/1.1 500 Internal Server Error [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: error,after,around-api:out,around-out:out | content-type: application/json | content-length: 25] {"error":"handler broke"}
   mutations 0, session loads 1, saves 0
-404 inside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,before,not-found,after,around-api:out,around-out:out | content-type: application/json | content-length: 21] {"error":"not_found"}
+404 inside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,before,not-found,after,around-api:out,around-out:out | content-type: application/json | content-length: 21] {"error":"not_found"}
   mutations 0, session loads 0, saves 0
-404 write inside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,not-found,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 21] {"error":"not_found"}
+404 write inside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,not-found,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 21] {"error":"not_found"}
   mutations 0, session loads 1, saves 1
-405: HTTP/1.1 405 Method Not Allowed [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,after,around-api:out,around-out:out,session-save | allow: GET, POST | content-length: 0] 
+405: HTTP/1.1 405 Method Not Allowed [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,after,around-api:out,around-out:out,session-save | allow: GET, POST | content-length: 0] 
   mutations 0, session loads 1, saves 1
-around answers itself: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: around-out:in,around-api:in,around-early:answers,around-api:out,around-out:out | content-type: text/plain | content-length: 28] answered by the around block
+around answers itself: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,around-early:answers,around-api:out,around-out:out | content-type: text/plain | content-length: 28] answered by the around block
   mutations 0, session loads 0, saves 0
-around calls rest twice: HTTP/1.1 200 OK [x-frame-options: DENY | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 13] {"created":3}
+around calls rest twice: HTTP/1.1 200 OK [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,around-api:in,auth,session-load,before,handler,after,around-api:out,around-out:out,session-save | content-type: application/json | content-length: 13] {"created":3}
   mutations 1, session loads 1, saves 1
-outside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-trace: around-out:in,before,not-found,after,around-out:out | content-type: application/json | content-length: 21] {"error":"not_found"}
+outside /api: HTTP/1.1 404 Not Found [x-frame-options: DENY | x-content-type-options: nosniff | x-trace: around-out:in,before,not-found,after,around-out:out | content-type: application/json | content-length: 21] {"error":"not_found"}
   mutations 0, session loads 0, saves 0
 == CsrfFirst
-signed-out write: HTTP/1.1 403 Forbidden [x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
+signed-out write: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
   mutations 0, session loads 1, saves 1
-signed-in, no token: HTTP/1.1 403 Forbidden [x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
+signed-in, no token: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
   mutations 0, session loads 1, saves 1
-signed-in, wrong token: HTTP/1.1 403 Forbidden [x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
+signed-in, wrong token: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: session-load,session-save | content-type: text/plain | content-length: 18] Invalid CSRF token
   mutations 0, session loads 1, saves 1
-signed-in, token header: HTTP/1.1 200 OK [x-trace: session-load,auth,before,handler,session-save | content-type: application/json | content-length: 13] {"created":4}
+signed-in, token header: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: session-load,auth,before,handler,session-save | content-type: application/json | content-length: 13] {"created":4}
   mutations 1, session loads 1, saves 1
