@@ -23,6 +23,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate resource` shows 25 records a page, with Previous and Next links, or a `Link` header in JSON. It loaded the whole table before.
 - `road/sqlite` supports spin-off 0.17: move to `gem "spin-off", "~> 0.17.0"`. `road new` asks for it.
 
+## [0.18.2] - 2026-12-31
+
+- The gem's files have no `# frozen_string_literal: true`: run Ruby with `--enable-frozen-string-literal` to freeze string literals, as Spinel does.
+
 ## [0.18.1] - 2026-12-31
 
 ### Changed
