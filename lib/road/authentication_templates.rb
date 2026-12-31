@@ -406,8 +406,8 @@ class Road
         end
 
         #{BROWSER}
-        path = ENV.fetch(#{@app.db_env.inspect}, "build/authentication_test.sqlite3")
-        Dir.mkdir("build") if path.start_with?("build/") && !Dir.exist?("build")
+        path = "build/authentication_test.sqlite3" # never the app's own database, which this would delete
+        Dir.mkdir("build") unless Dir.exist?("build")
         [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
         #{@app.app_module}.path = path
         #{@app.app_module}.migrate
