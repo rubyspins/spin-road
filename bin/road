@@ -9,6 +9,7 @@
 #   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]  migration, model, routes and tests
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  views/**/*.erb into views.rb, as road-views does
+#   road routes [--json] [ENTRY.rb]          the app's routes, with their names
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
 #   road db migrate | check [--db PATH]       migrate the app database, or check models read-only for schema drift
 #   road test [--offline]                     the app's bin/check (CRuby, then native)
@@ -27,6 +28,7 @@ require_relative "../lib/road/authentication_command"
 require_relative "../lib/road/rack_middleware"
 require_relative "../lib/road/views_command"
 require_relative "../lib/road/paths_command"
+require_relative "../lib/road/routes_command"
 require_relative "../lib/road/i18n_command"
 require_relative "../lib/road/dev_server"
 require_relative "../lib/road/migration_plan"
@@ -86,6 +88,7 @@ module RoadCommand
     TEXT
     "views" => Road::ViewsCommand.help("road views"),
     "paths" => Road::PathsCommand.help("road paths"),
+    "routes" => Road::RoutesCommand.help("road routes"),
     "i18n" => Road::I18nCommand.help("road i18n"),
     "spin-up" => Road::SpinUpCommand.help("road spin-up"),
     "server" => Road::DevServer.help("road server"),
@@ -129,6 +132,7 @@ module RoadCommand
     when "generate", "g" then generate(argv)
     when "views" then Road::ViewsCommand.run(argv, "road views")
     when "paths" then Road::PathsCommand.run(argv, "road paths")
+    when "routes" then Road::RoutesCommand.run(argv, "road routes")
     when "i18n" then Road::I18nCommand.run(argv, "road i18n")
     when "spin-up" then Road::SpinUpCommand.run(argv, "road spin-up")
     when "server" then Road::DevServer.run_cli(argv, "road server")

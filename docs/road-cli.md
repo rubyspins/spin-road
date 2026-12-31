@@ -17,6 +17,7 @@ Road version the app asks for.
 | [`road generate migration`](#road-generate-migration) | Starts a database change |
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the ERB views |
+| [`road routes`](#road-routes) | Lists the app's routes |
 | [`road db migrate`, `road db check`](#road-db) | Updates the database, or checks the models against it |
 | [`road test`](#road-test) | Runs the tests on Ruby and natively |
 | [`road build`](#road-build) | Builds the native program |
@@ -163,6 +164,25 @@ step in CI.
 
 For another folder or module name: `road views --module NAME VIEWS_DIR OUT.rb`. The
 [template syntax](../lib/road/template.rb) is documented in the code. `road-views` is the same command.
+
+## road routes
+
+```sh
+bundle exec road routes
+```
+
+```text
+GET     /books           books
+POST    /books
+GET     /books/:id(int)  book
+```
+
+Lists every route in `app.rb`: its method, its path and the name it got from [`as:`](routing.md#optional-segments-and-named-routes).
+Routes of mounted apps are included. It loads the file but starts no server.
+
+- `road routes other_app.rb` reads another file.
+- `--app CLASS` chooses one when the file defines several apps.
+- `--json` prints the list as JSON.
 
 ## road db
 
