@@ -1,6 +1,6 @@
 # road db migrate, on CRuby: the starter's own `server.rb migrate` run in the app's bundle
 # (a path with spaces), a second run that changes nothing, the app's database variable,
-# a failing migration and the app's exit status passed through, and the layouts it
+# a seed (twice, failing and in production), a failing migration and the app's exit status passed through, and the layouts it
 # refuses. <tmp> is the scratch dir.
 require "open3"
 require "tmpdir"
@@ -51,6 +51,38 @@ Dir.mktmpdir do |base|
   road app, "again: nothing to apply", "db", "migrate"
   road app, "another database", "db", "migrate", env: { "INVENTORY_DB" => "other db.sqlite3" }
   puts "  other db.sqlite3 exists: #{File.exist?(File.join(app, "other db.sqlite3"))}"
+
+  road app, "seed without db/seeds.rb", "db", "seed"
+  File.write(File.join(app, "db/seeds.rb"), <<~RUBY)
+    require_relative "../app"
+
+    items = Inventory.db[:items]
+    [["Pen", 3], ["Ink", 1]].each do |name, quantity|
+      items.insert(name:, quantity:) if items.where(name:).empty?
+    end
+    puts "\#{items.count} items"
+  RUBY
+  road app, "seed", "db", "seed"
+  road app, "seed again: no duplicates", "db", "seed"
+  road app, "seed another database", "db", "seed", env: { "INVENTORY_DB" => "other db.sqlite3" }
+  road app, "seed in production", "db", "seed", env: { "RACK_ENV" => "Production" }
+  road app, "seed with an argument", "db", "seed", "--force"
+  File.write(File.join(app, "db/seeds.rb"), <<~RUBY)
+    require_relative "../app"
+
+    Inventory.db.transaction do
+      Inventory.db[:items].insert(name: "Lost", quantity: 1)
+      raise "no more ink"
+    end
+  RUBY
+  road app, "a failing seed", "db", "seed"
+  File.write(File.join(app, "db/seeds.rb"), <<~RUBY)
+    require_relative "../app"
+    puts Inventory.db[:items].select_map(:name).join(", ")
+    exit 5
+  RUBY
+  road app, "the seed's exit status, with the failed seed undone", "db", "seed"
+  road $tmp, "seed outside an app", "db", "seed"
 
   File.write(File.join(app, "db/migrations/002_broken.rb"), <<~RUBY)
     Spinoff.migration(2) do |schema|

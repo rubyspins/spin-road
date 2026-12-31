@@ -11,7 +11,7 @@
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  views/**/*.erb into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
-#   road db migrate | check [--db PATH]       migrate the app database, or check models read-only for schema drift
+#   road db migrate | seed | check [--db PATH]  migrate the app database, add sample data, or check models for schema drift
 #   road test [--offline]                     the app's bin/check (CRuby, then native)
 #   road spin-up [--dry-run] [--check-native] [...]  prepare and start an app in local development
 #   road setup [--dry-run]                    install the pinned Spinel compiler into the user cache

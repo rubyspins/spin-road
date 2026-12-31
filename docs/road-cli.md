@@ -18,7 +18,7 @@ Road version the app asks for.
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the ERB views |
 | [`road routes`](#road-routes) | Lists the app's routes |
-| [`road db migrate`, `road db check`](#road-db) | Updates the database, or checks the models against it |
+| [`road db migrate`, `road db seed`, `road db check`](#road-db) | Updates the database, adds sample data, or checks the models against the tables |
 | [`road test`](#road-test) | Runs the tests on Ruby and natively |
 | [`road build`](#road-build) | Builds the native program |
 | [`road setup`](#road-setup) | Installs the compiler |
@@ -188,11 +188,26 @@ Routes of mounted apps are included. It loads the file but starts no server.
 
 ```sh
 bundle exec road db migrate
+bundle exec road db seed
 bundle exec road db check
 ```
 
 `migrate` runs the app's own `migrate` command, which applies the migrations the database hasn't seen. Running it twice
 does no harm. The app's variable, such as `BOOKSTORE_DB`, chooses the database.
+
+`seed` runs the app's `db/seeds.rb`, which you write, to give a development database something to show. Migrate first, and
+look before you add, so running it twice makes no duplicates:
+
+```ruby
+require_relative "../app"
+
+Bookstore.db.transaction do
+  Book.find_or_create(title: "Kobzar") { |book| book.author = "Taras Shevchenko" }
+end
+```
+
+The transaction undoes everything when a line fails. `seed` refuses to run in production, as [`road spin-up`](#road-spin-up)
+does, and `spin-up` never runs it.
 
 `check` compares every model with its table and exits with 1 when they differ. It only reads. `--db PATH` checks another
 database.
