@@ -14,6 +14,7 @@ gem "sqlite3", "2.10.2"
 # What road generate password-reset adds to an app
 gem "spin-jobs", "~> 0.4.1", require: false
 gem "spin-mail", "~> 0.1.1", require: false
+gem "spin-totp", "~> 0.1.1", require: false
 
 # bin/lint
 group :lint do

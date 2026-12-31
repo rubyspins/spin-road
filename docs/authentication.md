@@ -78,6 +78,36 @@ them, use this in `app.rb`:
 before("/orders") { EmailConfirmation.require_confirmed }
 ```
 
+## Two-factor sign-in
+
+```sh
+bundle exec road generate two-factor
+bundle install
+bundle exec road db migrate
+```
+
+This lets people protect their account with an authenticator app on their phone. They turn it on from their account page, and
+type a code from the app after their password from then on. It is off for everyone else.
+
+- Turning it on, or off, needs the password. Turning it on signs out their other devices.
+- Each code works once, and five wrong ones in five minutes are the limit. That counts in each server process.
+- They get ten recovery codes, which work once each when the phone is lost.
+- A [new password by email](#forgotten-passwords) doesn't get around it: signing in still needs a code.
+
+When someone has lost the recovery codes too, make sure it is them, then turn it off:
+
+```sh
+bundle exec ruby server.rb turn-off-two-factor ada@example.com
+```
+
+The database holds the secrets behind the codes in readable form, since checking a code needs them, so look after your backups.
+The key is shown as text to type in. To draw a QR code instead, give the `uri` in `views/two_factor/setup.erb` to a QR code gem.
+
+If you sign people in from code of your own, ask for a code there too, as `routes/session.rb` does.
+
+The codes come from [spin-totp](https://github.com/rubyspins/spin-totp). `bin/check` names it for native tests. Do the same
+when you build, with `--gem spin-totp`.
+
 ## Close your pages
 
 **The pages you already have stay open to everyone.** Only `/account` asks for a sign-in, because Road can't know which of

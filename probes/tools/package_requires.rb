@@ -3,7 +3,7 @@
 TOOLS = %w[
   app_file app_generator app_loader authentication_command authentication_templates build db_command dev_server doctor_command email_confirmation_command email_confirmation_templates file_batch frontend i18n_command migration_plan model_command native_check nio_transport password_reset_command password_reset_templates paths_command
   rack_middleware resource_command resource_field resource_templates routes_command setup_command spin_manifest spin_up_command
-  template toolchain views_command
+  template toolchain two_factor_command two_factor_templates views_command
 ].freeze
 
 root = File.expand_path("../..", __dir__)

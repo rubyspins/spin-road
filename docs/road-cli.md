@@ -16,6 +16,7 @@ Road version the app asks for.
 | [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
 | [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
 | [`road generate email-confirmation`](#road-generate-email-confirmation) | Confirms the address of an account by email |
+| [`road generate two-factor`](#road-generate-two-factor) | Asks for a code from an authenticator app after the password |
 | [`road generate migration`](#road-generate-migration) | Starts a database change |
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the views |
@@ -144,6 +145,15 @@ bundle exec road generate email-confirmation
 
 For an app with password resets, which set up its email: sends a link after sign-up, and adds a page that confirms the
 address, with tests. See [Confirmed addresses](authentication.md#confirmed-addresses).
+
+## road generate two-factor
+
+```sh
+bundle exec road generate two-factor
+```
+
+For an app with accounts: people can turn on codes from an authenticator app, with recovery codes for a lost phone, and tests.
+It adds the `spin-totp` gem to the `Gemfile`. See [Two-factor sign-in](authentication.md#two-factor-sign-in).
 
 ## road generate migration
 
