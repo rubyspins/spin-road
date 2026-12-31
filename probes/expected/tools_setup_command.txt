@@ -30,7 +30,7 @@ mismatched SPINEL_ROOT dry run: exit 1
 wrong checkout untouched: true
 road test --offline before setup (CRuby only): exit 0
   ruby:   app_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 road test with mismatched SPINEL_ROOT: exit 1
   road: SPINEL_ROOT is at <wrong-sha12>, not the pinned <spinel-pin12> (Road <road-version> needs <spinel-pin12>)
 cold setup: exit 0, source cache, ok true, builds 1
@@ -48,6 +48,19 @@ first native use: source cache, ok true, builds 1
   setup: building Spinel <auto-sha12> (-j<jobs>)
   setup: installed Spinel <auto-sha12> (cached at <auto-sha12>, bin/spinel built)
 second native use: source cache, ok true, builds 1
+setup without OpenSSL headers: exit 0, openssl false
+  setup: fetching Spinel <ssl-sha12> from file://<tmp>/ssl spinel
+  setup: building Spinel <ssl-sha12> (-j<jobs>)
+  setup: installed Spinel <ssl-sha12> (cached at <ssl-sha12>, bin/spinel built)
+  setup: Spinel was built without OpenSSL, which apps with accounts need. Install its headers (libssl-dev on Debian and Ubuntu, openssl-devel on Fedora, openssl@3 from Homebrew), then run road setup, or rebuild your own SPINEL_ROOT
+again, still without: exit 0, openssl false
+  setup: Spinel <ssl-sha12> already installed (cached at <ssl-sha12>, bin/spinel built)
+  setup: Spinel was built without OpenSSL, which apps with accounts need. Install its headers (libssl-dev on Debian and Ubuntu, openssl-devel on Fedora, openssl@3 from Homebrew), then run road setup, or rebuild your own SPINEL_ROOT
+after installing them: exit 0, openssl true
+  setup: Spinel <ssl-sha12> already installed (cached at <ssl-sha12>, bin/spinel built)
+  setup: added OpenSSL to it
+and once more: exit 0, openssl true
+  setup: Spinel <ssl-sha12> already installed (cached at <ssl-sha12>, bin/spinel built)
 failed fetch: exit 1
   road: setup failed: git clone failed
 download limits: ["1000", "60"]

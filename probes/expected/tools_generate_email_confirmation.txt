@@ -90,7 +90,7 @@ tests: exit 0, nothing changed
   ruby:   authentication_test: all checks pass
   ruby:   email_confirmation_test: all checks pass
   ruby:   password_reset_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 ok   a new account is not confirmed: false
 ok   ask for a link: 200
 ok   one email, to the account: ["ada@example.com"]

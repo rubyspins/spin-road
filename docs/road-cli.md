@@ -355,6 +355,9 @@ The compiler goes into `~/.cache/spin-road/spinel`, or under `XDG_CACHE_HOME`. T
 Road then checks that it is the right version and never changes it. A stalled download gives up after a minute;
 `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME` change that.
 
+Apps with accounts need OpenSSL's headers when the compiler is built: `libssl-dev` on Debian and Ubuntu, `openssl-devel` on
+Fedora, `openssl@3` from Homebrew. If they were missing, `road setup` says so. Install them and run it again.
+
 ## road doctor
 
 ```sh

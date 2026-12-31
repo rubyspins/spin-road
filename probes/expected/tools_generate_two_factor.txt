@@ -104,7 +104,7 @@ tests: exit 0, nothing changed
   ruby:   authentication_test: all checks pass
   ruby:   password_reset_test: all checks pass
   ruby:   two_factor_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 ok   it is off at first: false
 ok   turning it on needs the password: 422
 ok   the page shows the key: [200, true]

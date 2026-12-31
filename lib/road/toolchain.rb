@@ -18,7 +18,17 @@ class Road
       def ok? = status == :ok
     end
 
+    # Spinel leaves its openssl package out, without a word, on a machine that has no OpenSSL headers.
+    NO_OPENSSL = "Spinel was built without OpenSSL, which apps with accounts need"
+    OPENSSL_REMEDY = "Install its headers (libssl-dev on Debian and Ubuntu, openssl-devel on Fedora, openssl@3 from Homebrew), " \
+                     "then run road setup, or rebuild your own SPINEL_ROOT"
+
     module_function
+
+    def openssl?(root)
+      package = File.join(root, "packages", "openssl")
+      !File.directory?(package) || File.file?(File.join(package, "sp_openssl.o"))
+    end
 
     def platform(host_os = RbConfig::CONFIG["host_os"].to_s)
       case host_os.downcase

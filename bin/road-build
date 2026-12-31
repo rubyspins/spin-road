@@ -188,11 +188,13 @@ command = [toolchain.binary, "--strict-require", *search.call(load_roots + inclu
            *search.call(gem_roots), *extra_rbs, *compiler_flags, entry.to_s, "-o", tmp.to_s]
 budget = native ? [timeout - native.seconds, 0].max : timeout
 missing = nil # what a require did not find
+openssl = true
 messages, stderr = IO.pipe
 copy = Thread.new do
   messages.each_line do |line|
     $stderr.write line
     missing ||= line[/\Aspinel: .*: cannot load such file -- (\S+)/, 1]
+    openssl = false if line.include?("packages/openssl/sp_openssl") && !Road::Toolchain.openssl?(toolchain.root)
   end
 end
 result = Road::Build.compile_staged(command, tmp.to_s, budget, err: stderr)
@@ -206,7 +208,9 @@ unless result.ok?
           "A first build on a small host can take minutes: retry with a larger budget, " \
           "for example --timeout #{[timeout * 2, Road::Build::DEFAULT_TIMEOUT].max}"
   when :failed
-    hint = if missing && !missing.start_with?("road/", "spinoff")
+    hint = if !openssl
+             ". #{Road::Toolchain::NO_OPENSSL}. #{Road::Toolchain::OPENSSL_REMEDY}"
+           elsif missing && !missing.start_with?("road/", "spinoff")
              "; for #{missing}, name a gem that brings C code in spin.toml, or pass --gem NAME for another gem of the bundle"
            elsif !spinoff
              "; this bundle has no spin-off gem, which road/sqlite and spinoff need (gem \"spin-off\", \"#{Road::SPINOFF}\")"

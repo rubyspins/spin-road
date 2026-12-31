@@ -218,7 +218,7 @@ tests: exit 0, nothing changed
   ruby:   notes_test: all checks pass
   ruby:   plans_test: all checks pass
   ruby:   posters_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 notes
 ok   a visitor cannot read: [401, 401]
 ok   or write: 401

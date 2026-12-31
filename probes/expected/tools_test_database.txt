@@ -68,7 +68,7 @@ road test: exit 0, nothing changed
   ruby:   letters_test: all checks pass
   ruby:   notes_test: all checks pass
   ruby:   password_reset_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
   my database: kept
 app_test.rb: exit 0, nothing changed
   ok   migrate to the latest version: 5
@@ -193,5 +193,5 @@ password_reset_test.rb: exit 0, nothing changed
   my database: kept
 road test in an older app: exit 0, nothing changed
   ruby:   app_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
   my database: kept
