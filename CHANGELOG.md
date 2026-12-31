@@ -24,10 +24,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
-- **`road test` no longer deletes your database.** The generated tests deleted and rebuilt the file named in the app's database variable, such as `BOOKSTORE_DB`, when it was set. `road test` now hides the variable from them, and new tests never read it. In an app you already have, `bin/check` and single tests still do: in each file in `test/`, change `path = ENV.fetch("BOOKSTORE_DB", "build/test.sqlite3")` to `path = "build/test.sqlite3"`, keeping the file's own name.
 - A view can write `<%= "new" if admin %>`. `road views` refused a modifier, and a Ruby comment, in an output tag.
 - On a machine without OpenSSL's headers, apps with accounts failed to compile without saying why, also after the headers were installed. `road setup`, `road doctor` and the failed build now name the package to install, and running `road setup` again repairs the compiler.
 - An app's `bin/check` no longer says that there is no compiler when only `SPINEL_ROOT` is not set. This is for new apps.
+
+## [0.19.1] - 2026-12-31
+
+### Fixed
+
+- **`road test` no longer deletes your database.** The generated tests deleted and rebuilt the file named in the app's database variable, such as `BOOKSTORE_DB`, when it was set. `road test` now hides the variable from them, and new tests never read it. In an app you already have, `bin/check` and single tests still do: in each file in `test/`, change `path = ENV.fetch("BOOKSTORE_DB", "build/test.sqlite3")` to `path = "build/test.sqlite3"`, keeping the file's own name.
 
 ## [0.19.0] - 2026-12-31
 
@@ -723,7 +728,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/rubyspins/spin-road/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rubyspins/spin-road/compare/v0.18.2...v0.19.0
 [0.18.1]: https://github.com/rubyspins/spin-road/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/rubyspins/spin-road/compare/v0.17.1...v0.18.0
