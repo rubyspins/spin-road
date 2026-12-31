@@ -19,5 +19,7 @@ A Road service on one SQLite database, through Spinoff. The same files run on CR
 - To test an upgrade, migrate a throwaway database part way with
   `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run
   the rest. `Spinoff::Migrator.missing("db/migrations")` lists files the index forgot.
-- Before you finish, run `bin/check`. With `SPINEL_ROOT` set, it builds and runs the test
-  natively too; both runtimes must print `all checks pass`.
+- Before you finish, run `bundle exec road verify`. It checks the migrations, models and views
+  and runs the tests on both runtimes, and says what to do about each thing that did not pass.
+  `NOT RUN` is not a pass: without the compiler, run `bundle exec road setup` first.
+  While you work, `bundle exec road verify --ruby-only` is quicker.

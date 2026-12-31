@@ -14,6 +14,7 @@
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
 #   road db migrate | seed | check [--db PATH]  migrate the app database, add sample data, or check models for schema drift
 #   road test [--offline]                     the app's bin/check (CRuby, then native)
+#   road verify [--ruby-only] [--json]       every check of the app, saying which ran
 #   road spin-up [--dry-run] [--check-native] [...]  prepare and start an app in local development
 #   road setup [--dry-run]                    install the pinned Spinel compiler into the user cache
 #   road doctor [--json]                      Ruby, gems, the compiler pin and tools: ok, or what is missing
@@ -45,6 +46,7 @@ require_relative "../lib/road/frontend"
 require_relative "../lib/road/setup_command"
 require_relative "../lib/road/spin_up_command"
 require_relative "../lib/road/two_factor_command"
+require_relative "../lib/road/verify_command"
 
 module RoadCommand
   ROOT = File.expand_path("..", __dir__)
@@ -128,6 +130,7 @@ module RoadCommand
         The first native run installs the pinned compiler, as road setup does; --offline
         (or ROAD_OFFLINE=1) skips that and runs only what the cache allows.
     TEXT
+    "verify" => Road::VerifyCommand.help("road verify"),
     "setup" => Road::SetupCommand.help("road setup"),
     "doctor" => Road::DoctorCommand.help("road doctor"),
     "help" => "road help [COMMAND]\n"
@@ -149,6 +152,7 @@ module RoadCommand
     when "db" then Road::DbCommand.run(argv, "road db")
     when "build" then build(argv)
     when "test" then test_app(argv)
+    when "verify" then Road::VerifyCommand.run(argv)
     when "setup" then Road::SetupCommand.run(argv, "road setup")
     when "doctor" then Road::DoctorCommand.run(argv, "road doctor")
     when nil, "help", "-h", "--help" then help(argv.first)
@@ -472,16 +476,10 @@ module RoadCommand
       return refuse("could not install the pinned Spinel compiler (see above); road test --offline runs CRuby only")
     end
 
-    env = test_databases.to_h { |variable| [variable, nil] }
+    env = Road::Verify::Tests.databases(Dir.pwd).to_h { |variable| [variable, nil] }
     env["SPINEL_ROOT"] = toolchain.root if toolchain.ok?
     system(env, [check, check]) # the array form: no shell, so a path with spaces stays one path
     status_of($?)
-  end
-
-  # Tests that Road wrote up to 0.19 delete the database the app's variable names, and make a new one.
-  # Without the variable they use one in build/.
-  def test_databases
-    Dir.glob("test/**/*.rb").flat_map { |file| File.read(file, encoding: "UTF-8").scrub.scan(%r{ENV\.fetch\(\s*["'](\w+)["'],\s*["']build/}).flatten }.uniq
   end
 
   def status_of(process)

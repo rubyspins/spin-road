@@ -11,7 +11,7 @@
 #      existing destination, and the app it makes equals the starter with its names
 #      replaced (compared by an independent sed);
 #   2. road doctor names what it checks and prints no environment values;
-#   3. the app boots: road test (CRuby, then native), and the same requests on Rack and
+#   3. the app boots: road test and road verify (CRuby, then native), and the same requests on Rack and
 #      on the native binary;
 #   4. road generate migration add_stock_to_items: the generated migration, once filled in,
 #      applies once on restart on both runtimes; a duplicate name, an index that disagrees
@@ -33,7 +33,7 @@
 #      conflicting global spinel on PATH: offline dry run, road test --offline (CRuby
 #      only) and road build --offline refusing before setup, mismatched explicit
 #      SPINEL_ROOT refusal, cached doctor/build/test with SPINEL_ROOT unset, and a
-#      deliberately broken native fixture failing road test.
+#      deliberately broken native fixture failing road test and road verify.
 #  11. road spin-up from the installed spin-road gem in a path with spaces: help outside
 #      an app, production refusal, offline dry run, cold start without a compiler, HTTP
 #      write, clean Ctrl-C shutdown, warm offline repeat with surviving record and no
@@ -116,6 +116,8 @@ echo "  in a bundle without spin-off or SPINEL_ROOT: $(tail -n 1 "$WORK/doctor-b
 echo "== 3. the app boots"
 road_in_app test | tee "$WORK/test.txt" | sed 's/^/    /'
 [ "$(grep -c 'all checks pass' "$WORK/test.txt")" = 2 ] || fail "road test did not pass on both runtimes"
+expect_status 0 "road verify" road_in_app verify
+grep -q '^native     ok        1 of 1 test files ran$' "$WORK/out.txt" || fail "road verify did not run the native test"
 replay() { # port
   request "$1" POST /items '{"name":"Dune","quantity":2}'
   request "$1" GET /items/1
@@ -541,6 +543,9 @@ ruby -e '
 expect_status 1 "broken native fixture fails road test (SPINEL_ROOT unset)" iso_road_in_app test
 grep -q '^ruby:   app_test: all checks pass$' "$WORK/out.txt" || fail "CRuby should pass on native-only broken fixture"
 grep -q '^native: app_test: 1 checks failed$' "$WORK/out.txt" || fail "native did not fail on broken native fixture"
+expect_status 1 "road verify with the broken native fixture" iso_road_in_app verify
+grep -q '^ruby       ok ' "$WORK/out.txt" || fail "road verify should pass on CRuby with the native-only broken fixture"
+grep -q '^native     FAILED    test/app_test.rb: passes on Ruby and fails natively' "$WORK/out.txt" || fail "road verify did not name the native failure"
 cp "$WORK/app_test.setup.bak" "$APP/test/app_test.rb"
 [ "$(cat "$ISO_HOME/.zshrc")" = "# keep untouched" ] || fail "road setup modified .zshrc"
 echo "  managed cache works with SPINEL_ROOT unset and conflicting global spinel on PATH"

@@ -17,6 +17,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate email-confirmation` emails new accounts a link that confirms their address, and `EmailConfirmation.require_confirmed` closes pages until they do. [Confirmed addresses](docs/authentication.md#confirmed-addresses) shows it.
 - `road generate two-factor` lets people protect their account with codes from an authenticator app, and gives them recovery codes. [Two-factor sign-in](docs/authentication.md#two-factor-sign-in) shows it.
 - `road generate resource` takes `--access signed-in`, or `--access owner` so that people see and change their own records only. Without it, routes are open to everyone, as before. [Who may use it](docs/road-cli.md#road-generate-resource) lists the choices.
+- `road verify` checks a whole app in one run: gems, migrations, models, generated files, frontend, and the tests on Ruby and natively. It says what to do about each thing that did not pass, and a check that did not run never counts as a pass. `--json` prints it for scripts and agents. [road verify](docs/road-cli.md#road-verify) explains it.
 
 ### Fixed
 
