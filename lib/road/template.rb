@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Road::Template turns ERB files into plain Ruby view methods at build time. Spinel
 # refuses `binding`, so Tilt and ERB#result cannot render at run time; the generated
 # file is ordinary Ruby that both runtimes compile. bin/road-views drives it. This file

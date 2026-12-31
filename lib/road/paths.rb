@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in path helper runtime and plain-Ruby code generator for named Road routes.
 # Spinel refuses runtime `define_method`, so `road paths` (or Road::PathHelpers.generate)
 # emits plain `def self.<name>_path(...)` methods that compile natively with zero

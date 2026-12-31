@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in helpers for lists in pages: reading the page number and writing the links. The rows
 # come from Spinoff's page and after, or from any object with next_page and previous_page.
 #

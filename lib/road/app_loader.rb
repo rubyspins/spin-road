@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Loads an app's file and finds its Road class, for the commands that read its routes
 # (road routes, road paths). It runs the file's code. CRuby only.
 class Road

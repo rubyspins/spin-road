@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Foreground development server with file-change reload on CRuby (`road server`),
 # exposing its lifecycle cleanly for `road spin-up`. Keeps dependency installation
 # and migrations outside `road server`, reports the listening URL only after TCP

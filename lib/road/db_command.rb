@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road db migrate`: runs an app's own migrate command (server.rb migrate) in the app's
 # bundle, so a generated app migrates the same way on CRuby as its native binary does.
 # road db seed runs db/seeds.rb the same way, in development only. CRuby only, never

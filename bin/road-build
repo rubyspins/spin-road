@@ -1,6 +1,4 @@
 #!/usr/bin/env ruby
-# frozen_string_literal: true
-
 # Compiles one Road app into one native executable with the pinned Spinel, the way
 # bin/probe compiles the probes: --strict-require, and a time budget (180 s unless
 # ROAD_BUILD_TIMEOUT or --timeout SECONDS says otherwise; lib/road/build.rb runs and

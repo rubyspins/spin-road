@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Password hashing for apps that keep their own accounts, on both runtimes. Opt in:
 #
 #   require "road/password"

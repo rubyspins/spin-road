@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # How road-build runs the compiler: within a time budget, writing beside the output and
 # swapping it in only on success. CRuby only (bin/road-build), never required by an app.
 #

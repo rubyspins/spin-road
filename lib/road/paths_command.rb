@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CLI for `road paths`: generates plain-Ruby path helper methods from an app's named
 # routes, with --check for CI (mirrors road views). CRuby only.
 require "shellwords"

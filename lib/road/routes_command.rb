@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CLI for `road routes`: lists the routes of an app, with their names. CRuby only. An app
 # lists its own from its binary with Road::CLI#routes.
 require "json"

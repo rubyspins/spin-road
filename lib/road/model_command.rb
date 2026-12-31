@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road generate model NAME --table TABLE [--db PATH] [--type COL:TYPE]... [--dry-run]`
 # and `road db check [--db PATH]`: optional Road CLI adapter over `spinoff/model_emitter`.
 #
@@ -264,8 +262,6 @@ class Road
 
     def self.render_starter_model(class_name, app_module, declarations)
       <<~RUBY
-        # frozen_string_literal: true
-
         # #{class_name}: editable Spinoff::Model.
         # Columns stay literal so CRuby and Spinel native builds share the same file.
         class #{class_name} < Spinoff::Model

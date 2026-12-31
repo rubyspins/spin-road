@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in frontend integration for Road developer commands (CRuby only, never required
 # by a compiled app). Keeps spin-road free of frontend templates and runtime
 # dependencies: projects opt in via `road.frontend.json`, and optional adapter gems
