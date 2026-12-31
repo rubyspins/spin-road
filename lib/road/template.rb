@@ -72,75 +72,107 @@ class Road
     end
     LOCALS = /\A\s*locals:\s*\((.*)\)\s*\z/m
 
-    # An output tag's block that is still open: the buffer around it, its own buffer, what
-    # closes the statement after "end", and how many Ruby blocks were open before it.
-    OutputBlock = Struct.new(:outer, :buffer, :closing, :depth)
-
     # The Ruby source of one view method named name, from ERB source.
-    def self.method_source(name, erb, path = name)
-      params = nil
-      body = []
-      out = "__out"
-      depth = 0
-      blocks = []
-      buffers = 0
-      text = erb.delete_suffix("\n")
-      pos = 0
-      while (m = next_tag(text, pos))
-        literal = text[pos...m.first]
-        kind = m.kind
-        inner = m.inner
-        trim = m.trim
-        after = m.last
-        if kind == "%"
-          body << literal_line(literal + "<%", out)
-          pos = m.first + 3
-          next
-        end
-        line_only = (kind.nil? || kind == "#") && blank_tail?(literal) &&
-                    text[after..].match?(/\A[ \t]*(\n|\z)/)
-        if line_only
-          literal = literal[0, (literal.rindex("\n") || -1) + 1] # drop the tag line's indentation
-          after = text.index("\n", after)&.+(1) || text.length
-        elsif trim == "-" && text[after] == "\n"
-          after += 1
-        end
-        body << literal_line(literal, out) unless literal.empty?
-        code = inner.strip
-        case kind
-        when "#"
-          if (decl = inner.match(LOCALS))
-            raise ArgumentError, "#{path}: locals declared twice" if params
+    def self.method_source(name, erb, path = name) = MethodSource.new(name, erb.delete_suffix("\n"), path).to_s
 
-            params = decl[1].strip
-          end
-        when "==", "="
-          opens = nesting(code)
-          opening, closing = output_call(kind, code, opens.positive?)
-          closing = "\n  #{closing}" if comment?(code) && !opens.positive? # which would comment it out
-          body << "  #{out} << #{opening}#{code}#{closing unless opens.positive?}"
-          if opens.positive?
-            blocks << OutputBlock.new(out, "__out#{buffers += 1}", closing, depth)
-            depth += opens
-            out = blocks.last.buffer
-            body << "  #{out} = +\"\""
-          end
-        else
-          depth += nesting(code)
-          if blocks.any? && depth <= blocks.last.depth && code.match?(/\Aend\b/)
-            block = blocks.pop
-            body << "  #{out}" << "  #{code}#{block.closing}"
-            out = block.outer
-          else
-            body << "  #{code}"
-          end
-        end
-        pos = after
+    # Writes one view method, a tag at a time.
+    class MethodSource
+      # An output tag's block that is still open: its own buffer, what closes the statement
+      # after "end", and how many Ruby blocks were open before it.
+      OutputBlock = Struct.new(:buffer, :closing, :depth)
+
+      def initialize(name, text, path)
+        @name = name
+        @text = text
+        @path = path
+        @params = nil
+        @body = []
+        @depth = 0
+        @blocks = []
+        @buffers = 0
       end
-      rest = text[pos..]
-      body << literal_line(rest, out) unless rest.empty?
-      signature = params.nil? || params.empty? ? "" : "(#{params})"
-      ["def self.#{name}#{signature}", "  __out = +\"\"", *body, "  __out", "end"].join("\n")
+
+      def to_s
+        pos = 0
+        while (tag = Template.next_tag(@text, pos))
+          pos = tag.kind == "%" ? escaped_tag(tag, pos) : tag(tag, pos)
+        end
+        literal(@text[pos..])
+        signature = @params.nil? || @params.empty? ? "" : "(#{@params})"
+        ["def self.#{@name}#{signature}", "  __out = +\"\"", *@body, "  __out", "end"].join("\n")
+      end
+
+      private
+
+      # The buffer the text goes to: the innermost open block's.
+      def out = @blocks.empty? ? "__out" : @blocks.last.buffer
+
+      # <%% writes "<%". Returns where the text goes on, as tag does.
+      def escaped_tag(tag, pos)
+        literal("#{@text[pos...tag.first]}<%")
+        tag.first + 3
+      end
+
+      def tag(tag, pos)
+        before, after = trimmed(tag, @text[pos...tag.first])
+        literal(before)
+        case tag.kind
+        when "#" then locals(tag.inner)
+        when "==", "=" then output(tag.kind, tag.inner.strip)
+        else code(tag.inner.strip)
+        end
+        after
+      end
+
+      # The text before the tag and where the text after it starts, without the line of a tag that
+      # stands alone on it.
+      def trimmed(tag, before)
+        after = tag.last
+        if (tag.kind.nil? || tag.kind == "#") && Template.blank_tail?(before) && @text[after..].match?(/\A[ \t]*(\n|\z)/)
+          return [before[0, (before.rindex("\n") || -1) + 1], @text.index("\n", after)&.+(1) || @text.length]
+        end
+
+        [before, tag.trim == "-" && @text[after] == "\n" ? after + 1 : after]
+      end
+
+      def literal(str)
+        @body << Template.literal_line(str, out) unless str.empty?
+      end
+
+      def locals(comment)
+        return unless (declared = comment.match(LOCALS))
+        raise ArgumentError, "#{@path}: locals declared twice" if @params
+
+        @params = declared[1].strip
+      end
+
+      def output(kind, code)
+        opens = Template.nesting(code)
+        opening, closing = Template.output_call(kind, code, opens.positive?)
+        return open_block("#{opening}#{code}", closing, opens) if opens.positive?
+
+        closing = "\n  #{closing}" if Template.comment?(code) # which would comment it out
+        @body << "  #{out} << #{opening}#{code}#{closing}"
+      end
+
+      def open_block(statement, closing, opens)
+        @body << "  #{out} << #{statement}"
+        @blocks << OutputBlock.new("__out#{@buffers += 1}", closing, @depth)
+        @depth += opens
+        @body << "  #{out} = +\"\""
+      end
+
+      def code(code)
+        @depth += Template.nesting(code)
+        return close_block(code) if @blocks.any? && @depth <= @blocks.last.depth && code.match?(/\Aend\b/)
+
+        @body << "  #{code}"
+      end
+
+      def close_block(code)
+        block = @blocks.pop
+        @body << "  #{block.buffer}" << "  #{code}#{block.closing}"
+      end
     end
 
     # DO_BLOCK is the do of a call without parentheses, DO_LAMBDA a lambda's. DO_LOOP belongs to
