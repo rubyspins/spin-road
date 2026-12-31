@@ -94,6 +94,11 @@ To check one probe directly, for example Road's:
     $SPINEL_ROOT/bin/spinel --strict-require probes/road/probe.rb -o build/road-probe
     build/road-probe | diff build/road-ruby.txt -
 
+Run `SPINEL_ROOT=/path/to/spinel bundle exec ruby probes/acceptance/native_check.rb` for the development
+watcher. It serves through a local frontend proxy, uses a local bundle gem and custom include paths,
+compares HTTP responses on CRuby and native, checks interrupted build cleanup and prints edit-to-response
+and edit-to-check times.
+
 `bin/lint` checks the style with the shared rules of [spin-lint](https://github.com/rubyspins/spin-lint); `bin/lint -a` fixes what it safely can. The todo files only shrink.
 
 `bin/docs-check` verifies every relative Markdown link and heading anchor across `README.md`, `docs/**/*.md` and `examples/*/README.md`, and parses every `ruby` code fence with Prism. CI runs it in the `ruby` job.

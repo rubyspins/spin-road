@@ -19,17 +19,21 @@ class Road
     READY_TIMEOUT = 10.0
     FRONTEND_READY_TIMEOUT = 20.0
     STOP_TIMEOUT = 3.0
+    NATIVE_BUILD_OPTION = /\A(?:--gem(?:=.*)?|-I.*)\z/
 
     def self.help(program = "road server")
       <<~TEXT
-        #{program} [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS]
+        #{program} [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS] [--check-native]
           Starts an already prepared Road app in the foreground on CRuby (default ENTRY:
           server.rb, else config.ru). Reports the listening URL only after the server accepts
           connections. Restarts on .rb/.erb/.json changes unless --no-reload is given, and
           keeps the previous working server running when an edited Ruby file has a syntax
           error. For projects opted into a frontend (road.frontend.json), supervises the
           local frontend dev server alongside Road on one loopback URL. Does not install
-          gems, install frontend packages, or run migrations.
+          gems, install frontend packages, or run migrations. With --check-native, reports
+          background builds using an already prepared pinned Spinel. Combine with
+          --no-reload to check at startup only. Repeat --gem NAME and -I DIR to add
+          search paths to the native build.
       TEXT
     end
 
@@ -37,6 +41,8 @@ class Road
       host = ENV.fetch("BIND", "127.0.0.1")
       port = ENV.fetch("PORT", "4592")
       reload = true
+      check_native = false
+      native_build_args = []
       poll = 0.3
       positional = []
       args = argv.dup
@@ -47,6 +53,12 @@ class Road
           out.print help(program)
           return 0
         when "--no-reload" then reload = false
+        when "--check-native" then check_native = true
+        when NATIVE_BUILD_OPTION
+          option = native_build_option(arg, args)
+          return usage(program, err, "#{arg} needs a gem name or include directory") unless option
+
+          native_build_args.concat(option)
         when "-p", "--port"
           port = args.shift
           return usage(program, err, "--port needs a port number") if port.nil?
@@ -68,6 +80,7 @@ class Road
         else positional << arg
         end
       end
+      return usage(program, err, "--gem and -I require --check-native") if !check_native && !native_build_args.empty?
       return usage(program, err, "expected at most one ENTRY path") if positional.length > 1
       unless port.to_s.match?(/\A\d+\z/) && (0..65_535).cover?(port.to_i)
         return usage(program, err, "invalid --port #{port.inspect} (expected 0..65535)")
@@ -75,12 +88,25 @@ class Road
 
       begin
         server = new(dir:, entry: positional.first, host:, port: port.to_i,
-          reload:, poll:, out:, err:, program:)
+          reload:, poll:, out:, err:, program:, check_native:, native_build_args:)
       rescue ArgumentError => e
         err.puts "#{program}: #{e.message}"
         return 1
       end
       server.run
+    end
+
+    def self.native_build_option(arg, args)
+      flag = arg.start_with?("--gem") ? "--gem" : "-I"
+      value = if arg == flag
+                args.shift
+              else
+                attached = arg.delete_prefix(flag)
+                flag == "--gem" ? attached.delete_prefix("=") : attached
+              end
+      return if value.nil? || value.empty? || (arg == flag && value.start_with?("-"))
+
+      [flag, value]
     end
 
     def self.parse_poll(str)
@@ -100,7 +126,7 @@ class Road
 
     def initialize(dir: Dir.pwd, entry: nil, host: "127.0.0.1", port: 4592, reload: true,
                    poll: 0.3, out: $stdout, err: $stderr, program: "road server",
-                   on_ready: nil, on_change: nil, frontend: :auto)
+                   on_ready: nil, on_change: nil, frontend: :auto, check_native: false, native_build_args: [])
       @dir = File.expand_path(dir)
       @entry = resolve_entry(entry)
       @host = host
@@ -131,15 +157,27 @@ class Road
       @frontend_pid = nil
       @stopping = false
       @snapshot = {}
+      return unless check_native
+
+      require_relative "native_check"
+      env = File.file?(File.join(@dir, "Gemfile")) ? DevServer.project_bundle_env(@dir) : ENV.to_h
+      @native_check = NativeCheck.new(dir: @dir, entry: @entry, env:, build_args: native_build_args) do |stream, message|
+        io = stream == :err ? err : out
+        io.puts "#{program}: #{message}"
+        io.flush
+      end
     end
 
     # Runs the server in the foreground until SIGINT/SIGTERM (returns 0) or fatal boot error (1).
     def run
       prev_int = Signal.trap("INT") { @stopping = true }
       prev_term = Signal.trap("TERM") { @stopping = true }
-      @snapshot = take_snapshot if @reload
+      @snapshot = take_snapshot if @reload || @native_check
 
       return 1 unless start_checked(initial: true)
+
+      @native_check&.schedule
+      pending_changes = []
 
       until @stopping
         sleep_step(@poll)
@@ -165,38 +203,47 @@ class Road
           @err.flush
         end
 
-        next unless @reload
+        next unless @reload || @native_check
 
         current = take_snapshot
         changed = diff_snapshots(@snapshot, current)
-        next if changed.empty?
+        if changed.empty?
+          @native_check&.tick
+          next
+        end
 
         @snapshot = current
-        @on_change&.call(changed)
+        @native_check&.invalidate
+        next unless @reload
 
-        rb_changed = changed.select { |rel| rel.end_with?(".rb") && File.file?(File.join(@dir, rel)) }
-        bad = first_syntax_error(rb_changed)
+        @on_change&.call(changed)
+        pending_changes |= changed
+
+        rb_paths = pending_changes.select { |rel| rel.end_with?(".rb") && current.key?(rel) }
+        bad = first_syntax_error(rb_paths)
         if bad
           @err.puts "#{@program}: syntax error in #{bad[0]}: #{bad[1]} (keeping previous server running)"
           @err.flush
           next
         end
 
-        err_msg = recompile_assets(changed)
+        err_msg = recompile_assets(pending_changes)
         if err_msg
           @err.puts "#{@program}: #{err_msg} (keeping previous server running)"
           @err.flush
           next
         end
 
+        pending_changes.clear
         @out.puts "#{@program}: reloading (#{changed.join(", ")})"
         @out.flush
         stop_backend
-        start_checked(initial: false)
+        @native_check&.schedule if start_checked(initial: false)
       end
       0
     ensure
       stop_all_children
+      @native_check&.stop
       Signal.trap("INT", prev_int) if prev_int
       Signal.trap("TERM", prev_term) if prev_term
     end
@@ -523,7 +570,7 @@ class Road
     # Recompiles views.rb / locales.rb when source files change. Returns nil on success
     # or an error message string when compilation failed.
     def recompile_assets(changed)
-      recompiled = false
+      recompiled = []
       if changed.any? { |rel| rel.start_with?("views/") && rel.end_with?(".erb") }
         views_dir = File.join(@dir, "views")
         if File.directory?(views_dir)
@@ -531,7 +578,7 @@ class Road
           code = Road::ViewsCommand.run([views_dir, File.join(@dir, "views.rb")], "road views", @out, err_buf)
           return err_buf.string.strip unless code == 0
 
-          recompiled = true
+          recompiled << "views.rb"
         end
       end
       if changed.any? { |rel| rel.start_with?("locales/") && rel.end_with?(".json") }
@@ -541,10 +588,15 @@ class Road
           code = Road::I18nCommand.run([loc_dir, File.join(@dir, "locales.rb")], "road i18n", @out, err_buf)
           return err_buf.string.strip unless code == 0
 
-          recompiled = true
+          recompiled << "locales.rb"
         end
       end
-      @snapshot = take_snapshot if recompiled
+      recompiled.each do |rel|
+        stat = File.stat(File.join(@dir, rel))
+        @snapshot[rel] = [stat.mtime.to_f, stat.size]
+      rescue Errno::ENOENT
+        @snapshot.delete(rel)
+      end
       nil
     end
   end

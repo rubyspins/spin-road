@@ -130,21 +130,26 @@ class Road
     # :failed. Unless it succeeds, the whole group is killed, also on an interrupt.
     def self.run_group(command, timeout, **options)
       start = now
-      pid = Process.spawn(*command, pgroup: true, **options)
-      status = nil
-      begin
-        deadline = start + timeout
-        while status.nil? && now < deadline
-          _, status = Process.wait2(pid, Process::WNOHANG)
-          sleep 0.05 unless status
-        end
-        seconds = (now - start).round(1)
-        return Result.new(:timeout, seconds, nil) if status.nil?
+      # Defer signals through spawn and cleanup so interruption cannot strand the group.
+      Thread.handle_interrupt(SignalException => :never) do
+        pid = Process.spawn(*command, pgroup: true, **options)
+        status = nil
+        begin
+          Thread.handle_interrupt(SignalException => :immediate) do
+            deadline = start + timeout
+            while status.nil? && now < deadline
+              _, status = Process.wait2(pid, Process::WNOHANG)
+              sleep 0.05 unless status
+            end
+          end
+          seconds = (now - start).round(1)
+          return Result.new(:timeout, seconds, nil) if status.nil?
 
-        Result.new(status.success? ? :ok : :failed, seconds, status.exitstatus)
-      ensure
-        # A failed command can leave a child running even after we reaped its leader.
-        stop_group(pid) unless status&.success?
+          Result.new(status.success? ? :ok : :failed, seconds, status.exitstatus)
+        ensure
+          # A failed command can leave a child running even after we reaped its leader.
+          stop_group(pid) unless status&.success?
+        end
       end
     end
 

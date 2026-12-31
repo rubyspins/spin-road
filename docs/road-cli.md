@@ -58,7 +58,7 @@ It runs code from the project, so use it only in projects you trust. It refuses 
 `APP_ENV`, `RACK_ENV`, `ROAD_ENV` or `RAILS_ENV` says so.
 
 - `--port PORT` and `--bind HOST` change the address.
-- `--check-native` also makes sure the compiler is ready.
+- `--check-native` also prepares the pinned compiler and enables background native builds.
 - `--no-reload` and `--poll SECONDS` control reloading.
 - `--dry-run` shows the plan without running any of the app's code.
 
@@ -75,6 +75,25 @@ save a syntax error, it tells you, and the last working version keeps answering.
 
 It runs `server.rb`, or `config.ru` when there is none, or the file you name. It takes `--bind`, `--no-reload` and `--poll`
 too. With a frontend, it runs the frontend's own development server and passes API requests to Road.
+
+To check native builds as you edit, run `bundle exec road setup` once, then
+`bundle exec road server --check-native`. This also accepts a pinned compiler set through `SPINEL_ROOT`.
+Use a Ruby entry file such as `server.rb`. With a Rack entry, Road checks the sibling `server.rb`.
+
+Both `road server` and `road spin-up` accept repeatable `--gem NAME` and `-I DIR` flags with `--check-native`:
+
+```sh
+bundle exec road server --check-native --gem my_gem -I "shared lib"
+```
+
+These flags go to `road-build`. Gems come from the app's bundle, and relative include paths resolve from the app
+directory. The CRuby app keeps its ordinary load paths. The watcher tracks project files and skips installed gems
+and directories outside the project.
+
+Rack keeps serving on CRuby. Road checks once at startup and again after changes settle, including Ruby migrations
+and ERB templates. It ignores build outputs and discards results for older edits. The status shows the last successful
+check and compiler errors. A pass means the app compiled. Run `road test` separately for tests. Add `--no-reload` for a
+startup-only check. The executable stays in a temporary directory and is never started by the watcher.
 
 ## road generate resource
 

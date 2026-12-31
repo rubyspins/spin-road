@@ -76,61 +76,7 @@ Dir.mktmpdir("road-dev-fe") do |base|
   RUBY
 
   # Fake node + pnpm (runs a tiny Ruby HTTP server that proxies /items* to BACKEND_URL)
-  proxy_script = File.join(fake_bin, "mock_vite.rb")
-  File.write(proxy_script, <<~'RUBY')
-    require "net/http"
-    require "socket"
-    require "uri"
-    host = "127.0.0.1"
-    port = 5173
-    args = ARGV.dup
-    until args.empty?
-      a = args.shift
-      host = args.shift if a == "--host"
-      port = args.shift.to_i if a == "--port"
-    end
-    File.write(ENV["MOCK_FE_PID_FILE"], Process.pid.to_s) if ENV["MOCK_FE_PID_FILE"]
-    exit 42 if ENV["MOCK_FE_FAIL"] == "1"
-    backend = URI(ENV.fetch("BACKEND_URL"))
-    server = TCPServer.new(host, port)
-    stop = false
-    Signal.trap("TERM") { stop = true; server.close rescue nil }
-    Signal.trap("INT") { stop = true; server.close rescue nil }
-    until stop
-      sock = begin
-        server.accept
-      rescue IOError, Errno::EBADF
-        break
-      end
-      req_line = sock.gets
-      if req_line
-        method, path = req_line.split(" ", 3)
-        req_headers = {}
-        while (line = sock.gets) && line != "\r\n"
-          k, v = line.split(":", 2)
-          req_headers[k.strip.downcase] = v.strip if v
-        end
-        if path == "/__crash"
-          sock.write("HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbye!")
-          sock.close
-          exit 9
-        elsif path.start_with?("/items")
-          http = Net::HTTP.new(backend.host, backend.port)
-          req = Net::HTTP::Get.new(path)
-          req["Cookie"] = req_headers["cookie"] if req_headers["cookie"]
-          res = http.request(req)
-          head = +"HTTP/1.1 #{res.code} #{res.message}\r\n"
-          res.each_header { |k, v| head << "#{k}: #{v}\r\n" unless k == "transfer-encoding" }
-          head << "connection: close\r\n\r\n"
-          sock.write(head + res.body.to_s)
-        else
-          body = "<html>frontend pid=#{Process.pid}</html>"
-          sock.write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
-        end
-      end
-      sock.close rescue nil
-    end
-  RUBY
+  proxy_script = File.expand_path("../fixtures/frontend_proxy.rb", __dir__)
 
   File.write(File.join(fake_bin, "node"), "#!/bin/sh\necho v22.15.0\n")
   File.write(File.join(fake_bin, "pnpm"), <<~SH)
