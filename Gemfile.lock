@@ -64,6 +64,10 @@ GEM
     lint_roller (1.1.0)
     logger (1.7.0)
     mini_portile2 (2.8.9)
+    net-protocol (0.4.0)
+      timeout
+    net-smtp (0.5.2)
+      net-protocol
     parallel (2.3.1)
     parser (3.3.14.0)
       ast (~> 2.4.1)
@@ -107,6 +111,8 @@ GEM
       rubocop-ast (>= 1.47.1, < 2.0)
     ruby-progressbar (1.13.0)
     sexp_processor (4.17.6)
+    spin-jobs (0.4.2)
+      spin-off (>= 0.9.0, < 1)
     spin-lint (0.3.1)
       debride (~> 1.13)
       flay (~> 2.13)
@@ -115,10 +121,13 @@ GEM
       reek (~> 6.5)
       rubocop (~> 1.93.0)
       rubocop-performance (~> 1.27.0)
+    spin-mail (0.1.1)
+      net-smtp (>= 0.5, < 1)
     sqlite3 (2.10.2)
       mini_portile2 (~> 2.8.0)
     sqlite3 (2.10.2-arm64-darwin)
     sqlite3 (2.10.2-x86_64-linux-gnu)
+    timeout (0.6.1)
     tsort (0.2.0)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
@@ -133,7 +142,9 @@ DEPENDENCIES
   bcrypt (= 3.1.22)
   fiddle (= 1.1.8)
   rack (= 3.2.9)
+  spin-jobs (~> 0.4.1)
   spin-lint (~> 0.1)
+  spin-mail (~> 0.1.1)
   spin-off!
   spin-road!
   sqlite3 (= 2.10.2)
@@ -159,6 +170,8 @@ CHECKSUMS
   lint_roller (1.1.0) sha256=2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
   mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
+  net-smtp (0.5.2) sha256=35103cc04d6b2d94632f9928ede07483c24b70b9c0db1f231fea43909b678f3c
   parallel (2.3.1) sha256=3cec4d2f5dadff562e50599f1f36cab8742e14c346bfc6404fbf645369532bca
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
   path_expander (2.0.2) sha256=e1558e0b025b1db79cd2a5625ca6b22ef869c1e4b64d2e824007d593208ed5ab
@@ -175,12 +188,15 @@ CHECKSUMS
   rubocop-performance (1.27.0) sha256=eeeb1374d062a368ee1c787b70eb0b0cc4b184cb1f8565f424760946146d61ce
   ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
   sexp_processor (4.17.6) sha256=3c5d0e9db06377abde06db51dbacb14ce239ed0bd038ae515bc42c81602c6c1f
+  spin-jobs (0.4.2) sha256=ebd0048e4fea2f752d1765b4140d934aa4fe99111110efead96d49099ac467ca
   spin-lint (0.3.1) sha256=622ec32e2f1b90273ed55c3a4dd7f2880d6cd1ece18f3e75192dff14561568ac
+  spin-mail (0.1.1) sha256=a994b4dd05d6b055e5ba1a667877351dfde4627225e79b226d0dfbeeb0dfe75c
   spin-off (0.17.0)
   spin-road (0.18.2)
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-arm64-darwin) sha256=5b0d235ea037e6dcd1b8387a19d73be571917db9f93044d35741cf933a21a37d
   sqlite3 (2.10.2-x86_64-linux-gnu) sha256=ca92731ab464df9cae503fa1a439a549e2724f6953c8c05a7769b59366e38f15
+  timeout (0.6.1) sha256=78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb
   tsort (0.2.0) sha256=9650a793f6859a43b6641671278f79cfead60ac714148aabe4e3f0060480089f
   unicode-display_width (3.3.0) sha256=4b7aa66a4b11db50f6f7e98411215cd0dd10eaecb665d36eec5bcacb3fa0b613
   unicode-emoji (4.3.0) sha256=11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce

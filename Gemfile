@@ -11,6 +11,10 @@ gem "fiddle", "1.1.8" # OpenSSL 3.2+ Argon2id on CRuby 4.0+ (default gem on 3.3/
 gem "rack", "3.2.9"
 gem "sqlite3", "2.10.2"
 
+# What road generate password-reset adds to an app
+gem "spin-jobs", "~> 0.4.1", require: false
+gem "spin-mail", "~> 0.1.1", require: false
+
 # bin/lint
 group :lint do
   gem "spin-lint", "~> 0.1", require: false

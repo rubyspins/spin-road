@@ -5,6 +5,7 @@
 #   road new NAME [--path DIR] [--dry-run]    a new app from the starter, in DIR/NAME
 #   road generate migration NAME [--dry-run]  the next db/migrations/NNN_NAME.rb, listed in db/migrations.rb
 #   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]  migration, model, routes and tests
+#   road generate password-reset [--dry-run]  a page to choose a new password through an emailed link
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  views/**/*.erb into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
@@ -23,6 +24,7 @@ require "rbconfig"
 require_relative "../lib/road/version"
 require_relative "../lib/road/argon2"
 require_relative "../lib/road/authentication_command"
+require_relative "../lib/road/password_reset_command"
 require_relative "../lib/road/rack_middleware"
 require_relative "../lib/road/views_command"
 require_relative "../lib/road/paths_command"
@@ -83,6 +85,8 @@ module RoadCommand
       #{Road::ModelCommand.help("road generate model").rstrip}
 
       #{Road::AuthenticationCommand.help.rstrip}
+
+      #{Road::PasswordResetCommand.help.rstrip}
     TEXT
     "views" => Road::ViewsCommand.help("road views"),
     "paths" => Road::PathsCommand.help("road paths"),
@@ -373,6 +377,7 @@ module RoadCommand
     return Road::ResourceCommand.run(argv[1..], "road generate resource") if argv.first == "resource"
     return Road::ModelCommand.run(argv[1..], "road generate model") if argv.first == "model"
     return Road::AuthenticationCommand.run(argv[1..]) if argv.first == "authentication"
+    return Road::PasswordResetCommand.run(argv[1..]) if argv.first == "password-reset"
 
     if argv == ["-h"] || argv == ["--help"]
       print HELP["generate"]

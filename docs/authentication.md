@@ -24,6 +24,39 @@ bundle exec ruby server.rb create-account ada@example.com
 build/shop create-account ada@example.com                   # the same, natively
 ```
 
+## Forgotten passwords
+
+```sh
+bundle exec road generate password-reset
+bundle install
+bundle exec road db migrate
+```
+
+This adds a "Forgot your password?" link to the sign-in page. It emails people a link to choose a new password, which works
+once, for 15 minutes. While you develop, no email is sent: open the files in `tmp/mail` instead.
+
+To send real email, set these where the app runs:
+
+| Variable | Example |
+| --- | --- |
+| `SMTP_HOST` | `smtp.example.com` |
+| `SMTP_USER`, `SMTP_PASSWORD` | what your mail service gave you |
+| `MAIL_FROM` | `Bookstore <hello@example.com>` |
+| `BASE_URL` | `https://example.com`, which the links start with |
+| `SMTP_PORT`, `SMTP_SECURITY` | `587` and `starttls` unless you say otherwise. For port 465, use `tls` |
+
+The server sends email in the background, and tries a failed one again, five times in all. Only `server.rb` does this: with
+`config.ru` under Puma, call `PasswordReset.send_waiting` every second from a process of your own.
+
+The email comes from [spin-mail](https://github.com/rubyspins/spin-mail) and waits in
+[spin-jobs](https://github.com/rubyspins/spin-jobs). `bin/check` names both for native tests. Do the same when you build:
+
+```sh
+bundle exec road build server.rb -o build/shop --gem spin-jobs --gem spin-mail
+```
+
+To send other email from your app, call `Mailer.deliver` in `mailer.rb`.
+
 ## Close your pages
 
 **The pages you already have stay open to everyone.** Only `/account` asks for a sign-in, because Road can't know which of
@@ -74,8 +107,10 @@ When no digest in `accounts` starts with `$2` any more, everyone has moved over,
 | plants a session before sign-in | gives the session a new identifier at sign-in |
 | sends a form from another site | refuses it ([how](sessions.md#forms-from-other-sites)) |
 | guesses passwords | applies the limits above, and asks for at least 12 characters |
-| tries to find out who has an account | answers a sign-in with an unknown address just as it answers a wrong password, and as slowly |
+| tries to find out who has an account | answers a sign-in with an unknown address just as it answers a wrong password, and as slowly. Asking for a new password looks the same for every address |
+| gets hold of an old password link | refuses it once it was used, after 15 minutes, or when the password has changed since. The database keeps only a digest of it |
+| floods someone with password emails | sends an address 3 in 15 minutes at most |
 | sends a link that leads elsewhere after sign-in | follows only addresses inside your app |
 
-Some things are left for you to add: resetting a forgotten password, confirming email addresses, two-factor sign-in, and
+Some things are left for you to add: confirming email addresses, two-factor sign-in, and
 signing in with another service. An app on PostgreSQL also needs [another session store](sessions.md#other-backends).

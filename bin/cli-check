@@ -25,7 +25,7 @@
 #      fail without writing, and the generated views render the same on CRuby and natively;
 #   8. road paths, road i18n (with --check and CRuby/native parity) and road server
 #      (readiness, HTTP response and clean SIGTERM shutdown) from the installed gem;
-#   9. road db migrate and road generate resource (JSON + --html) and authentication in a
+#   9. road db migrate and road generate resource (JSON + --html), authentication and password-reset in a
 #      fresh app: two resources, accounts, refusals and rollback, road test on CRuby and native (including
 #      a broken generated assertion), and live Rack/native HTTP replay covering starter
 #      routes, JSON CRUD (201/404/422/unknown/delete) HTML escaping + CSRF, and signing in.
@@ -365,12 +365,14 @@ echo "  refusals and rollback left blog unchanged"
 
 expect_status 0 "generate comment (--html)" blog_road generate resource comment author:string body:text --html
 expect_status 0 "generate authentication" blog_road generate authentication
+expect_status 0 "generate password-reset" blog_road generate password-reset
+(cd "$BLOG" && BUNDLE_APP_CONFIG="$BLOG/.bundle" bundle install --prefer-local --quiet) || fail "bundle install for blog with email"
 expect_status 0 "road views --check after --html" blog_road views --check
-expect_status 0 "road db migrate (v4)" env BLOG_DB="$WORK/blog-scratch.sqlite3" bash -c "cd \"$BLOG\" && BUNDLE_APP_CONFIG=\"$BLOG/.bundle\" bundle exec road db migrate"
-grep -q 'at schema version 4' "$WORK/out.txt" || fail "road db migrate did not reach version 4"
+expect_status 0 "road db migrate (v5)" env BLOG_DB="$WORK/blog-scratch.sqlite3" bash -c "cd \"$BLOG\" && BUNDLE_APP_CONFIG=\"$BLOG/.bundle\" bundle exec road db migrate"
+grep -q 'at schema version 5' "$WORK/out.txt" || fail "road db migrate did not reach version 5"
 
 blog_road test | tee "$WORK/blog-test.txt" | sed 's/^/    /'
-[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 8 ] || fail "blog road test did not pass all 4 suites on both runtimes"
+[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 10 ] || fail "blog road test did not pass all 5 suites on both runtimes"
 
 cp "$BLOG/test/articles_test.rb" "$WORK/articles_test.rb"
 sed -i.bak 's/check "create", created.status, 201/check "create", created.status, 200/' "$BLOG/test/articles_test.rb" && rm "$BLOG/test/articles_test.rb.bak"

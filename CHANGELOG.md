@@ -17,6 +17,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road server --check-native` checks pinned Spinel builds in the background while CRuby serves the app. It coalesces edits, discards obsolete build results and reports compiler errors with the last successful check. `road spin-up --check-native` prepares the compiler and enables the same watcher. Both accept repeatable `--gem NAME` and `-I DIR` flags for native search paths.
 - `road routes` lists an app's routes with their names, mounted ones included. `--json` prints them as JSON.
 - `road db seed` runs the app's `db/seeds.rb` to fill a development database. It refuses in production, and no other command runs it.
+- `road generate password-reset` adds a "Forgot your password?" page to an app with accounts. It emails a link that works once, for 15 minutes, through `spin-mail` and `spin-jobs`. [Forgotten passwords](docs/authentication.md#forgotten-passwords) shows how to set up email.
 
 ### Changed
 

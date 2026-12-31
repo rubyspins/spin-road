@@ -14,6 +14,7 @@ Road version the app asks for.
 | [`road server`](#road-server) | Starts an app that is already set up |
 | [`road generate resource`](#road-generate-resource) | Writes a table, a model, routes, pages and tests |
 | [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
+| [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
 | [`road generate migration`](#road-generate-migration) | Starts a database change |
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the ERB views |
@@ -124,6 +125,15 @@ bundle exec road generate authentication
 Writes accounts with pages to sign up, sign in, sign out and change the password. `--no-sign-up` leaves out the public
 sign-up page. It refuses an app that already has sessions, those routes or those files.
 [Accounts and sign-in](authentication.md) explains the rest.
+
+## road generate password-reset
+
+```sh
+bundle exec road generate password-reset
+```
+
+For an app with accounts: adds a "Forgot your password?" page, the emails it sends, and tests. It adds the `spin-jobs` and
+`spin-mail` gems to the `Gemfile`. [Forgotten passwords](authentication.md#forgotten-passwords) shows how to set up email.
 
 ## road generate migration
 
