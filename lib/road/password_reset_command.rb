@@ -12,10 +12,8 @@ class Road
     FLAGS = %w[--dry-run].freeze
     PATH = "/password-reset"
     GEMS = { "spin-jobs" => "~> 0.4.1", "spin-mail" => "~> 0.1.1" }.freeze
-    GEM_FLAGS = GEMS.keys.map { |name| "--gem #{name}" }.join(" ").freeze
     TOP_REQUIRES = ['require "openssl"', 'require "securerandom"', 'require "spin_jobs"', 'require "spin_mail"'].freeze
     SIGN_IN = "authentication/sign_in.erb"
-    BUILD = /road-build (?:"\$test"|server\.rb)/
 
     def self.help
       <<~TEXT
@@ -78,22 +76,8 @@ class Road
       refuse "server.rb has no line `#{serve.strip}` (as road new writes it) to add sending email to" unless server.include?(serve)
 
       @replaces << ["server.rb", server, server.sub(serve) { format(PasswordResetTemplates::SERVE, app_class) }]
-      change("Gemfile") do |text|
-        GEMS.reduce(text) do |all, (name, version)|
-          all.match?(/^\s*gem ["']#{name}["']/) ? all : "#{all.chomp}\ngem \"#{name}\", \"#{version}\"\n"
-        end
-      end
-      change("bin/check") { |text| text.gsub(BUILD) { |build| "#{build} #{GEM_FLAGS}" } }
+      add_gems(GEMS)
       change(".gitignore") { |text| text.match?(%r{^/?tmp/?$}) ? text : "#{text.chomp}\ntmp/\n" }
-    end
-
-    # Changes a file when there is one and it needs it.
-    def change(path)
-      return unless File.file?(path)
-
-      text = read(path)
-      changed = yield text
-      @replaces << [path, text, changed] unless changed == text
     end
 
     def edit_app(app)
@@ -103,6 +87,6 @@ class Road
       app.text
     end
 
-    def next_steps = "bundle install && road db migrate && road test. Native builds now need #{GEM_FLAGS}"
+    def next_steps = "bundle install && road db migrate && road test. Native builds now need #{gem_flags(GEMS)}"
   end
 end
