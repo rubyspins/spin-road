@@ -11,6 +11,8 @@ class Road
     OWN = "# People see and change their own records only. Others answer 404, as if they did not exist.\n"
     SHARED = "# For people who are signed in. All of them see and change every record.\n"
 
+    attr_reader :model, :plural, :html
+
     # kind is nil when nobody chose: public.
     def initialize(kind, model_class, plural, html:)
       @kind = kind || "public"
@@ -38,7 +40,7 @@ class Road
     def migration_lines = owner? ? ["  t.integer :account_id, null: false"] : []
     def index_lines = owner? ? ["schema.add_index :#{@plural}, :account_id"] : []
 
-    def model(text)
+    def owned_model(text)
       return text unless owner?
 
       id = "  column :id, :integer\n"

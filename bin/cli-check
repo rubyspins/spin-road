@@ -372,8 +372,8 @@ echo "  refusals and rollback left blog unchanged"
 
 expect_status 0 "generate comment (--html)" blog_road generate resource comment author:string body:text --html
 expect_status 0 "generate authentication" blog_road generate authentication
-expect_status 0 "generate note (owner, JSON)" blog_road generate resource note title:string --access owner
-expect_status 0 "generate letter (owner, HTML)" blog_road generate resource letter title:string --access owner --html
+expect_status 0 "generate note (owner, JSON)" blog_road generate resource note title:string --access owner --filter title --sort title
+expect_status 0 "generate letter (owner, HTML)" blog_road generate resource letter title:string --access owner --html --filter title --sort title
 expect_status 0 "generate password-reset" blog_road generate password-reset
 expect_status 0 "generate email-confirmation" blog_road generate email-confirmation
 expect_status 0 "generate two-factor" blog_road generate two-factor
@@ -406,7 +406,7 @@ counts = Jobs.queue.counts
 puts counts["pending"] == 0 && counts["done"] == 2 ? "jobs_test: all checks pass" : "FAIL: #{counts}"
 RUBY
 blog_road test | tee "$WORK/blog-test.txt" | sed 's/^/    /'
-[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 20 ] || fail "blog road test did not pass all 10 suites on both runtimes"
+[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 24 ] || fail "blog road test did not pass all 12 suites on both runtimes"
 
 cp "$BLOG/test/articles_test.rb" "$WORK/articles_test.rb"
 sed -i.bak 's/check "create", created.status, 201/check "create", created.status, 200/' "$BLOG/test/articles_test.rb" && rm "$BLOG/test/articles_test.rb.bak"

@@ -118,6 +118,8 @@ tests. With `--html` you also get pages and forms; without it, a JSON API. The l
   column that may be empty.
 - **Names** are singular: `book` gives `books`. For irregular ones, say `person --plural people`. You can't use `id`,
   `created_at`, `updated_at` or the name of a model method as a field.
+- **`--filter title,year`** and **`--sort title,year`** let people narrow and order the list by those fields:
+  [Filters and order](pagination.md#filters-and-order).
 - **Unknown fields** in a request get a 422, so nobody can set a column you didn't mean to offer.
 
 **The new routes are open to everyone** unless you say otherwise. In an app with [accounts](authentication.md), choose with

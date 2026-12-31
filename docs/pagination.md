@@ -75,6 +75,26 @@ Link: <?page=3>; rel="next", <?>; rel="prev"
 
 The links are relative to the address that was asked for. `<?>` is the first page.
 
+## Filters and order
+
+Name the fields that people may narrow and order a list by, and Road writes the rest:
+
+```sh
+bundle exec road generate resource book title:string year:integer published:boolean --filter published,year --sort title,year
+```
+
+`/books?published=true&sort=-title` now shows the published books, from Z to A. The `-` turns the order around. Books with the
+same title are ordered by their id, so none is skipped or shown twice between pages. The links to other pages keep the
+filters. With `--html` the page gets a form for them, which starts again from page 1.
+
+The code is `Book.list` in `models/book.rb`, yours to change. It takes rows and returns fewer of them, so with
+`--access owner` people still see only their own.
+
+- Only the fields you named reach the database. Another order, or a year that is not a number, gets a 422 that says what
+  is possible. Parameters the list doesn't know are ignored.
+- A filter finds exact matches, in `string`, `integer`, `boolean` and `date` fields. An empty one counts as not asked for.
+- You can order by every type but `text` and `json`. The migration adds an index for each order and filter.
+
 ## Long lists
 
 Numbered pages have two weak spots. To show page 1,000, the database reads the 999 pages before it and throws them away. And
