@@ -1,0 +1,167 @@
+views: exit 0, files changed
+  views/**/*.erb -> views.rb
+model: exit 0, files changed
+  create models/
+  create routes/
+  create db/migrations/002_create_notes.rb
+  create models/note.rb
+  create routes/notes.rb
+  create test/notes_test.rb
+  update db/migrations.rb: require_relative "migrations/002_create_notes"
+  update app.rb: mount "/notes", NotesRoutes
+  next: road db migrate && road test
+a good app: exit 0, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     skipped   left out by --ruby-only
+  verify: all checks pass on Ruby. The native tests were left out
+  my database: kept, made no other
+natively without a compiler: exit 3, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     NOT RUN   Spinel: not installed (run road setup, or set SPINEL_ROOT to a checkout at <commit>)
+             next: bundle exec road setup
+  verify: native did not pass
+a compiler of another version: exit 3, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     NOT RUN   Spinel: SPINEL_ROOT is at <commit>, not the pinned <commit> (Road <version> needs <commit>)
+             next: unset SPINEL_ROOT, then run bundle exec road setup
+  verify: native did not pass
+a migration that is not listed: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations FAILED    db/migrations.rb: db/migrations.rb disagrees with db/migrations (not required: 003_add_color): make each file in db/migrations one require_relative line, in version order, then run this again
+             next: correct db/migrations.rb as described
+  models     NOT RUN   waits for migrations
+             next: fix migrations, then run road verify again
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       FAILED    test/app_test.rb: FAIL every migration file is in db/migrations.rb: 1 (expected 0) (all of it: build/app_test-ruby.txt)
+             next: correct it, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: migrations, models, ruby did not pass
+repaired as it says, the model is behind: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     FAILED    models: road: drift: Note: notes.color has no column in the class
+             next: correct the model or add a migration
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       FAILED    test/notes_test.rb: FAIL models match schema: ["Note: notes.color has no column in the class"] (expected []) (all of it: build/notes_test-ruby.txt)
+             next: correct it, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: models, ruby did not pass
+and repaired: exit 0, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     skipped   left out by --ruby-only
+  verify: all checks pass on Ruby. The native tests were left out
+a migration that fails: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations FAILED    db/migrations/003_add_color.rb: no such table: nothing (Spinoff::SQLiteError) | no such table: nothing: (SQLite3::SQLException)
+             next: correct the migration, then run road verify again
+  models     NOT RUN   waits for migrations
+             next: fix migrations, then run road verify again
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       FAILED    test/app_test.rb: no such table: nothing (Spinoff::SQLiteError) | no such table: nothing: (SQLite3::SQLException) (all of it: build/app_test-ruby.txt)
+             next: correct it, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: migrations, models, ruby did not pass
+a stale view: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  FAILED    views.rb: road views: views.rb is stale (changed: hello.erb): run road views
+             next: bundle exec road views
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     skipped   left out by --ruby-only
+  verify: generated did not pass
+a missing gem: exit 1, nothing changed
+  gems       FAILED    Gemfile: Bundler can't satisfy your Gemfile's dependencies.
+             next: bundle install
+  migrations NOT RUN   waits for gems
+             next: fix gems, then run road verify again
+  models     NOT RUN   waits for gems
+             next: fix gems, then run road verify again
+  generated  NOT RUN   waits for gems
+             next: fix gems, then run road verify again
+  frontend   NOT RUN   waits for gems
+             next: fix gems, then run road verify again
+  ruby       NOT RUN   waits for gems
+             next: fix gems, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: gems, migrations, models, generated, frontend, ruby did not pass
+a failing test: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       FAILED    test/more_test.rb: FAIL sum: 3 (expected 4) (all of it: build/more_test-ruby.txt)
+             next: correct it, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: ruby did not pass
+a test that breaks: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       FAILED    test/more_test.rb: test/more_test.rb:1:in '<main>': no luck (RuntimeError) (all of it: build/more_test-ruby.txt)
+             next: correct it, then run road verify again
+  native     skipped   left out by --ruby-only
+  verify: ruby did not pass
+a test that hangs: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       TIMED OUT test/more_test.rb: stopped after 8 seconds. ruby:   app_test: all checks pass
+             next: find what hangs, or give it longer: road verify --timeout 16
+  native     skipped   left out by --ruby-only
+  verify: ruby did not pass
+a bin/check that leaves tests out: exit 3, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       NOT RUN   test/app_test.rb: bin/check succeeded, but only 0 of 2 test files ran (no build/app_test-ruby.txt)
+             next: make bin/check run every test/*_test.rb, as a new app's does
+  native     skipped   left out by --ruby-only
+  verify: ruby did not pass
+no tests: exit 3, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  frontend   skipped   the app has no frontend
+  ruby       NOT RUN   test: there is no test/*_test.rb
+             next: write a test in test/
+  native     skipped   left out by --ruby-only
+  verify: ruby did not pass
+json: exit 3, {"schema" => 1, "ok" => false, "target" => "native"}, gems passed, migrations passed, models passed, generated passed, frontend skipped, ruby passed, native not_run
+json keys: [["stage", "outcome", "location", "evidence", "next", "seconds"]]
+a wrong timeout: exit 2, nothing changed
+  road: usage: road verify [--ruby-only] [--json] [--timeout SECONDS]
+outside an app: exit 2, nothing changed
+  road: no app.rb and Gemfile here: run road verify in the directory of an app made by road new

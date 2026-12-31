@@ -23,6 +23,7 @@ Road version the app asks for.
 | [`road routes`](#road-routes) | Lists the app's routes |
 | [`road db migrate`, `road db seed`, `road db check`](#road-db) | Updates the database, adds sample data, or checks the models against the tables |
 | [`road test`](#road-test) | Runs the tests on Ruby and natively |
+| [`road verify`](#road-verify) | Runs every check and says which ones ran |
 | [`road build`](#road-build) | Builds the native program |
 | [`road setup`](#road-setup) | Installs the compiler |
 | [`road doctor`](#road-doctor) | Says what is missing on this machine |
@@ -268,6 +269,41 @@ Runs the app's `bin/check`: every test on Ruby, then the build and the same test
 compiler. `--offline` skips that and tests on Ruby only while there is no compiler. With a frontend, its checks run first.
 
 Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`.
+
+## road verify
+
+```sh
+bundle exec road verify
+```
+
+Is the app ready to hand over? This checks its gems, migrations, models, generated files and frontend, then runs the tests on
+Ruby and natively:
+
+```
+gems       ok        the bundle is complete
+migrations ok        every migration ran on an empty database
+models     ok        they match the migrated database
+generated  FAILED    views.rb: road views: views.rb is stale (changed: hello.erb): run road views
+           next: bundle exec road views
+frontend   skipped   the app has no frontend
+ruby       ok        2 of 2 test files ran
+native     NOT RUN   waits for generated
+           next: fix generated, then run road verify again
+verify: generated, native did not pass
+```
+
+`skipped` means the app has nothing to check there. `NOT RUN` means a check is needed and didn't happen, for example because the
+compiler isn't installed, so it never counts as a pass.
+
+It installs nothing, changes nothing outside `build/`, and runs the migrations on a temporary database. The tests are the ones
+your `bin/check` runs: it must write each one's output to `build/NAME-ruby.txt` and `build/NAME-native.txt`, as a new app's does.
+
+- `--ruby-only` leaves out the native tests, for a quick look while you work.
+- `--timeout SECONDS` stops a stage that takes longer (default 1800).
+- `--json` prints one JSON document: a `schema` number, `ok`, the `target` (`native` or `ruby`) and `stages`, each with a `stage`,
+  an `outcome` (`passed`, `failed`, `timed_out`, `not_run` or `skipped`), and the `location`, `evidence`, `next` step and `seconds`.
+
+It exits with 0 when everything needed passed, 1 when something failed, and 3 when nothing failed but a needed check did not run.
 
 ## road build
 
