@@ -1,7 +1,7 @@
 # Time zones and text
 
 Rails has `config.time_zone`, `time_ago_in_words`, `truncate`, `pluralize` and `word_wrap`. Road has none of them built
-in. This guide shows what to use instead, with code you can copy. It gives the same answers on Ruby and in a native program.
+in. This guide shows what to use instead. It gives the same answers on Ruby and in a native program.
 
 ## Time zones
 
@@ -85,37 +85,18 @@ because "3 hours ago" goes stale. To translate it, use the span's `count` and `u
 
 ## Text
 
-Copy the methods you need:
+Add [spin-yarn](https://github.com/rubyspins/spin-yarn) to your Gemfile:
 
 ```ruby
-module TextHelpers
-  def self.pluralize(count, one, many) = "#{count} #{count == 1 ? one : many}"
+require "spin_yarn"
 
-  # At most length characters, the ending included.
-  def self.truncate(text, length, ending: "…")
-    return text if text.length <= length
-
-    return ending[0, length] if length <= ending.length
-
-    "#{text[0, length - ending.length].rstrip}#{ending}"
-  end
-
-  # Lines of at most width characters, broken at spaces. A longer word is cut.
-  def self.word_wrap(text, width) = text.split("\n", -1).map { |line| wrap_line(line, width) }.join("\n")
-
-  def self.wrap_line(line, width)
-    lines = [""]
-    line.split.flat_map { |word| word.scan(/.{1,#{width}}/) }.each do |piece|
-      longer = lines.last.empty? ? piece : "#{lines.last} #{piece}"
-      longer.length <= width ? lines[-1] = longer : lines << piece
-    end
-    lines.join("\n")
-  end
-end
+SpinYarn.pluralize(2, "person", "people") # => "2 people"
+SpinYarn.truncate("A long title", 7)      # => "A long…"
+SpinYarn.word_wrap("one two three", 7)    # => "one two\nthree"
 ```
 
-- `truncate` counts characters, not bytes, so it is safe for Japanese or Ukrainian. Escape the result like any
-  other text.
+- `truncate` never cuts an emoji in half, and it is safe for Japanese or Ukrainian. Escape the result like any other text.
 - `word_wrap` is for plain-text email. In HTML, let CSS wrap the lines.
 - `pluralize` takes both words because it knows no grammar. For more than one language, use
   [translations](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views), which pick the right plural form for English, Japanese and Ukrainian.
+- It also makes slugs and writes file sizes.
