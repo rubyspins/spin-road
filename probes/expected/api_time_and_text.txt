@@ -29,3 +29,29 @@ midnight 2026-11-02T06:00Z reads 2026-11-02 00:00
 ""
 "ends with a break\n"
 "日本 語の\n文章"
+width must be 1 or more
+0: just now | たった今 | щойно
+59: just now | たった今 | щойно
+60: 1 minute ago | 1分前 | 1 хвилину тому
+119: 1 minute ago | 1分前 | 1 хвилину тому
+120: 2 minutes ago | 2分前 | 2 хвилини тому
+3599: 59 minutes ago | 59分前 | 59 хвилин тому
+3600: 1 hour ago | 1時間前 | 1 годину тому
+18000: 5 hours ago | 5時間前 | 5 годин тому
+86399: 23 hours ago | 23時間前 | 23 години тому
+86400: 1 day ago | 1日前 | 1 день тому
+1814400: 21 days ago | 21日前 | 21 день тому
+2591999: 29 days ago | 29日前 | 29 днів тому
+2592000: 1 month ago | 1か月前 | 1 місяць тому
+31449600: 11 months ago | 11か月前 | 11 місяців тому
+31536000: 1 year ago | 1年前 | 1 рік тому
+63072000: 2 years ago | 2年前 | 2 роки тому
+in 3 hours
+3時間後
+через 3 години
+just now
+1 день тому
+1日前
+1 day ago
+1 day ago
+just now

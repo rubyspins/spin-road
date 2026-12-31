@@ -1,7 +1,7 @@
 # Time zones and text
 
-Rails has `config.time_zone`, `time_ago_in_words`, `truncate`, `pluralize` and `word_wrap`. Road has none of them built
-in. This guide shows what to use instead, with code you can copy. It gives the same answers on Ruby and in a native program.
+`road/text` has what Rails calls `time_ago_in_words`, `truncate`, `pluralize` and `word_wrap`. Road has no
+`config.time_zone`: this guide shows what to do instead. Everything here gives the same answers on Ruby and in a native program.
 
 ## Time zones
 
@@ -70,52 +70,35 @@ The rule is only as good as the law behind it: this one is right from 2007 on, a
 Prefer the browser here too. Road has no list of time zones, so a server that must send email in every reader's zone
 needs a rule for each of them.
 
-### "3 hours ago"
-
-Add [spin-span](https://github.com/rubyspins/spin-span) 0.2 or later to your Gemfile:
+## "3 hours ago"
 
 ```ruby
-require "spin_span"
+require "road/text"
 
-"#{SpinSpan.between(post.created_at, Time.now).in_words} ago" # => "3 hours ago"
+Road::Text.time_ago(post.created_at)               # => "3 hours ago"
+Road::Text.time_ago(post.created_at, locale: "uk") # => "3 години тому"
+Road::Text.time_ago(sale.ends_at)                  # => "in 2 days"
 ```
 
+It speaks English, Japanese and Ukrainian, and answers in English for any other locale. With `translations` on, pass
+`locale: locale` to follow the visitor's language.
+
 It counts whole units, so its wording is simpler than Rails' "about 3 hours". On a page you cache, show the date instead,
-because "3 hours ago" goes stale. To translate it, use the span's `count` and `unit`.
+because "3 hours ago" goes stale. For tests, pass the time to count from as `now:`.
+
+For another language, take the `count` and `unit` from [spin-span](https://github.com/rubyspins/spin-span) and use your own
+translations.
 
 ## Text
 
-Copy the methods you need:
-
 ```ruby
-module TextHelpers
-  def self.pluralize(count, one, many) = "#{count} #{count == 1 ? one : many}"
-
-  # At most length characters, the ending included.
-  def self.truncate(text, length, ending: "…")
-    return text if text.length <= length
-
-    return ending[0, length] if length <= ending.length
-
-    "#{text[0, length - ending.length].rstrip}#{ending}"
-  end
-
-  # Lines of at most width characters, broken at spaces. A longer word is cut.
-  def self.word_wrap(text, width) = text.split("\n", -1).map { |line| wrap_line(line, width) }.join("\n")
-
-  def self.wrap_line(line, width)
-    lines = [""]
-    line.split.flat_map { |word| word.scan(/.{1,#{width}}/) }.each do |piece|
-      longer = lines.last.empty? ? piece : "#{lines.last} #{piece}"
-      longer.length <= width ? lines[-1] = longer : lines << piece
-    end
-    lines.join("\n")
-  end
-end
+Road::Text.pluralize(2, "person", "people") # => "2 people"
+Road::Text.truncate("A long title", 7)      # => "A long…"
+Road::Text.word_wrap("one two three", 7)    # => "one two\nthree"
 ```
 
-- `truncate` counts characters, not bytes, so it is safe for Japanese or Ukrainian. Escape the result like any
-  other text.
+- `truncate` counts characters, not bytes, so it is safe for Japanese or Ukrainian. The ending counts too. Change it with
+  `ending: "..."`. Escape the result like any other text.
 - `word_wrap` is for plain-text email. In HTML, let CSS wrap the lines.
 - `pluralize` takes both words because it knows no grammar. For more than one language, use
   [translations](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views), which pick the right plural form for English, Japanese and Ukrainian.

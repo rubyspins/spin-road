@@ -1,4 +1,5 @@
-# The code of docs/time-and-text.md: one time zone without a zone database, and Action View's text helpers.
+# docs/time-and-text.md: one time zone without a zone database (its code), and road/text.
+require_relative "../../lib/road/text"
 
 # US Central time, by the daylight saving rule in force since 2007.
 module CentralTime
@@ -26,31 +27,6 @@ module CentralTime
   end
 end
 
-module TextHelpers
-  def self.pluralize(count, one, many) = "#{count} #{count == 1 ? one : many}"
-
-  # At most length characters, the ending included.
-  def self.truncate(text, length, ending: "…")
-    return text if text.length <= length
-
-    return ending[0, length] if length <= ending.length
-
-    "#{text[0, length - ending.length].rstrip}#{ending}"
-  end
-
-  # Lines of at most width characters, broken at spaces. A longer word is cut.
-  def self.word_wrap(text, width) = text.split("\n", -1).map { |line| wrap_line(line, width) }.join("\n")
-
-  def self.wrap_line(line, width)
-    lines = [""]
-    line.split.flat_map { |word| word.scan(/.{1,#{width}}/) }.each do |piece|
-      longer = lines.last.empty? ? piece : "#{lines.last} #{piece}"
-      longer.length <= width ? lines[-1] = longer : lines << piece
-    end
-    lines.join("\n")
-  end
-end
-
 def central(label, time) = puts("#{label}: #{CentralTime.format(time, "%Y-%m-%d %H:%M:%S")} #{CentralTime.summer?(time)}")
 
 central "winter", Time.utc(2026, 1, 15, 12)
@@ -66,19 +42,39 @@ central "months that start on a Sunday", Time.utc(2009, 3, 8, 8)
   puts "midnight #{midnight.strftime("%Y-%m-%dT%H:%MZ")} reads #{CentralTime.format(midnight, "%Y-%m-%d %H:%M")}"
 end
 
-[0, 1, 2, 21].each { |n| puts TextHelpers.pluralize(n, "person", "people") }
+[0, 1, 2, 21].each { |n| puts Road::Text.pluralize(n, "person", "people") }
 
-p TextHelpers.truncate("short", 5)
-p TextHelpers.truncate("shorter", 5)
-p TextHelpers.truncate("one two three", 5)
-p TextHelpers.truncate("日本語の長い文章", 5)
-p TextHelpers.truncate("Привіт, світе", 7, ending: "...")
-p TextHelpers.truncate("abcdef", 0)
+p Road::Text.truncate("short", 5)
+p Road::Text.truncate("shorter", 5)
+p Road::Text.truncate("one two three", 5)
+p Road::Text.truncate("日本語の長い文章", 5)
+p Road::Text.truncate("Привіт, світе", 7, ending: "...")
+p Road::Text.truncate("abcdef", 0)
 
-p TextHelpers.word_wrap("aaa bbb ccc\n\nddd", 7)
-p TextHelpers.word_wrap("exactly ten", 7)
-p TextHelpers.word_wrap("a unbreakable word", 5)
-p TextHelpers.word_wrap("unbreakable", 5)
-p TextHelpers.word_wrap("", 5)
-p TextHelpers.word_wrap("ends with a break\n", 40)
-p TextHelpers.word_wrap("日本 語の 文章", 5)
+p Road::Text.word_wrap("aaa bbb ccc\n\nddd", 7)
+p Road::Text.word_wrap("exactly ten", 7)
+p Road::Text.word_wrap("a unbreakable word", 5)
+p Road::Text.word_wrap("unbreakable", 5)
+p Road::Text.word_wrap("", 5)
+p Road::Text.word_wrap("ends with a break\n", 40)
+p Road::Text.word_wrap("日本 語の 文章", 5)
+begin
+  Road::Text.word_wrap("a", 0)
+rescue ArgumentError => e
+  puts e.message
+end
+
+NOW = Time.utc(2026, 7, 1, 12)
+LOCALES = %w[en ja uk].freeze
+minute = 60
+hour = 60 * minute
+day = 24 * hour
+[0, 59, 60, 119, 2 * minute, hour - 1, hour, 5 * hour, day - 1, day, 21 * day, 30 * day - 1, 30 * day,
+ 364 * day, 365 * day, 730 * day].each do |seconds|
+  words = LOCALES.map { |locale| Road::Text.time_ago(Time.at(NOW.to_i - seconds), now: NOW, locale:) }
+  puts "#{seconds}: #{words.join(" | ")}"
+end
+LOCALES.each { |locale| puts Road::Text.time_ago(Time.at(NOW.to_i + (3 * hour)), now: NOW, locale:) }
+puts Road::Text.time_ago(Time.at(NOW.to_i + 59), now: NOW)
+["uk-UA", "JA_jp", "fr", ""].each { |locale| puts Road::Text.time_ago(Time.at(NOW.to_i - day), now: NOW, locale:) }
+puts Road::Text.time_ago(Time.now)

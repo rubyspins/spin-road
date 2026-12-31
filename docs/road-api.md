@@ -115,4 +115,5 @@ Every helper in a route or filter is a class method on `Road` reading the active
 | `Road::Testing::Client` (`road/testing`) | In-process route testing on CRuby and Spinel — [Testing](testing.md) |
 | `Road::SQLite`, `Road::SQLitePool`, `Road::SQLiteError` (`road/sqlite`) | SQLite connection alias and per-thread pool — [Operations](operations.md#serving-concurrent-slow-requests-roadthreads) |
 | `road/threads`, `Road.thread_id`, `Road::Lock`, `Road::Semaphore` | Opt-in per-worker thread pool — [Operations](operations.md#serving-concurrent-slow-requests-roadthreads) |
+| `Road::Text.time_ago`, `pluralize`, `truncate`, `word_wrap` (`road/text`) | "3 hours ago" and other text for pages and email — [Time zones and text](time-and-text.md) |
 | `Road::UserAgent` (`road/user_agent`) | Browser and OS parsing from `User-Agent` — [Utilities](requests-and-responses.md#escaping-negotiation-forms-flash-i18n-and-views) |
