@@ -262,8 +262,6 @@ class Road
 
     def self.render_starter_model(class_name, app_module, declarations)
       <<~RUBY
-        # frozen_string_literal: true
-
         # #{class_name}: editable Spinoff::Model.
         # Columns stay literal so CRuby and Spinel native builds share the same file.
         class #{class_name} < Spinoff::Model
