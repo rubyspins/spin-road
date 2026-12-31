@@ -15,6 +15,8 @@
 # Tags: <%= expr %> HTML-escapes through Road.h, <%== expr %> inserts as is (for
 # partials: <%== Views.row(post: post) %>), <% code %> runs Ruby, <%# ... %> is a
 # comment, <%% writes a literal "<%". <%= yield %> inserts the block's HTML unescaped.
+# <%== Views.card(title: t) do %>...<% end %> passes the HTML between the tags to card,
+# whose <%= yield %> inserts it. Use <%== here: <%= escapes the HTML that card returns.
 # A line holding only a <% %> or <%# %> tag leaves no blank line behind, and -%>
 # drops the newline after any tag. The file's final newline is dropped, so a partial
 # inserted on its own line adds no blank line. The first comment may declare the method's keyword
@@ -66,10 +68,18 @@ class Road
     end
     LOCALS = /\A\s*locals:\s*\((.*)\)\s*\z/m
 
+    # An output tag's block that is still open: the buffer around it, its own buffer, what
+    # closes the statement after "end", and how many Ruby blocks were open before it.
+    OutputBlock = Struct.new(:outer, :buffer, :closing, :depth)
+
     # The Ruby source of one view method named name, from ERB source.
     def self.method_source(name, erb, path = name)
       params = nil
       body = []
+      out = "__out"
+      depth = 0
+      blocks = []
+      buffers = 0
       text = erb.delete_suffix("\n")
       pos = 0
       while (m = next_tag(text, pos))
@@ -79,7 +89,7 @@ class Road
         trim = m.trim
         after = m.last
         if kind == "%"
-          body << literal_line(literal + "<%")
+          body << literal_line(literal + "<%", out)
           pos = m.first + 3
           next
         end
@@ -91,7 +101,8 @@ class Road
         elsif trim == "-" && text[after] == "\n"
           after += 1
         end
-        body << literal_line(literal) unless literal.empty?
+        body << literal_line(literal, out) unless literal.empty?
+        code = inner.strip
         case kind
         when "#"
           if (decl = inner.match(LOCALS))
@@ -99,29 +110,57 @@ class Road
 
             params = decl[1].strip
           end
-        when "=="
-          body << "  __out << (#{inner.strip}).to_s"
-        when "="
-          expr = inner.strip
-          body << (expr == "yield" ? "  __out << yield.to_s" : "  __out << Road.h(#{argument(expr)})")
+        when "==", "="
+          opens = nesting(code)
+          opening, closing = output_call(kind, code, opens.positive?)
+          body << "  #{out} << #{opening}#{code}#{closing unless opens.positive?}"
+          if opens.positive?
+            blocks << OutputBlock.new(out, "__out#{buffers += 1}", closing, depth)
+            depth += opens
+            out = blocks.last.buffer
+            body << "  #{out} = +\"\""
+          end
         else
-          body << "  #{inner.strip}"
+          depth += nesting(code)
+          if blocks.any? && depth <= blocks.last.depth && code.match?(/\Aend\b/)
+            block = blocks.pop
+            body << "  #{out}" << "  #{code}#{block.closing}"
+            out = block.outer
+          else
+            body << "  #{code}"
+          end
         end
         pos = after
       end
       rest = text[pos..]
-      body << literal_line(rest) unless rest.empty?
+      body << literal_line(rest, out) unless rest.empty?
       signature = params.nil? || params.empty? ? "" : "(#{params})"
       ["def self.#{name}#{signature}", "  __out = +\"\"", *body, "  __out", "end"].join("\n")
+    end
+
+    # DO_BLOCK is the do of a call without parentheses, DO_LAMBDA a lambda's. DO_LOOP belongs to
+    # a while, until or for, which counts already.
+    OPENERS = %w[IF UNLESS CASE WHILE UNTIL FOR BEGIN DO DO_BLOCK DO_LAMBDA DEF CLASS MODULE].freeze
+
+    # How many blocks code opens and leaves open: 1 for `list.each do |x|`, -1 for `end`.
+    def self.nesting(code)
+      words = keywords(code)
+      words.count { |word| OPENERS.include?(word) } - words.count("END")
     end
 
     # The names of the Ruby keywords in code, which need not be complete: an <% if x %> is not.
     def self.keywords(code) = Prism.lex(code).value.filter_map { |token, _| token.type[/\AKEYWORD_(.+)/, 1] }
 
-    # expr as a method argument: `"new" if admin` is one only inside its own parentheses.
-    def self.argument(expr) = keywords(expr).any? { |word| word.end_with?("_MODIFIER") } ? "(#{expr})" : expr
+    # What goes before and after an output tag's code. A modifier (`"new" if admin`) and a call
+    # with a do block are arguments only inside their own parentheses.
+    def self.output_call(kind, code, block)
+      return ["(", ").to_s"] if kind == "=="
+      return ["", ".to_s"] if code == "yield"
 
-    def self.literal_line(str) = "  __out << #{literal(str)}"
+      block || keywords(code).any? { |word| word.end_with?("_MODIFIER") } ? ["Road.h((", "))"] : ["Road.h(", ")"]
+    end
+
+    def self.literal_line(str, out = "__out") = "  #{out} << #{literal(str)}"
 
     NAMED = { "\n" => "\\n", "\t" => "\\t", "\r" => "\\r", "\f" => "\\f", "\v" => "\\v", "\b" => "\\b",
              "\a" => "\\a", "\e" => "\\e", "\"" => "\\\"", "\\" => "\\\\" }.freeze
