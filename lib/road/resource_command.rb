@@ -10,6 +10,7 @@ require_relative "file_batch"
 require_relative "migration_plan"
 require_relative "resource_access"
 require_relative "resource_field"
+require_relative "resource_lists"
 require_relative "resource_templates"
 require_relative "template"
 
@@ -34,7 +35,7 @@ class Road
 
     def self.help(program = "road generate resource")
       <<~TEXT
-        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--dry-run]
+        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--filter FIELDS] [--sort FIELDS] [--dry-run]
           In an app made by road new (run it in the app's directory): adds a numbered Spinoff
           migration, a Spinoff::Model under models/, mounted routes under routes/, and tests
           under test/ (run by road test on CRuby and natively), and mounts the routes in app.rb.
@@ -44,8 +45,9 @@ class Road
           --html generates HTML forms using Road views (views/ and views.rb) and CSRF protection
           instead of JSON routes. --access says who may use the routes: public (everyone, the
           default), signed-in, or owner (people see and change their own records only). The last
-          two need road generate authentication first. --dry-run lists every change and writes
-          nothing.
+          two need road generate authentication first. --filter and --sort let the list be narrowed
+          and ordered by these fields, as in ?published=true&sort=-title. --dry-run lists every
+          change and writes nothing.
       TEXT
     end
 
@@ -63,6 +65,8 @@ class Road
       html = false
       plural = nil
       access = nil
+      filters = []
+      sorts = []
       positional = []
       args = argv.dup
       until args.empty?
@@ -87,6 +91,14 @@ class Road
             err.puts "road: --access is one of #{ResourceAccess::KINDS.join(", ")} (got #{access.inspect})"
             return 2
           end
+        when "--filter", /\A--filter=/, "--sort", /\A--sort=/
+          option, value = arg.include?("=") ? arg.split("=", 2) : [arg, args.shift]
+          names = value.to_s.split(",").uniq
+          if names.empty? || value.start_with?("-")
+            err.puts "road: #{option} needs the names of fields (for example #{option} title,year)"
+            return 2
+          end
+          (option == "--filter" ? filters : sorts).concat(names)
         when /\A-/
           err.puts "road: unknown option #{arg}"
           err.puts "road: usage: #{help(program).lines.first.strip}"
@@ -125,10 +137,17 @@ class Road
         return 2
       end
 
-      generate(name, fields, plural:, html:, access:, dry:, out:, err:)
+      lists = ResourceLists.new(filters.uniq, sorts.uniq)
+      problem = lists.choose(fields)
+      if problem
+        err.puts "road: #{problem}"
+        return 2
+      end
+
+      generate(name, fields, plural:, html:, access:, lists:, dry:, out:, err:)
     end
 
-    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil, access: nil)
+    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil, access: nil, lists: ResourceLists.new([], []))
       dir = File.join("db", "migrations")
       index = File.join("db", "migrations.rb")
       app_path = "app.rb"
@@ -141,14 +160,14 @@ class Road
         file.flock(File::LOCK_EX)
         return refuse(err, "#{index} changed during generation: retry the command") unless File.identical?(file, index)
 
-        plan_and_write(name, fields, plural:, html:, access:, dry:, dir:, index:,
+        plan_and_write(name, fields, plural:, html:, access:, lists:, dry:, dir:, index:,
           index_text: file.read, app_path:, out:, err:)
       end
     rescue SystemCallError, IOError => e
       refuse(err, "cannot inspect app files (#{e.message}): check directory permissions")
     end
 
-    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, plural: nil, access: nil)
+    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, lists:, plural: nil, access: nil)
       plural ||= pluralize(name)
       model_class = camel(name)
       routes_class = "#{camel(plural)}Routes"
@@ -178,14 +197,15 @@ class Road
       end
 
       creates = []
-      creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields, access)]
-      creates << [model_path, access.model(ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:))]
+      creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields, access, lists)]
+      model = ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:)
+      creates << [model_path, access.owned_model(lists.model(model))]
       routes = if html
                  ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields)
                else
                  ResourceTemplates.render_json_routes(routes_class, model_class, plural)
                end
-      creates << [routes_path, access.routes(routes)]
+      creates << [routes_path, access.routes(lists.routes(routes, model_class, html:))]
       creates << [test_path,
                   if !access.public?
                     access.test(app, fields)
@@ -196,12 +216,14 @@ class Road
                     ResourceTemplates.render_json_test(model_class, plural, app_info, fields)
                   end]
 
+      creates << [File.join("test", "#{plural}_list_test.rb"), lists.test(app, access, fields)] unless lists.none?
+
       views_replace = nil
       if html
         return refuse(err, "views.rb is a directory, not a file: move it away, then run this again") if File.directory?("views.rb")
 
         new_views = {
-          File.join(plural, "index.erb") => ResourceTemplates.render_index_erb(model_class, plural, fields),
+          File.join(plural, "index.erb") => lists.index_view(ResourceTemplates.render_index_erb(model_class, plural, fields), plural),
           File.join(plural, "show.erb") => ResourceTemplates.render_show_erb(model_class, plural, fields),
           File.join(plural, "form.erb") => ResourceTemplates.render_form_erb(plural, fields)
         }

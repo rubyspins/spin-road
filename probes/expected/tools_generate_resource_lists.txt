@@ -1,0 +1,223 @@
+no names: exit 2, nothing changed
+  road: --filter needs the names of fields (for example --filter title,year)
+an option for a name: exit 2, nothing changed
+  road: --sort needs the names of fields (for example --sort title,year)
+a field that is not there: exit 2, nothing changed
+  road: --filter colour: there is no such field
+a filter on text: exit 2, nothing changed
+  road: --filter cannot use notes, a text field: it takes string, integer, boolean, date
+an order by text: exit 2, nothing changed
+  road: --sort cannot use notes, a text field: it takes string, integer, float, boolean, date, datetime
+a filter that the list needs itself: exit 2, nothing changed
+  road: --filter cannot use page: a list uses that name itself
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+JSON: exit 0, files changed
+  create db/migrations/003_create_books.rb
+  create models/book.rb
+  create routes/books.rb
+  create test/books_test.rb
+  create test/books_list_test.rb
+  update db/migrations.rb: require_relative "migrations/003_create_books"
+  update app.rb: mount "/books", BooksRoutes
+  note: /books is open to everyone. --access owner or --access signed-in closes it
+  next: road db migrate && road test
+HTML: exit 0, files changed
+  create views/films/
+  create db/migrations/004_create_films.rb
+  create models/film.rb
+  create routes/films.rb
+  create test/films_test.rb
+  create test/films_list_test.rb
+  create views/films/form.erb
+  create views/films/index.erb
+  create views/films/show.erb
+  update db/migrations.rb: require_relative "migrations/004_create_films"
+  update app.rb: mount "/films", FilmsRoutes
+  update views.rb
+  note: /films is open to everyone. --access owner or --access signed-in closes it
+  next: road db migrate && road test
+owner, JSON: exit 0, files changed
+  create db/migrations/005_create_notes.rb
+  create models/note.rb
+  create routes/notes.rb
+  create test/notes_test.rb
+  create test/notes_list_test.rb
+  update db/migrations.rb: require_relative "migrations/005_create_notes"
+  update app.rb: mount "/notes", NotesRoutes
+  next: road db migrate && road test
+owner, HTML: exit 0, files changed
+  create views/poems/
+  create db/migrations/006_create_poems.rb
+  create models/poem.rb
+  create routes/poems.rb
+  create test/poems_test.rb
+  create test/poems_list_test.rb
+  create views/poems/form.erb
+  create views/poems/index.erb
+  create views/poems/show.erb
+  update db/migrations.rb: require_relative "migrations/006_create_poems"
+  update app.rb: mount "/poems", PoemsRoutes
+  update views.rb
+  next: road db migrate && road test
+only an order: exit 0, files changed
+  create db/migrations/007_create_plans.rb
+  create models/plan.rb
+  create routes/plans.rb
+  create test/plans_test.rb
+  create test/plans_list_test.rb
+  update db/migrations.rb: require_relative "migrations/007_create_plans"
+  update app.rb: mount "/plans", PlansRoutes
+  note: /plans is open to everyone. --access owner or --access signed-in closes it
+  next: road db migrate && road test
+only a filter: exit 0, files changed
+  create views/memos/
+  create db/migrations/008_create_memos.rb
+  create models/memo.rb
+  create routes/memos.rb
+  create test/memos_test.rb
+  create test/memos_list_test.rb
+  create views/memos/form.erb
+  create views/memos/index.erb
+  create views/memos/show.erb
+  update db/migrations.rb: require_relative "migrations/008_create_memos"
+  update app.rb: mount "/memos", MemosRoutes
+  update views.rb
+  note: /memos is open to everyone. --access owner or --access signed-in closes it
+  next: road db migrate && road test
+  schema.create_table(:notes) do |t|
+    t.primary_key :id
+    t.integer :account_id, null: false
+    t.string :title, null: false
+    t.integer :year, null: false
+    t.boolean :published, null: false
+    t.date :out_on, null: false
+    t.text :notes
+  end
+  schema.add_index :notes, :account_id
+  schema.add_index :notes, [:account_id, :title, :id]
+end
+  # Narrows and orders rows as params ask, such as ?title=First%20title&sort=-title; returns [rows, errors].
+  # Only the columns written here reach the database.
+  def self.list(rows, params)
+    fields = {}
+    title = params["title"].to_s
+    rows = rows.where(title: title) unless title.empty?
+    year = params["year"].to_s
+    if year.match?(/\A-?\d{1,18}\z/)
+      rows = rows.where(year: year.to_i)
+    elsif !year.empty?
+      fields["year"] = "must be a whole number"
+    end
+    published = params["published"].to_s
+    case published
+    when ""
+      # not asked for
+    when "true", "1" then rows = rows.where(published: true)
+    when "false", "0" then rows = rows.where(published: false)
+    else fields["published"] = "must be true or false"
+    end
+    out_on = params["out_on"].to_s
+    if out_on.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+      rows = rows.where(out_on: out_on)
+    elsif !out_on.empty?
+      fields["out_on"] = "must be a date like 2026-12-31"
+    end
+    case params["sort"].to_s
+    when "" # as given
+    when "title" then rows = rows.reorder(:title, :id)
+    when "-title" then rows = rows.reorder(title: :desc, id: :desc)
+    when "year" then rows = rows.reorder(:year, :id)
+    when "-year" then rows = rows.reorder(year: :desc, id: :desc)
+    when "published" then rows = rows.reorder(:published, :id)
+    when "-published" then rows = rows.reorder(published: :desc, id: :desc)
+    else fields["sort"] = "must be one of title, -title, year, -year, published, -published"
+    end
+    [rows, fields]
+  end
+  get "" do
+    rows, fields = Book.list(Book.order(:id), query)
+    halt 422, {error: "invalid", fields: fields} unless fields.empty?
+    page = rows.page(page_number, per: 25)
+    link_pages page # the Link header says where the next page is
+    page.rows.map { |record| record.to_api }
+  end
+  get "" do
+    rows, fields = Poem.list(mine.order(:id), query)
+    status 422 unless fields.empty?
+    page = rows.page(page_number, per: 25)
+    f = form_for(values: query, errors: fields)
+    previous_href = page_href(page.previous_page)
+    next_href = page_href(page.next_page)
+    # Bound outside the layout block: Spinel befde675d raises NameError on bare csrf_tag
+    # inside a nested block on a Road subclass when spinoff/model is also required.
+    tag = csrf_tag
+    html Views.layout(title: "Poems") { Views.poems_index(form: f, records: page.rows, csrf_tag: tag, previous_href: previous_href, next_href: next_href) }
+  end
+<%# locals: (form:, records:, csrf_tag:, previous_href:, next_href:) %>
+<h1>Films</h1>
+<p><a href="/films/new">New Film</a></p>
+<%== form.errors_summary %>
+<%== form.open("/films", method: "get") %>
+  <%== form.field("title", "Title") %>
+  <%== form.field("year", "Year", type: "number") %>
+  <%== form.label("published", "Published") %><%== form.select("published", [["", "Any"], ["true", "Yes"], ["false", "No"]]) %>
+  <%== form.field("out_on", "Out On", type: "date") %>
+  <%== form.label("sort", "Order") %><%== form.select("sort", [["", "Oldest first"], ["title", "Title"], ["-title", "Title, reversed"], ["year", "Year"], ["-year", "Year, reversed"], ["published", "Published"], ["-published", "Published, reversed"]]) %>
+  <%== form.submit("Show") %>
+<%== form.close %>
+<ul>
+<% records.each do |record| %>
+  <li>
+    <a href="/films/<%= record.id %>"><%= record.title %></a>
+    <form method="post" action="/films/<%= record.id %>/delete">
+      <%== csrf_tag %>
+      <button type="submit">Delete</button>
+    </form>
+  </li>
+<% end %>
+</ul>
+<% if previous_href || next_href %>
+<nav aria-label="Pages">
+  <% if previous_href %><a href="<%= previous_href %>" rel="prev">Previous</a><% end %>
+  <% if next_href %><a href="<%= next_href %>" rel="next">Next</a><% end %>
+</nav>
+<% end %>
+views are compiled: exit 0, nothing changed
+  views.rb is current
+tests: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  ruby:   books_list_test: all checks pass
+  ruby:   books_test: all checks pass
+  ruby:   films_list_test: all checks pass
+  ruby:   films_test: all checks pass
+  ruby:   memos_list_test: all checks pass
+  ruby:   memos_test: all checks pass
+  ruby:   notes_list_test: all checks pass
+  ruby:   notes_test: all checks pass
+  ruby:   plans_list_test: all checks pass
+  ruby:   plans_test: all checks pass
+  ruby:   poems_list_test: all checks pass
+  ruby:   poems_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
