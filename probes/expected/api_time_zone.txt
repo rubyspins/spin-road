@@ -12,20 +12,3 @@ midnight 2026-03-09T05:00Z reads 2026-03-09 00:00
 midnight 2026-07-01T05:00Z reads 2026-07-01 00:00
 midnight 2026-11-01T05:00Z reads 2026-11-01 00:00
 midnight 2026-11-02T06:00Z reads 2026-11-02 00:00
-0 people
-1 person
-2 people
-21 people
-"short"
-"shor…"
-"one…"
-"日本語の…"
-"Прив..."
-""
-"aaa bbb\nccc\n\nddd"
-"exactly\nten"
-"a\nunbre\nakabl\ne\nword"
-"unbre\nakabl\ne"
-""
-"ends with a break\n"
-"日本 語の\n文章"
