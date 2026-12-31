@@ -334,7 +334,6 @@ class Road
     def self.render_json_test(model_class, plural, app_info, fields)
       app_module = app_info[:app_module]
       app_class = app_info[:app_class]
-      db_env = app_info[:db_env]
 
       create_hash = {}
       fields.each { |f| create_hash[f.name] = f.sample_create }
@@ -365,8 +364,8 @@ class Road
           puts "\#{ok ? "ok  " : "FAIL"} \#{label}: \#{actual}\#{ok ? "" : " (expected \#{expected})"}"
         end
 
-        path = ENV.fetch(#{db_env.inspect}, "build/#{plural}_test.sqlite3")
-        Dir.mkdir("build") if path.start_with?("build/") && !Dir.exist?("build")
+        path = "build/#{plural}_test.sqlite3" # never the app's own database, which this would delete
+        Dir.mkdir("build") unless Dir.exist?("build")
         [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
         #{app_module}.path = path
         latest = Spinoff.migrations.map { |m| m.version }.max
@@ -432,7 +431,6 @@ class Road
     def self.render_html_test(model_class, plural, app_info, fields)
       app_module = app_info[:app_module]
       app_class = app_info[:app_class]
-      db_env = app_info[:db_env]
 
       text_field = fields.find { |f| f.type == :string || f.type == :text }
       create_pairs = {}
@@ -482,8 +480,8 @@ class Road
           pairs.map { |k, v| "\#{Road.query_component(k)}=\#{Road.query_component(v)}" }.join("&")
         end
 
-        path = ENV.fetch(#{db_env.inspect}, "build/#{plural}_test.sqlite3")
-        Dir.mkdir("build") if path.start_with?("build/") && !Dir.exist?("build")
+        path = "build/#{plural}_test.sqlite3" # never the app's own database, which this would delete
+        Dir.mkdir("build") unless Dir.exist?("build")
         [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
         #{app_module}.path = path
         latest = Spinoff.migrations.map { |m| m.version }.max
