@@ -1,0 +1,31 @@
+winter: 2026-01-15 06:00:00 false
+summer: 2026-07-15 07:00:00 true
+last winter second: 2026-03-08 01:59:59 false
+first summer second: 2026-03-08 03:00:00 true
+last summer second: 2026-11-01 01:59:59 true
+first winter second: 2026-11-01 01:00:00 false
+new year in UTC only: 2026-12-31 21:00:00 false
+months that start on a Sunday: 2009-03-08 03:00:00 true
+midnight 2026-01-01T06:00Z reads 2026-01-01 00:00
+midnight 2026-03-08T06:00Z reads 2026-03-08 00:00
+midnight 2026-03-09T05:00Z reads 2026-03-09 00:00
+midnight 2026-07-01T05:00Z reads 2026-07-01 00:00
+midnight 2026-11-01T05:00Z reads 2026-11-01 00:00
+midnight 2026-11-02T06:00Z reads 2026-11-02 00:00
+0 people
+1 person
+2 people
+21 people
+"short"
+"shor…"
+"one…"
+"日本語の…"
+"Прив..."
+""
+"aaa bbb\nccc\n\nddd"
+"exactly\nten"
+"a\nunbre\nakabl\ne\nword"
+"unbre\nakabl\ne"
+""
+"ends with a break\n"
+"日本 語の\n文章"
