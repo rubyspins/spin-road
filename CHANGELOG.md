@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `Road::SPINEL` moves from `d0ddee02ac` to `05ddecd760`: matz/spinel of 2026-12-31 and our later fixes, among them typed `Process.wait2` answers and tables of String rows.
+
 ## [0.18.0] - 2026-12-29
 
 ### Added
