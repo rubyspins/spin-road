@@ -44,6 +44,31 @@ class Road
       end
     RUBY
 
+    # How each generated test begins, up to its first check.
+    def self.test_setup(app, name)
+      <<~RUBY.chomp
+        require_relative "../app"
+        require "road/testing"
+
+        APP = #{app.app_class}
+        $failures = 0
+
+        def check(label, actual, expected)
+          ok = actual == expected
+          $failures += 1 unless ok
+          puts "\#{ok ? "ok  " : "FAIL"} \#{label}: \#{actual}\#{ok ? "" : " (expected \#{expected})"}"
+        end
+
+        #{BROWSER}
+        path = "build/#{name}_test.sqlite3" # never the app's own database, which this would delete
+        Dir.mkdir("build") unless Dir.exist?("build")
+        [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
+        #{app.app_module}.path = path
+        #{app.app_module}.migrate
+        Road::Password.use(:pbkdf2, iterations: 1000) # quick digests, in this test only
+      RUBY
+    end
+
     def initialize(app, sign_up:)
       @app = app
       @sign_up = sign_up
@@ -393,25 +418,7 @@ class Road
     def test
       <<~RUBY
         # Accounts and sign-in: runs on CRuby and as a native binary via bin/check.
-        require_relative "../app"
-        require "road/testing"
-
-        APP = #{@app.app_class}
-        $failures = 0
-
-        def check(label, actual, expected)
-          ok = actual == expected
-          $failures += 1 unless ok
-          puts "\#{ok ? "ok  " : "FAIL"} \#{label}: \#{actual}\#{ok ? "" : " (expected \#{expected})"}"
-        end
-
-        #{BROWSER}
-        path = "build/authentication_test.sqlite3" # never the app's own database, which this would delete
-        Dir.mkdir("build") unless Dir.exist?("build")
-        [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
-        #{@app.app_module}.path = path
-        #{@app.app_module}.migrate
-        Road::Password.use(:pbkdf2, iterations: 1000) # quick digests, in this test only
+        #{AuthenticationTemplates.test_setup(@app, "authentication")}
 
         password = "correct horse battery"
         check "create an account", Authentication.create("ada@example.com", password), {}
