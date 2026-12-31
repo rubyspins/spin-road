@@ -154,7 +154,7 @@ not undone: use a transaction.
 | `road/jwt` (HS256 only; `encode`, `decode` with `exp`/`nbf`, refuses `alg` other than HS256; `bearer_token`) | stable | both | [api/jwt](../probes/api/jwt.rb), [api/bearer_token](../probes/api/bearer_token.rb) |
 | `road/typed_params` | stable | both | [api/typed_params](../probes/api/typed_params.rb) |
 | `road/nested_params` (`Road::NestedParams.parse`, `Invalid`) | stable | both | [nested_params](../probes/nested_params.rb) |
-| `road/template` and `bin/road-views` (precompiled ERB) | stable | both | [views](../probes/views/probe.rb); the generated views are checked against their templates |
+| `road/template` and `bin/road-views` (precompiled ERB, and Haml and Slim through spin-weave) | stable | both | [views](../probes/views/probe.rb); the generated views are checked against their templates |
 | `road/sqlite` (`Road::SQLite`, an alias of `Spinoff::SQLite`; `Road::SQLiteError`; `Road::SQLitePool` per-thread helper) | stable alias; `SQLitePool` experimental | both | [road_sqlite](../probes/road_sqlite.rb), [isolation](../probes/isolation.rb) |
 | `road/schema_status` | experimental | both | [cli](../probes/cli/check.rb) |
 | `road/cli` (`Road::CLI`: command, default, task, check, require_env, routes; the built-in help, version and doctor commands; exit 0/1/2) | stable | both | [cli](../probes/cli/check.rb) |

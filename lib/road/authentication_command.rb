@@ -55,7 +55,7 @@ class Road
     end
 
     def with_layout(views, app)
-      return views if File.exist?("views/layout.erb")
+      return views if Template.exist?("views/layout")
 
       views.merge("layout.erb" => ResourceTemplates.render_layout_erb(app.app_module))
     end

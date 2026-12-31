@@ -17,7 +17,7 @@ Road version the app asks for.
 | [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
 | [`road generate migration`](#road-generate-migration) | Starts a database change |
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
-| [`road views`](#road-views) | Compiles the ERB views |
+| [`road views`](#road-views) | Compiles the views |
 | [`road routes`](#road-routes) | Lists the app's routes |
 | [`road db migrate`, `road db seed`, `road db check`](#road-db) | Updates the database, adds sample data, or checks the models against the tables |
 | [`road test`](#road-test) | Runs the tests on Ruby and natively |
@@ -72,7 +72,7 @@ In an app with a frontend, it also installs the locked frontend packages.
 bundle exec road server --port 4593
 ```
 
-Starts the app and nothing more: no gems, no migrations. It reloads when you save a `.rb`, `.erb` or `.json` file. If you
+Starts the app and nothing more: no gems, no migrations. It reloads when you save a `.rb` or `.json` file or a view. If you
 save a syntax error, it tells you, and the last working version keeps answering.
 
 It runs `server.rb`, or `config.ru` when there is none, or the file you name. It takes `--bind`, `--no-reload` and `--poll`
@@ -93,7 +93,7 @@ directory. The CRuby app keeps its ordinary load paths. The watcher tracks proje
 and directories outside the project.
 
 Rack keeps serving on CRuby. Road checks once at startup and again after changes settle, including Ruby migrations
-and ERB templates. It ignores build outputs and discards results for older edits. The status shows the last successful
+and views. It ignores build outputs and discards results for older edits. The status shows the last successful
 check and compiler errors. A pass means the app compiled. Run `road test` separately for tests. Add `--no-reload` for a
 startup-only check. The executable stays in a temporary directory and is never started by the watcher.
 
@@ -166,11 +166,13 @@ bundle exec road views
 bundle exec road views --check
 ```
 
-Compiles `views/**/*.erb` into `views.rb`, with one method per view. The development servers do this when you save. If a
+Compiles the templates under `views/` into `views.rb`, with one method per view. The development servers do this when you save. If a
 view has a syntax error, the command names it and leaves the old file alone.
 
 `--check` writes nothing. It exits with 1 when `views.rb` is out of date and names the changed views, which makes it a good
 step in CI.
+
+Templates are ERB. With `gem "spin-weave"` in the Gemfile they can also be `.haml` and `.slim` files, in the same app.
 
 For another folder or module name: `road views --module NAME VIEWS_DIR OUT.rb`. The
 [template syntax](../lib/road/template.rb) is documented in the code. `road-views` is the same command.

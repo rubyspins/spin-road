@@ -13,7 +13,7 @@ require_relative "frontend"
 class Road
   class DevServer
     SKIP_DIRS = %w[.git build tmp vendor node_modules .bundle].freeze
-    WATCH_EXTS = %w[.rb .erb .json].freeze
+    WATCH_EXTS = [".rb", *Road::Template::EXTENSIONS, ".json"].freeze
     READY_TIMEOUT = 10.0
     FRONTEND_READY_TIMEOUT = 20.0
     STOP_TIMEOUT = 3.0
@@ -24,7 +24,7 @@ class Road
         #{program} [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS] [--check-native]
           Starts an already prepared Road app in the foreground on CRuby (default ENTRY:
           server.rb, else config.ru). Reports the listening URL only after the server accepts
-          connections. Restarts on .rb/.erb/.json changes unless --no-reload is given, and
+          connections. Restarts on .rb, .json and view changes unless --no-reload is given, and
           keeps the previous working server running when an edited Ruby file has a syntax
           error. For projects opted into a frontend (road.frontend.json), supervises the
           local frontend dev server alongside Road on one loopback URL. Does not install
@@ -569,7 +569,7 @@ class Road
     # or an error message string when compilation failed.
     def recompile_assets(changed)
       recompiled = []
-      if changed.any? { |rel| rel.start_with?("views/") && rel.end_with?(".erb") }
+      if changed.any? { |rel| rel.start_with?("views/") && rel.end_with?(*Road::Template::EXTENSIONS) }
         views_dir = File.join(@dir, "views")
         if File.directory?(views_dir)
           err_buf = StringIO.new

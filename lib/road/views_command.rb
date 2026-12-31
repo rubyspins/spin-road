@@ -14,13 +14,14 @@ require_relative "template"
 class Road
   module ViewsCommand
     MODULE_NAME = /\A[A-Z][A-Za-z0-9_]*\z/
-    HEADER = /^  # (.+\.erb)$/
+    HEADER = /^  # (.+(?:#{Regexp.union(Template::EXTENSIONS)}))$/
 
     def self.help(program)
       <<~TEXT
         #{program} [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]
           Compiles VIEWS_DIR/**/*.erb (default: views) into OUT.rb (default: VIEWS_DIR.rb, so
-          views.rb), one method of module NAME (default: Views) per template. --check writes
+          views.rb), one method of module NAME (default: Views) per template. .haml and .slim
+          files work beside them with the spin-weave gem. --check writes
           nothing: it exits 1 when OUT.rb is missing or differs from what the templates make
           now, and names the changed templates and the command to run. road views and
           road-views take the same arguments and write the same file.
@@ -65,7 +66,9 @@ class Road
         return refuse(err, program, e.message)
       end
       again = rerun(program, module_name, positional, dir)
-      check ? check_file(target, source, again, out, err, program) : write_file(dir, target, source, out, err, program)
+      return check_file(target, source, again, out, err, program) if check
+
+      write_file(Template.pattern("#{dir}/**", sections(source).keys), target, source, out, err, program)
     end
 
     def self.check_file(target, source, again, out, err, program)
@@ -84,7 +87,7 @@ class Road
     end
 
     # Writes the whole file or nothing: a new file beside it, then a rename.
-    def self.write_file(dir, target, source, out, err, program)
+    def self.write_file(templates, target, source, out, err, program)
       parent = File.dirname(target)
       return refuse(err, program, "no directory #{parent} for #{target}") unless File.directory?(parent)
 
@@ -101,7 +104,7 @@ class Road
       ensure
         File.delete(staged) if created && File.exist?(staged)
       end
-      out.puts "#{dir}/**/*.erb -> #{target}"
+      out.puts "#{templates} -> #{target}"
       0
     end
 

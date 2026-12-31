@@ -31,10 +31,23 @@ invalid template: exit 1
 invalid template wrote nothing: true
 a Ruby comment in an output tag: exit 0
   views/**/*.erb -> views.rb
+Slim without spin-weave: exit 1
+  road views: posts/note.slim needs the spin-weave gem: add gem "spin-weave" to the Gemfile (cannot load such file -- spin_weave)
+Slim with spin-weave: exit 0
+  views/**/*.{erb,slim} -> views.rb
+the Slim view: "def self.posts_note\n    __out = +\"\"\n    __out << \"<p>\"\n    __out << Road.h(1 + 1)\n    __out << \"</p>\"\n    __out\n  end"
+Slim is current: exit 0
+  views.rb is current
+Slim is stale: exit 1
+  road views: views.rb is stale (changed: posts/note.slim): run road views
+Slim that does not convert: exit 1
+  road views: posts/note.slim:1: bad indentation
+layout.erb and layout.haml: exit 1
+  road views: layout.haml and layout.erb both make Views.layout
 corrupt output: exit 1
   road views: views.rb is stale (invalid UTF-8): run road views
 no templates: exit 1
-  road views: no .erb files in views
+  road views: no .erb, .haml or .slim files in views
 no views directory: exit 1
   road views: no views directory views here (pass VIEWS_DIR)
 a missing directory: exit 1
@@ -56,21 +69,24 @@ three paths: exit 2
 help: exit 0
   road views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]
     Compiles VIEWS_DIR/**/*.erb (default: views) into OUT.rb (default: VIEWS_DIR.rb, so
-    views.rb), one method of module NAME (default: Views) per template. --check writes
+    views.rb), one method of module NAME (default: Views) per template. .haml and .slim
+    files work beside them with the spin-weave gem. --check writes
     nothing: it exits 1 when OUT.rb is missing or differs from what the templates make
     now, and names the changed templates and the command to run. road views and
     road-views take the same arguments and write the same file.
 road-views -h: exit 0
   road-views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]
     Compiles VIEWS_DIR/**/*.erb (default: views) into OUT.rb (default: VIEWS_DIR.rb, so
-    views.rb), one method of module NAME (default: Views) per template. --check writes
+    views.rb), one method of module NAME (default: Views) per template. .haml and .slim
+    files work beside them with the spin-weave gem. --check writes
     nothing: it exits 1 when OUT.rb is missing or differs from what the templates make
     now, and names the changed templates and the command to run. road views and
     road-views take the same arguments and write the same file.
 road help views: exit 0
   road views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]
     Compiles VIEWS_DIR/**/*.erb (default: views) into OUT.rb (default: VIEWS_DIR.rb, so
-    views.rb), one method of module NAME (default: Views) per template. --check writes
+    views.rb), one method of module NAME (default: Views) per template. .haml and .slim
+    files work beside them with the spin-weave gem. --check writes
     nothing: it exits 1 when OUT.rb is missing or differs from what the templates make
     now, and names the changed templates and the command to run. road views and
     road-views take the same arguments and write the same file.
