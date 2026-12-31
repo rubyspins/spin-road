@@ -5,15 +5,21 @@ help: exit 0
     database variable (APP_DB) chooses the database, as for the binary's migrate. Refuses,
     saying what to do, without server.rb, its migrate command or a Gemfile.
   
+  road db seed
+    Runs the app's db/seeds.rb in the app's bundle, to fill a development database, and
+    exits with its status. The app's database variable chooses the database. Refuses in
+    production (APP_ENV, RACK_ENV, ROAD_ENV or RAILS_ENV). It migrates nothing, and no
+    other command runs it.
+  
   road db check [--db PATH]
     In an app made by road new (run it in the app's directory): opens the existing SQLite
     database read-only and checks every model in models/*.rb for schema drift (missing
     tables, added/dropped columns, nullability, types, limits, defaults and primary keys).
     Never creates or migrates the database and never modifies any file.
 no subcommand: exit 2
-  road: usage: road db migrate | road db check [--db PATH]
+  road: usage: road db migrate | road db seed | road db check [--db PATH]
 unknown subcommand: exit 2
-  road: usage: road db migrate | road db check [--db PATH]
+  road: usage: road db migrate | road db seed | road db check [--db PATH]
 migrate: exit 0
   inventory: inventory.sqlite3 at schema version 1
 again: nothing to apply: exit 0
@@ -21,6 +27,24 @@ again: nothing to apply: exit 0
 another database: exit 0
   inventory: other db.sqlite3 at schema version 1
   other db.sqlite3 exists: true
+seed without db/seeds.rb: exit 1
+  road: no db/seeds.rb here: write one that requires ../app and adds your sample data, then run this again
+seed: exit 0
+  2 items
+seed again: no duplicates: exit 0
+  2 items
+seed another database: exit 0
+  2 items
+seed in production: exit 1
+  road: db seed is for development only (refusing under RACK_ENV=production)
+seed with an argument: exit 2
+  road: usage: road db seed
+a failing seed: exit 1
+  db/seeds.rb:5:in 'block in <main>': no more ink (RuntimeError)
+the seed's exit status, with the failed seed undone: exit 5
+  Pen, Ink
+seed outside an app: exit 1
+  road: no Gemfile here: run road db seed in the app's directory
 a failing migration: exit 1
   <gem>: no such table: nowhere (Spinoff::SQLiteError)
   <gem>: no such table: nowhere: (SQLite3::SQLException)

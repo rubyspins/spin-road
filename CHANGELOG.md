@@ -15,6 +15,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road/pagination`, for lists in pages: `page_number` reads `?page=2` safely, `page_href` and `query_with` write links that keep the other parameters, and `link_pages` sets the `Link` header of an API. The new guide, [Lists in pages](docs/pagination.md), shows them with Spinoff's `page` and `after`.
 - A new guide, [Time zones and text](docs/time-and-text.md): local times in the browser or on the server, "3 hours ago", and shortened, wrapped and plural text.
 - `road server --check-native` checks pinned Spinel builds in the background while CRuby serves the app. It coalesces edits, discards obsolete build results and reports compiler errors with the last successful check. `road spin-up --check-native` prepares the compiler and enables the same watcher. Both accept repeatable `--gem NAME` and `-I DIR` flags for native search paths.
+- `road routes` lists an app's routes with their names, mounted ones included. `--json` prints them as JSON.
+- `road db seed` runs the app's `db/seeds.rb` to fill a development database. It refuses in production, and no other command runs it.
 
 ### Changed
 
@@ -22,6 +24,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - **Upgrading:** an app that other sites show in a frame needs `default_headers "x-frame-options" => nil`.
 - `road generate resource` shows 25 records a page, with Previous and Next links, or a `Link` header in JSON. It loaded the whole table before.
 - `road/sqlite` supports spin-off 0.17: move to `gem "spin-off", "~> 0.17.0"`. `road new` asks for it.
+
+### Fixed
+
+- `road paths` takes the app that mounts the others, instead of asking for `--app` when a mounted app has named routes too.
 
 ## [0.18.2] - 2026-12-31
 

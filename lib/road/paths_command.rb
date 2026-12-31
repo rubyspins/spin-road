@@ -1,6 +1,7 @@
 # CLI for `road paths`: generates plain-Ruby path helper methods from an app's named
 # routes, with --check for CI (mirrors road views). CRuby only.
 require "shellwords"
+require_relative "app_loader"
 require_relative "paths"
 
 class Road
@@ -52,7 +53,9 @@ class Road
       return refuse(err, program, "no such file #{entry}") unless File.file?(entry)
 
       begin
-        app_class = load_app(entry, app_name)
+        app_class = AppLoader.load_app(entry, app_name, "Road app with named routes") do |app|
+          app.router.table.any? { |route| !route.name.nil? }
+        end
         source = Road::PathHelpers.generate(app_class.router, module_name)
       rescue StandardError, LoadError, SyntaxError => e
         return refuse(err, program, e.message)
@@ -60,26 +63,6 @@ class Road
 
       again = rerun(program, module_name, app_name, positional)
       check ? check_file(target, source, again, out, err, program) : write_file(entry, target, source, out, err, program)
-    end
-
-    def self.load_app(entry, app_name)
-      before = Road.subclasses
-      load File.expand_path(entry)
-      if app_name
-        klass = Object.const_get(app_name)
-        raise ArgumentError, "#{app_name} is not a Road subclass" unless klass.is_a?(Class) && klass < Road
-
-        return klass
-      end
-      added = Road.subclasses - before
-      candidates = (added.empty? ? Road.subclasses : added).select { |c| c.router.table.any? { |r| !r.name.nil? } }
-      raise ArgumentError, "no Road app with named routes found in #{entry}" if candidates.empty?
-
-      if candidates.length > 1
-        names = candidates.map(&:name).join(", ")
-        raise ArgumentError, "multiple Road apps with named routes (#{names}): pass --app CLASS"
-      end
-      candidates.first
     end
 
     def self.check_file(target, source, again, out, err, program)
