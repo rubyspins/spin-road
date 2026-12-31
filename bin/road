@@ -14,6 +14,7 @@
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
 #   road db migrate | seed | check [--db PATH]  migrate the app database, add sample data, or check models for schema drift
 #   road test [--offline]                     the app's bin/check (CRuby, then native)
+#   road emails [--print]                    the emails the app sends, to look at while developing
 #   road verify [--ruby-only] [--json]       every check of the app, saying which ran
 #   road spin-up [--dry-run] [--check-native] [...]  prepare and start an app in local development
 #   road setup [--dry-run]                    install the pinned Spinel compiler into the user cache
@@ -47,6 +48,7 @@ require_relative "../lib/road/setup_command"
 require_relative "../lib/road/spin_up_command"
 require_relative "../lib/road/two_factor_command"
 require_relative "../lib/road/verify_command"
+require_relative "../lib/road/emails_command"
 
 module RoadCommand
   ROOT = File.expand_path("..", __dir__)
@@ -130,6 +132,7 @@ module RoadCommand
         The first native run installs the pinned compiler, as road setup does; --offline
         (or ROAD_OFFLINE=1) skips that and runs only what the cache allows.
     TEXT
+    "emails" => Road::EmailsCommand.help("road emails"),
     "verify" => Road::VerifyCommand.help("road verify"),
     "setup" => Road::SetupCommand.help("road setup"),
     "doctor" => Road::DoctorCommand.help("road doctor"),
@@ -152,6 +155,7 @@ module RoadCommand
     when "db" then Road::DbCommand.run(argv, "road db")
     when "build" then build(argv)
     when "test" then test_app(argv)
+    when "emails" then Road::EmailsCommand.run(argv)
     when "verify" then Road::VerifyCommand.run(argv)
     when "setup" then Road::SetupCommand.run(argv, "road setup")
     when "doctor" then Road::DoctorCommand.run(argv, "road doctor")

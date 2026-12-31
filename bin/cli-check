@@ -373,6 +373,8 @@ expect_status 0 "generate password-reset" blog_road generate password-reset
 expect_status 0 "generate email-confirmation" blog_road generate email-confirmation
 expect_status 0 "generate two-factor" blog_road generate two-factor
 (cd "$BLOG" && BUNDLE_APP_CONFIG="$BLOG/.bundle" bundle install --prefer-local --quiet) || fail "bundle install for blog with email"
+expect_status 0 "road emails" blog_road emails --print
+grep -q 'Subject: Confirm your email address' "$WORK/out.txt" || fail "road emails did not show the confirmation email"
 expect_status 0 "road views --check after --html" blog_road views --check
 expect_status 0 "road db migrate (v9)" env BLOG_DB="$WORK/blog-scratch.sqlite3" bash -c "cd \"$BLOG\" && BUNDLE_APP_CONFIG=\"$BLOG/.bundle\" bundle exec road db migrate"
 grep -q 'at schema version 9' "$WORK/out.txt" || fail "road db migrate did not reach version 9"

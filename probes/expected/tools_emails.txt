@@ -1,0 +1,116 @@
+an app without email: exit 1, nothing changed
+  road: this app sends no email: run road generate password-reset first
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+email: exit 0, files changed
+  create views/password_reset/
+  create db/migrations/003_create_password_resets.rb
+  create jobs.rb
+  create mailer.rb
+  create password_reset.rb
+  create routes/password_reset.rb
+  create test/password_reset_test.rb
+  create views/password_reset/edit.erb
+  create views/password_reset/new.erb
+  update views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update .gitignore
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-jobs --gem spin-mail
+confirmed addresses: exit 0, files changed
+  create views/email_confirmation/
+  create db/migrations/004_create_email_confirmations.rb
+  create email_confirmation.rb
+  create routes/email_confirmation.rb
+  create test/email_confirmation_test.rb
+  create views/email_confirmation/edit.erb
+  create views/email_confirmation/new.erb
+  update views/authentication/account.erb
+  update views.rb
+  update db/migrations.rb
+  update jobs.rb
+  update routes/sign_up.rb
+  update app.rb
+  next: road db migrate && road test
+in production: exit 1, nothing changed
+  road: emails is for development only (refusing under RACK_ENV=production)
+an unknown option: exit 2, nothing changed
+  road: usage: road emails [--print]
+the page: exit 0, nothing changed
+  password reset: Choose a new password
+  email confirmation: Confirm your email address
+  open build/emails.html
+  mail server: not called, my database: kept, tmp/mail: none
+  links in the page: {"https://shop.example/password-reset/" => 1, "https://shop.example/email-confirmation/" => 1}
+own emails: exit 0, nothing changed
+  password reset: Choose a new password
+  email confirmation: Confirm your email address
+  welcome: Hi <Ada> ✓
+  quiet: sent no email
+  open build/emails.html
+<h2>welcome</h2>
+<p>From: a@example.com<br>To: ada@example.com<br>Subject: <strong>Hi &lt;Ada&gt; ✓</strong></p>
+<iframe sandbox title="HTML" srcdoc="&lt;p&gt;Welcome&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;"></iframe>
+
+<h2>quiet</h2>
+<p>Sent no email.</p>
+</html>
+printed: exit 0, nothing changed
+  == password reset
+  From: app@localhost
+  To: ada@example.com
+  Subject: Choose a new password
+  
+  Someone, probably you, asked for a new password for ada@example.com.
+  
+  Choose it here within 15 minutes:
+  http://127.0.0.1:4592/password-reset/<token>
+  
+  If it wasn't you, ignore this email. Your password stays as it is.
+  
+  == email confirmation
+  From: app@localhost
+  To: ada@example.com
+  Subject: Confirm your email address
+  
+  Confirm that ada@example.com is the address of your account. This works for 24 hours:
+  http://127.0.0.1:4592/email-confirmation/<token>
+  
+  If you have no account with us, ignore this email.
+  
+  == welcome
+  From: a@example.com
+  To: ada@example.com
+  Subject: Hi <Ada> ✓
+  
+  <p>Welcome</p><script>alert(1)</script>
+  == quiet
+  sent no email
+a preview that breaks: exit 1, nothing changed
+  road: test/email_previews.rb:1:in '<top (required)>': no luck (RuntimeError)
+outside an app: exit 1, nothing changed
+  road: no app.rb and Gemfile here: run road emails in the directory of an app made by road new

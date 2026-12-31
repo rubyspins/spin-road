@@ -33,7 +33,8 @@ bundle exec road db migrate
 ```
 
 This adds a "Forgot your password?" link to the sign-in page. It emails people a link to choose a new password, which works
-once, for 15 minutes. While you develop, no email is sent: open the files in `tmp/mail` instead.
+once, for 15 minutes. While you develop, no email is sent: open the files in `tmp/mail` instead, or
+[look at every email](#look-at-the-emails) at once.
 
 To send real email, set these where the app runs:
 
@@ -59,6 +60,23 @@ bundle exec road build server.rb -o build/shop --gem spin-jobs --gem spin-mail
 ```
 
 To send other email from your app, call `Mailer.deliver` in `mailer.rb`.
+
+### Look at the emails
+
+```sh
+bundle exec road emails
+```
+
+This writes every email your app sends to `build/emails.html`. Open it in a browser. Your own code makes the emails, for a made-up
+account on a temporary database: the links look real and lead nowhere, and nothing is sent. `--print` shows them in the terminal.
+
+To see an email you added, name it in `test/email_previews.rb`:
+
+```ruby
+EmailPreviews.add("order shipped") { |account| OrderEmail.deliver(account) }
+```
+
+It is a command and not a page of the app, so there is nothing to close in production.
 
 ## Confirmed addresses
 
