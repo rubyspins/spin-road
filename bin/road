@@ -462,9 +462,16 @@ module RoadCommand
       return refuse("could not install the pinned Spinel compiler (see above); road test --offline runs CRuby only")
     end
 
-    env = toolchain.ok? ? { "SPINEL_ROOT" => toolchain.root } : {}
+    env = test_databases.to_h { |variable| [variable, nil] }
+    env["SPINEL_ROOT"] = toolchain.root if toolchain.ok?
     system(env, [check, check]) # the array form: no shell, so a path with spaces stays one path
     status_of($?)
+  end
+
+  # Tests that Road wrote up to 0.19 delete the database the app's variable names, and make a new one.
+  # Without the variable they use one in build/.
+  def test_databases
+    Dir.glob("test/**/*.rb").flat_map { |file| File.read(file, encoding: "UTF-8").scrub.scan(%r{ENV\.fetch\(\s*["'](\w+)["'],\s*["']build/}).flatten }.uniq
   end
 
   def status_of(process)

@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- **`road test` no longer deletes your database.** The generated tests deleted and rebuilt the file named in the app's database variable, such as `BOOKSTORE_DB`, when it was set. `road test` now hides the variable from them, and new tests never read it. In an app you already have, `bin/check` and single tests still do: in each file in `test/`, change `path = ENV.fetch("BOOKSTORE_DB", "build/test.sqlite3")` to `path = "build/test.sqlite3"`, keeping the file's own name.
+
 ## [0.19.0] - 2026-12-31
 
 ### Added

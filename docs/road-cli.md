@@ -231,6 +231,8 @@ bundle exec road test
 Runs the app's `bin/check`: every test on Ruby, then the build and the same tests natively. The first run installs the
 compiler. `--offline` skips that and tests on Ruby only while there is no compiler. With a frontend, its checks run first.
 
+Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`.
+
 ## road build
 
 ```sh
