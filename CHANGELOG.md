@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
 ### Added
 
 - A view can pass a block of HTML to another: `<%== Views.card(title: "New") do %>…<% end %>`, which `card` inserts with `<%= yield %>`.
@@ -17,7 +19,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road generate email-confirmation` emails new accounts a link that confirms their address, and `EmailConfirmation.require_confirmed` closes pages until they do. [Confirmed addresses](docs/authentication.md#confirmed-addresses) shows it.
 - `road generate two-factor` lets people protect their account with codes from an authenticator app, and gives them recovery codes. [Two-factor sign-in](docs/authentication.md#two-factor-sign-in) shows it.
 - `road generate resource` takes `--access signed-in`, or `--access owner` so that people see and change their own records only. Without it, routes are open to everyone, as before. [Who may use it](docs/road-cli.md#road-generate-resource) lists the choices.
-- `road generate resource` takes `--filter` and `--sort`, with the fields that people may narrow and order the list by, as in `?published=true&sort=-title`. Anything else gets a 422. [Filters and order](docs/pagination.md#filters-and-order) shows it.
+- `road generate resource` takes `--filter` and `--sort`, with the fields that people may narrow and order the list by, as in `?published=true&sort=-title`. Other orders get a 422. [Filters and order](docs/pagination.md#filters-and-order) shows it.
 - `road verify` checks a whole app in one run: gems, migrations, models, generated files, frontend, and the tests on Ruby and natively. It says what to do about each thing that did not pass, and a check that did not run never counts as a pass. `--json` prints it for scripts and agents. [road verify](docs/road-cli.md#road-verify) explains it.
 - `road emails` shows every email an app sends, without sending any. [Look at the emails](docs/authentication.md#look-at-the-emails) says how to add your own.
 - The gem contains its guides, in `docs/`, so people and agents can read the ones for the installed version offline. The `AGENTS.md` of a new app says which to read and which command to run for each task. Apps you already have keep theirs.
@@ -728,7 +730,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/rubyspins/spin-road/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rubyspins/spin-road/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rubyspins/spin-road/compare/v0.18.2...v0.19.0
 [0.18.1]: https://github.com/rubyspins/spin-road/compare/v0.18.0...v0.18.1
