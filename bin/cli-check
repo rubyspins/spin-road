@@ -25,7 +25,7 @@
 #      fail without writing, and the generated views render the same on CRuby and natively;
 #   8. road paths, road i18n (with --check and CRuby/native parity) and road server
 #      (readiness, HTTP response and clean SIGTERM shutdown) from the installed gem;
-#   9. road db migrate and road generate resource (JSON + --html), authentication, password-reset and email-confirmation in a
+#   9. road db migrate and road generate resource (JSON + --html), authentication and what builds on it in a
 #      fresh app: two resources, accounts, refusals and rollback, road test on CRuby and native (including
 #      a broken generated assertion), and live Rack/native HTTP replay covering starter
 #      routes, JSON CRUD (201/404/422/unknown/delete) HTML escaping + CSRF, and signing in.
@@ -367,10 +367,11 @@ expect_status 0 "generate comment (--html)" blog_road generate resource comment 
 expect_status 0 "generate authentication" blog_road generate authentication
 expect_status 0 "generate password-reset" blog_road generate password-reset
 expect_status 0 "generate email-confirmation" blog_road generate email-confirmation
+expect_status 0 "generate two-factor" blog_road generate two-factor
 (cd "$BLOG" && BUNDLE_APP_CONFIG="$BLOG/.bundle" bundle install --prefer-local --quiet) || fail "bundle install for blog with email"
 expect_status 0 "road views --check after --html" blog_road views --check
-expect_status 0 "road db migrate (v6)" env BLOG_DB="$WORK/blog-scratch.sqlite3" bash -c "cd \"$BLOG\" && BUNDLE_APP_CONFIG=\"$BLOG/.bundle\" bundle exec road db migrate"
-grep -q 'at schema version 6' "$WORK/out.txt" || fail "road db migrate did not reach version 6"
+expect_status 0 "road db migrate (v7)" env BLOG_DB="$WORK/blog-scratch.sqlite3" bash -c "cd \"$BLOG\" && BUNDLE_APP_CONFIG=\"$BLOG/.bundle\" bundle exec road db migrate"
+grep -q 'at schema version 7' "$WORK/out.txt" || fail "road db migrate did not reach version 7"
 
 # A job of the app's own beside the emails, in the one jobs.rb.
 sed -i.bak 's/PasswordReset::Email.new)/PasswordReset::Email.new).register("greet", Greeting.new)/' "$BLOG/jobs.rb" && rm "$BLOG/jobs.rb.bak"
@@ -394,7 +395,7 @@ counts = Jobs.queue.counts
 puts counts["pending"] == 0 && counts["done"] == 2 ? "jobs_test: all checks pass" : "FAIL: #{counts}"
 RUBY
 blog_road test | tee "$WORK/blog-test.txt" | sed 's/^/    /'
-[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 14 ] || fail "blog road test did not pass all 7 suites on both runtimes"
+[ "$(grep -c 'all checks pass' "$WORK/blog-test.txt")" = 16 ] || fail "blog road test did not pass all 8 suites on both runtimes"
 
 cp "$BLOG/test/articles_test.rb" "$WORK/articles_test.rb"
 sed -i.bak 's/check "create", created.status, 201/check "create", created.status, 200/' "$BLOG/test/articles_test.rb" && rm "$BLOG/test/articles_test.rb.bak"

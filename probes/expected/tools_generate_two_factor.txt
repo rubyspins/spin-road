@@ -1,0 +1,136 @@
+without accounts: exit 1, nothing changed
+  road: app.rb has no accounts: run road generate authentication first
+accounts: exit 0, files changed
+  create models/
+  create routes/
+  create views/
+  create views/authentication/
+  create db/migrations/002_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+password reset: exit 0, files changed
+  create views/password_reset/
+  create db/migrations/003_create_password_resets.rb
+  create jobs.rb
+  create mailer.rb
+  create password_reset.rb
+  create routes/password_reset.rb
+  create test/password_reset_test.rb
+  create views/password_reset/edit.erb
+  create views/password_reset/new.erb
+  update views/authentication/sign_in.erb
+  update views.rb
+  update db/migrations.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update .gitignore
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-jobs --gem spin-mail
+a sign-in of another shape: exit 1, nothing changed
+  road: routes/session.rb must have one line `Authentication.sign_in(found)` (as road generate authentication writes it) to ask for a code before
+dry run: exit 0, nothing changed
+  would create views/two_factor/
+  would create db/migrations/004_create_two_factor.rb
+  would create two_factor.rb
+  would create routes/two_factor.rb
+  would create routes/sign_in_code.rb
+  would create test/two_factor_test.rb
+  would create views/two_factor/codes.erb
+  would create views/two_factor/settings.erb
+  would create views/two_factor/setup.erb
+  would create views/two_factor/sign_in.erb
+  would update views/authentication/account.erb
+  would update views.rb
+  would update db/migrations.rb
+  would update routes/session.rb
+  would update server.rb
+  would update Gemfile
+  would update bin/check
+  would update app.rb
+generate: exit 0, files changed
+  create views/two_factor/
+  create db/migrations/004_create_two_factor.rb
+  create two_factor.rb
+  create routes/two_factor.rb
+  create routes/sign_in_code.rb
+  create test/two_factor_test.rb
+  create views/two_factor/codes.erb
+  create views/two_factor/settings.erb
+  create views/two_factor/setup.erb
+  create views/two_factor/sign_in.erb
+  update views/authentication/account.erb
+  update views.rb
+  update db/migrations.rb
+  update routes/session.rb
+  update server.rb
+  update Gemfile
+  update bin/check
+  update app.rb
+  next: bundle install && road db migrate && road test. Native builds now need --gem spin-totp
+    if found.nil?
+      status 401
+      sign_in_page(email, params["to"].to_s.scrub, "Wrong address or password.")
+    else
+      redirect TwoFactor.ask_for_code(found, params["to"].to_s.scrub), 303 if TwoFactor.on?(found)
+      Authentication.sign_in(found)
+      redirect Authentication.page_after(params["to"].to_s.scrub), 303
+    end
+cli.command("turn-off-two-factor", "Let someone who lost their phone sign in with the password alone: EMAIL") do |args|
+  TwoFactor.turn_off_command(args)
+end
+bundle exec road-build server.rb --gem spin-totp --gem spin-jobs --gem spin-mail -o build/inventory > build/inventory.build.log 2>&1 \
+  bundle exec road-build "$test" --gem spin-totp --gem spin-jobs --gem spin-mail -o "build/$name" > "build/$name.build.log" 2>&1 \
+again: exit 1, nothing changed
+  road: app.rb has two-factor sign-in already (it requires two_factor)
+views are compiled: exit 0, nothing changed
+  views.rb is current
+tests: exit 0, nothing changed
+  ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
+  ruby:   password_reset_test: all checks pass
+  ruby:   two_factor_test: all checks pass
+  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+ok   it is off at first: false
+ok   turning it on needs the password: 422
+ok   the page shows the key: [200, true]
+ok   and is not kept anywhere: no-store
+ok   it is still off: [false, "/account"]
+ok   a wrong code: 422
+ok   the right one turns it on, with recovery codes: [200, 10, true]
+ok   this browser stays signed in: 200
+ok   other devices do not: 303
+ok   the database has no usable recovery code: false
+ok   there is no code to type before a password: 303
+ok   the password is not enough: ["/sign-in-code?to=%2Faccount%2Fpassword", 303]
+ok   a code works once: [401, 303]
+ok   sign in, back to the page asked for: ["/account/password", 200]
+ok   the cookie from before the code is no use: [303, 303]
+ok   nor is one from before the password: 303
+ok   a recovery code signs in: [303, 200]
+ok   once: 401
+ok   nine are left: true
+ok   other accounts are not asked: 200
+ok   and one account's codes do not work for another: false
+ok   a changed password ends a sign-in halfway: 303
+ok   and the new one still needs a code: /sign-in-code?to=
+ok   guessing is stopped: 429
+ada@example.com signs in with the password alone now
+ok   the command for a lost phone: 0
+ok   leaves the password alone: /account
+ok   and no recovery codes: 0
+all checks pass

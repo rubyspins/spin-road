@@ -7,6 +7,7 @@
 #   road generate resource NAME FIELD:TYPE... [--plural PLURAL] [--html] [--dry-run]  migration, model, routes and tests
 #   road generate password-reset [--dry-run]  a page to choose a new password through an emailed link
 #   road generate email-confirmation [--dry-run]  a link that confirms the address of an account
+#   road generate two-factor [--dry-run]      codes from an authenticator app after the password
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  the templates in views/ into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
@@ -43,6 +44,7 @@ require_relative "../lib/road/doctor_command"
 require_relative "../lib/road/frontend"
 require_relative "../lib/road/setup_command"
 require_relative "../lib/road/spin_up_command"
+require_relative "../lib/road/two_factor_command"
 
 module RoadCommand
   ROOT = File.expand_path("..", __dir__)
@@ -91,6 +93,8 @@ module RoadCommand
       #{Road::PasswordResetCommand.help.rstrip}
 
       #{Road::EmailConfirmationCommand.help.rstrip}
+
+      #{Road::TwoFactorCommand.help.rstrip}
     TEXT
     "views" => Road::ViewsCommand.help("road views"),
     "paths" => Road::PathsCommand.help("road paths"),
@@ -383,6 +387,7 @@ module RoadCommand
     return Road::AuthenticationCommand.run(argv[1..]) if argv.first == "authentication"
     return Road::PasswordResetCommand.run(argv[1..]) if argv.first == "password-reset"
     return Road::EmailConfirmationCommand.run(argv[1..]) if argv.first == "email-confirmation"
+    return Road::TwoFactorCommand.run(argv[1..]) if argv.first == "two-factor"
 
     if argv == ["-h"] || argv == ["--help"]
       print HELP["generate"]

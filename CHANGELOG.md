@@ -15,6 +15,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - A view can pass a block of HTML to another: `<%== Views.card(title: "New") do %>…<% end %>`, which `card` inserts with `<%= yield %>`.
 - Views can be Haml or Slim files beside the ERB ones, with the [spin-weave](https://github.com/rubyspins/spin-weave) gem in the Gemfile. `road views` compiles them all into `views.rb`, and the native binary needs neither gem. `road server` recompiles them when you save.
 - `road generate email-confirmation` emails new accounts a link that confirms their address, and `EmailConfirmation.require_confirmed` closes pages until they do. [Confirmed addresses](docs/authentication.md#confirmed-addresses) shows it.
+- `road generate two-factor` lets people protect their account with codes from an authenticator app, and gives them recovery codes. [Two-factor sign-in](docs/authentication.md#two-factor-sign-in) shows it.
 
 ### Fixed
 
