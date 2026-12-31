@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # The files `road generate password-reset` writes. CRuby only, never required by an app.
 require_relative "authentication_templates"
 

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # What the generators that change a whole app share: they plan every file first, then write
 # all of them or none (Road::FileBatch). A subclass has USAGE, FLAGS and plan. CRuby only,
 # never required by an app.

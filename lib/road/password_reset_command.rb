@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road generate password-reset [--dry-run]`: lets people who forgot their password choose a
 # new one through a link sent by email, in an app with `road generate authentication`.
 # CRuby only, never required by an app.
