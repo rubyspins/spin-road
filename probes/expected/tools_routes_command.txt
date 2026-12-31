@@ -1,0 +1,81 @@
+no app.rb: exit 1
+  road routes: no such file app.rb
+app.rb, with a mounted app: exit 0
+  GET     /
+  GET     /archive(/:year(int))  archive
+  GET     /items                 items
+  POST    /items
+  DELETE  /items/:id(int)
+  GET     /items/:id(int)        item
+json: exit 0
+  [
+    {
+      "method": "GET",
+      "path": "/",
+      "name": null
+    },
+    {
+      "method": "GET",
+      "path": "/archive(/:year(int))",
+      "name": "archive"
+    },
+    {
+      "method": "GET",
+      "path": "/items",
+      "name": "items"
+    },
+    {
+      "method": "POST",
+      "path": "/items",
+      "name": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/items/:id(int)",
+      "name": null
+    },
+    {
+      "method": "GET",
+      "path": "/items/:id(int)",
+      "name": "item"
+    }
+  ]
+  parsed: 6 routes, unnamed is nil
+one class: exit 0
+  GET     /          items
+  POST    /
+  DELETE  /:id(int)
+  GET     /:id(int)  item
+not a Road class: exit 1
+  road routes: String is not a Road subclass
+no such class: exit 1
+  road routes: RoutesProbeMissing is not a Road subclass
+road paths takes the app that mounts: exit 0
+  app.rb -> paths.rb
+  helpers: archive_path item_path items_path
+an app that only mounts another: exit 0
+  GET     /outer/a
+no routes: exit 0
+  no routes yet
+no routes, json: exit 0
+  []
+two apps: exit 1
+  road routes: multiple Road apps (RoutesProbeOne, RoutesProbeTwo): pass --app CLASS
+an entry that exits: exit 1
+  road routes: exits.rb exits when it is loaded: name the file that defines the app, such as app.rb
+an entry that raises: exit 1
+  road routes: no database here
+an entry with a missing gem: exit 1
+  road routes: cannot load such file -- routes_probe_missing_gem
+unknown option: exit 2
+  road routes: invalid option: --bogus
+  road routes [--json] [--app CLASS] [ENTRY.rb]
+    Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path and,
+    for a route with `as: :name`, its name. Mounted apps' routes show under their
+    prefix. --app picks a class when ENTRY.rb defines several apps.
+two entries: exit 2
+  road routes: expected at most one ENTRY.rb
+  road routes [--json] [--app CLASS] [ENTRY.rb]
+    Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path and,
+    for a route with `as: :name`, its name. Mounted apps' routes show under their
+    prefix. --app picks a class when ENTRY.rb defines several apps.

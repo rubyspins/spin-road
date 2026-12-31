@@ -30,7 +30,6 @@ require_relative "dev_server"
 
 class Road
   module SpinUpCommand
-    PRODUCTION_ENV_VARS = %w[APP_ENV RACK_ENV ROAD_ENV RAILS_ENV].freeze
     REEXEC_ENV = "ROAD_SPIN_UP_REEXEC"
     REEXEC_DIR_ENV = "ROAD_SPIN_UP_DIR"
     REMOTE_DB_SCHEMES = %w[postgres:// postgresql:// mysql:// mysql2://].freeze
@@ -56,7 +55,7 @@ class Road
       return options if options.is_a?(Integer)
 
       app_dir = File.expand_path(dir)
-      prod_var = production_env_var(env)
+      prod_var = DbCommand.production_env_var(env)
       if prod_var
         err.puts "road: spin-up is for local development only (refusing under #{prod_var}=production)"
         return 1
@@ -176,13 +175,6 @@ class Road
       err.puts "road: #{message}"
       err.puts "road: usage: #{help(program).lines.first.strip}"
       2
-    end
-
-    def self.production_env_var(env)
-      PRODUCTION_ENV_VARS.find do |name|
-        val = env[name]
-        val && val.strip.downcase == "production"
-      end
     end
 
     # Static project inspection: never evaluates app Ruby files, Gemfile, or DB connections.
