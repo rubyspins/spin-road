@@ -21,6 +21,7 @@ Road version the app asks for.
 | [`road generate model`](#road-generate-model) | Writes a model for a table you already have |
 | [`road views`](#road-views) | Compiles the views |
 | [`road routes`](#road-routes) | Lists the app's routes |
+| [`road emails`](#road-emails) | Shows the emails the app sends |
 | [`road db migrate`, `road db seed`, `road db check`](#road-db) | Updates the database, adds sample data, or checks the models against the tables |
 | [`road test`](#road-test) | Runs the tests on Ruby and natively |
 | [`road verify`](#road-verify) | Runs every check and says which ones ran |
@@ -230,6 +231,15 @@ Routes of mounted apps are included. It loads the file but starts no server.
 - `road routes other_app.rb` reads another file.
 - `--app CLASS` chooses one when the file defines several apps.
 - `--json` prints the list as JSON.
+
+## road emails
+
+```sh
+bundle exec road emails
+```
+
+Writes every email the app sends to `build/emails.html`, without sending any. `--print` shows them in the terminal.
+[Look at the emails](authentication.md#look-at-the-emails) says how to add your own. It refuses to run in production.
 
 ## road db
 
