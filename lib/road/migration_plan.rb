@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # The next migration of an app made by road new: checks db/migrations.rb against
 # db/migrations/, picks the next version and says what to write. Shared by
 # `road generate migration` and `road generate resource`. CRuby only, never required by

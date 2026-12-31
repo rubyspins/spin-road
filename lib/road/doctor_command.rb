@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road doctor [--json]`: what is missing on this machine for the app in the current
 # directory. Reads only; it never runs the app and never prints environment values.
 #

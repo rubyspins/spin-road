@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in optional route segments and `.format` suffixes, expanded into plain segment-tree
 # routes at boot so runtime route matching stays just as fast.
 #

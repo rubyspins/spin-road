@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in one-time flash messages for Road apps, stored in the active session
 # (works with both signed cookie sessions and server-side sessions).
 #

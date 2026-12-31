@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Road::PageParts: spliced gzip and ETag computation for pages built from reusable
 # fragments, so cached_page misses do not recompress or rehash unchanged pieces.
 #

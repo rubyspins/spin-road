@@ -1,6 +1,4 @@
 #!/usr/bin/env ruby
-# frozen_string_literal: true
-
 # The developer's road command, for CRuby only. It never goes into a native app: an
 # app's own commands are Road::CLI, compiled with the app.
 #

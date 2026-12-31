@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road generate authentication [--no-sign-up] [--dry-run]`: adds accounts and sign-in to an app
 # made by `road new`, as code the app owns. Checks everything first and writes every file or
 # none (Road::FileBatch). CRuby only, never required by an app.

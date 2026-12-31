@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # The files `road generate authentication` writes. CRuby only, never required by an app.
 class Road
   class AuthenticationTemplates

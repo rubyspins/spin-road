@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Isolated Argon2id backend for Road::Password.
 #
 # Delegates all cryptography to OpenSSL 3.2+ (`EVP_KDF_fetch("ARGON2ID")` via

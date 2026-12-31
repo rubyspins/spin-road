@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road generate model NAME --table TABLE [--db PATH] [--type COL:TYPE]... [--dry-run]`
 # and `road db check [--db PATH]`: optional Road CLI adapter over `spinoff/model_emitter`.
 #

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # The app.rb of an app made by road new, as the generators read and edit it: they add
 # requires, class lines and mounts, and leave the rest as the app's author wrote it.
 # CRuby only, never required by an app.

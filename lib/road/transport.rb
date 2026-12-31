@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Socket transports for Road::Server. The event loop works on integer file
 # descriptors and calls only these:
 #

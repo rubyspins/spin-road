@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # A SQLite backend for Road's server-side sessions (road/server_sessions), on Spinoff's
 # connection: one table, road_sessions, in a file of the app's choosing (its main
 # database or one of its own).

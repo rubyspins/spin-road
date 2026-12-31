@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # `road setup [--dry-run]`: installs the pinned Spinel compiler into Road's user cache
 # (${XDG_CACHE_HOME:-~/.cache}/spin-road/spinel/<platform>-<arch>-<revision>).
 #

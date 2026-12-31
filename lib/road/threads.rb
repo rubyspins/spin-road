@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in thread pool and native thread-safe request isolation for Road and Road::Server.
 #
 # Requiring this file links Spinel's threaded runtime so Road::Server can serve fast

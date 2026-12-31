@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Opt-in HTML form helpers for Road apps. Escapes every attribute, label, value and error
 # with Road.h, includes the CSRF hidden input on non-GET forms when sessions are active
 # (or csrf:/csrf_token: is given), and preserves submitted values after a 422.
