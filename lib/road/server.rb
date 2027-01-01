@@ -1658,10 +1658,20 @@ class Road
       now - last >= @idle_timeout
     end
 
+    # The connections whose writes have waited @write_timeout seconds. A sweep writes to them
+    # once more before it closes any: Linux calls a socket writable only once about a third of
+    # its send buffer is free, so a slow client may have been reading all along.
+    def overdue_writers(now)
+      overdue = []
+      @writers.each { |fd, writer| overdue << fd if now - writer.since >= @write_timeout }
+      overdue
+    end
+
     # Closes every client connection idle for at least @idle_timeout seconds, or stalled
     # on a write for at least @write_timeout seconds.
     def sweep_idle(net, bufs, seen, now)
       sweep_lingering(net, now)
+      overdue_writers(now).each { |fd| flush_writer(net, bufs, seen, fd, now) }
       idle = []
       seen.each { |fd, last| idle << fd if connection_expired?(fd, last, now) }
       idle.each { |fd| close_conn(net, bufs, seen, fd) }

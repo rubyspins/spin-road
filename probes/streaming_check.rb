@@ -1,6 +1,7 @@
 # Drives probes/streaming.rb on CRuby or as a native binary.
 require "json"
 require "socket"
+require "stringio"
 require "timeout"
 
 def free_port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
@@ -90,7 +91,7 @@ pid = Process.spawn(env, *ARGV, out: File::NULL, err: stderr_log)
 begin
   wait_for(port)
 
-  Timeout.timeout(20) do
+  Timeout.timeout(30) do
     # 1. HTTP/1.1 chunked + session saved before first byte + after filter + keep-alive reuse
     sock = TCPSocket.new("127.0.0.1", port)
     sock.write("GET /export.csv HTTP/1.1\r\nHost: localhost\r\n\r\n")
@@ -234,21 +235,28 @@ begin
     same = -> { http_get(port, "/binary")[2] == binary }
     raise "binary mismatch" unless same.call
 
-    slow = Socket.new(:INET, :STREAM)
-    slow.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096)
-    slow.connect(Socket.sockaddr_in(port, "127.0.0.1"))
-    slow.write(request)
-    raw = +"".b
-    loop do
-      raw << slow.readpartial(8192)
-      sleep 0.001
-    rescue EOFError
-      break
+    # The slow client never stops reading, but Linux may not call the server's socket writable
+    # for longer than WRITE_TIMEOUT (it waits for about a third of the send buffer). Road must
+    # not close it, in a stream or in a response the event loop sends.
+    read_slowly = lambda do |path|
+      slow = Socket.new(:INET, :STREAM)
+      slow.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096)
+      slow.connect(Socket.sockaddr_in(port, "127.0.0.1"))
+      slow.write("GET #{path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+      raw = +"".b
+      loop do
+        raw << slow.readpartial(8192)
+        sleep 0.001
+      rescue EOFError
+        break
+      end
+      raw.split("\r\n\r\n", 2).last
+    ensure
+      slow&.close
     end
-    slow.close
-    require "stringio"
-    slow_body, slow_complete = read_chunked(StringIO.new(raw.split("\r\n\r\n", 2).last))
+    slow_body, slow_complete = read_chunked(StringIO.new(read_slowly.call("/binary")))
     raise "slow binary mismatch" unless slow_complete && slow_body == binary
+    raise "slow whole binary mismatch" unless read_slowly.call("/binary-whole") == binary
 
     descriptors = -> { JSON.parse(http_get(port, "/descriptors")[2])["open"] }
     before = descriptors.call
@@ -262,7 +270,7 @@ begin
     after = descriptors.call
     raise "descriptors: #{before} then #{after}" unless after == before
 
-    puts "binary ok: bytes=#{binary.bytesize} slow_reader=true after_disconnects=30 descriptors_stable=true"
+    puts "binary ok: bytes=#{binary.bytesize} slow_reader=true slow_whole=true after_disconnects=30 descriptors_stable=true"
   end
 ensure
   begin
