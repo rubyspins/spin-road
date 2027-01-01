@@ -28,10 +28,11 @@ Road version the app asks for.
 | [`road verify`](#road-verify) | Runs every check and says which ones ran |
 | [`road build`](#road-build) | Builds the native program |
 | [`road setup`](#road-setup) | Installs the compiler |
+| [`road agents`](#road-agents) | Updates what `AGENTS.md` tells coding agents about Road |
 | [`road doctor`](#road-doctor) | Says what is missing on this machine |
 | `road help [COMMAND]`, `road --version` | |
 
-Commands that write files take `--dry-run`, which shows what they would do and changes nothing. They write every file or
+Commands that write files take `--dry-run` or `--check`, which change nothing. They write every file or
 none, so a mistake never leaves you with half a feature.
 
 Every command exits with 0 when it worked, 1 when it refused or failed, and 2 when it didn't understand its arguments.
@@ -46,7 +47,8 @@ Creates `bookstore/` from [the starter app](../examples/starter), under your nam
 `BOOKSTORE_DB` for the database's path. It installs nothing. The Gemfile asks for the version of Road that made the app.
 
 `AGENTS.md` tells coding agents which command to run or which guide to read for each task. The guides come with the gem, in
-`$(bundle show spin-road)/docs/`. The file is yours: Road never changes it again.
+`$(bundle show spin-road)/docs/`. Write your own rules outside Road's two markers, and run [`road agents`](#road-agents)
+after you update Road.
 
 A name has up to 40 lowercase letters, digits and `_`, and starts with a letter. Road refuses names that clash with a gem,
 and never writes into a folder that exists.
@@ -403,6 +405,26 @@ Road then checks that it is the right version and never changes it. A stalled do
 Apps with accounts need OpenSSL's headers when the compiler is built: `libssl-dev` on Debian and Ubuntu, `openssl-devel` on
 Fedora, `openssl@3` from Homebrew. If they were missing, `road setup` says so. Install them and run it again.
 
+## road agents
+
+```sh
+bundle exec road agents
+```
+
+Brings Road's part of `AGENTS.md` up to date with the Road version in your bundle. Run it after you update Road,
+or in an app that has no `AGENTS.md` yet. It needs no connection.
+
+Road's part stands between `<!-- road:start -->` and `<!-- road:end -->`. Everything outside them is yours and stays as it is.
+Changes you make between them are lost at the next update.
+
+Apps made before Road 0.21 have no markers. If you never changed the file, Road replaces it. Otherwise it adds its part at the
+end and leaves your text alone: remove what is now there twice.
+
+`--check` changes nothing, and exits with 1 when Road's part is missing or old, for example in CI.
+
+Most coding agents read `AGENTS.md`. Claude Code does too, from version 2.1.277, unless the project has a `CLAUDE.md`. In that
+case add a line with `@AGENTS.md` to it.
+
 ## road doctor
 
 ```sh
@@ -411,6 +433,7 @@ bundle exec road doctor
 
 Checks Ruby, the gems, the compiler, a C compiler, git and SQLite, and prints a line for each: ok, or what is missing. It
 exits with 1 if anything is, and with 2 if a check itself broke. It also warns about Rack middleware that a native program won't run.
+It warns too when `AGENTS.md` has text from another version of Road, which [`road agents`](#road-agents) updates.
 
 `--json` prints one JSON document instead: a `schema` number, `ok`, and `results` with an `id`, a `status` (`pass`, `warning`,
 `failure` or `skipped`), a `title`, the `evidence` and a `remedy`.

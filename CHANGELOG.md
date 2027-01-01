@@ -16,11 +16,13 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
 - `road profile` runs the app in development and, when you stop it, shows each route's time and number of queries, and the line of a query that repeats in a loop. It needs the [spin-profiler](https://github.com/rubyspins/spin-profiler) gem in the `development` group, and no change to the app.
 - `road new --ci` adds a GitHub Actions workflow that runs `road verify`, and `road new --docker` a `Dockerfile` for an image with only the native program: [Run it in a container](docs/containers.md). Neither deploys anything.
+- `road agents` brings `AGENTS.md`, which tells coding agents what to run and read, up to date with the installed Road, and adds it to an app without one. It changes only the part between its two markers, which new apps have too. `--check` is for CI, and `road doctor` warns when that part is old. [road agents](docs/road-cli.md#road-agents) explains it.
 - `road routes` shows the file and line of each route, in mounted apps too. `--json` has them as `file` and `line`.
 - `road verify` has a new stage, `sql`, which fails when a computed value is part of the SQL text given to Spinoff, and names the file and line. Constants are fine. [road verify](docs/road-cli.md#road-verify) shows what it finds.
 
 ### Changed
 
+- **Upgrading:** once the app uses this version, run `bundle exec road agents`. An `AGENTS.md` that you never changed is replaced, and in any other Road adds its part at the end.
 - `road server`, `road db`, `road verify` and `road test` start Ruby with `--enable-frozen-string-literal`, as Spinel compiles every app. Changing a string literal now raises `FrozenError` on Ruby too, not first in the native build. A new app's `bin/check` does the same.
 - **Upgrading:** if the app or one of its gems changes a literal, build that string with `+"text"` or `String.new`. To go back while you fix it, set `RUBYOPT=--disable-frozen-string-literal`. In production on CRuby, set `RUBYOPT=--enable-frozen-string-literal` yourself: [Run it on CRuby](docs/getting-started.md#run-it-on-cruby).
 

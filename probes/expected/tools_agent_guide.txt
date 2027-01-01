@@ -1,3 +1,4 @@
+Road's part is the whole file: true
 guides named: 7, missing from the gem: []
 guides in the gem: README authentication caching coming-from-sinatra-or-roda containers contract deploy-many-apps getting-started guide launch live-pages operations pagination requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
 Spinoff guides named: 3, missing: []
@@ -114,6 +115,9 @@ road new tea_shop: exit 0, files changed
     test/app_test.rb
     bin/check
   next: cd <tmp>/tea_shop && road spin-up
+  the same guide: true
+agents: exit 0, files changed
+  create AGENTS.md
   the same guide: true
 with a guide of its own: exit 0, files changed
   create views/password_reset/

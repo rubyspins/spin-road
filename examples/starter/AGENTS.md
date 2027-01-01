@@ -1,3 +1,5 @@
+<!-- road:start -->
+<!-- Road's part. Write your own rules outside the two markers. -->
 # Working on this app
 
 A Road service on one SQLite database, through Spinoff. The same files run on CRuby and compile into one
@@ -51,3 +53,4 @@ database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of g
   requests can race. The index allows any number of NULLs, so old rows can keep NULL.
 - To test an upgrade, migrate a throwaway database part way with
   `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run the rest.
+<!-- road:end -->
