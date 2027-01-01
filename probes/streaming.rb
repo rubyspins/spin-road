@@ -67,6 +67,22 @@ class StreamApp < Road
     end
   end
 
+  # Every byte value, in chunks around the sizes where the server writes differently, with a NUL
+  # byte on both sides of each boundary.
+  ALL_BYTES = (0..255).to_a.pack("C*")
+  BINARY_SIZES = [1, 2, 4094, 4095, 4096, 4097, 65_536, 4_000_000]
+
+  get "/binary" do
+    stream("application/octet-stream") do |out|
+      BINARY_SIZES.each { |size| out << "\0#{(ALL_BYTES * ((size / 256) + 1)).byteslice(0, size)}\0".b }
+    end
+  end
+
+  # The open descriptors of this process.
+  get "/descriptors" do
+    { open: Dir.children("/dev/fd").size }
+  end
+
   get "/boom-before" do
     raise "boom before"
   end
