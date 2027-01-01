@@ -72,16 +72,19 @@ needs a rule for each of them.
 
 ### "3 hours ago"
 
-Add [spin-span](https://github.com/rubyspins/spin-span) 0.2 or later to your Gemfile:
+Add [spin-span](https://github.com/rubyspins/spin-span) to your Gemfile:
 
 ```ruby
 require "spin_span"
 
-"#{SpinSpan.between(post.created_at, Time.now).in_words} ago" # => "3 hours ago"
+SpinSpan.time_ago(post.created_at)                # => "3 hours ago"
+SpinSpan.time_ago(post.created_at, locale: "ja")  # => "3時間前"
+SpinSpan.time_ago(post.created_at, locale: "uk")  # => "3 години тому"
 ```
 
-It counts whole units, so its wording is simpler than Rails' "about 3 hours". On a page you cache, show the date instead,
-because "3 hours ago" goes stale. To translate it, use the span's `count` and `unit`.
+It speaks English, Japanese and Ukrainian, handles future times (`"in 3 hours"`), and says `"just now"` under a minute
+unless `include_seconds: true`. It counts whole units, so its wording is simpler than Rails' "about 3 hours". On a page
+you cache, show the date instead, because "3 hours ago" goes stale.
 
 ## Text
 
