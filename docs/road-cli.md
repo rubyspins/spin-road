@@ -322,8 +322,9 @@ DB.fetch_all("SELECT * FROM books WHERE title = ?", [title])        # bound
 DB.fetch_all("SELECT * FROM books ORDER BY #{ORDERS.fetch(order)}") # picked from a constant
 ```
 
-It looks inside one method at a time, so a text that another method makes is not found. Migrations and tests are left out. If a
-value is safe for a reason it can't see, say so on that line or the one above: `# sql: allow REASON`.
+It helps, but proves nothing: it looks inside one method at a time, so a text that another method makes is not found.
+Migrations and tests are left out. If a value is safe for a reason it can't see, say so on that line or the one above:
+`# sql: allow REASON`.
 
 It installs nothing, changes nothing outside `build/`, and runs the migrations on a temporary database. The tests are the ones
 your `bin/check` runs: it must write each one's output to `build/NAME-ruby.txt` and `build/NAME-native.txt`, as a new app's does.

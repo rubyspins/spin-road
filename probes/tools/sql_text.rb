@@ -40,6 +40,14 @@ UNSAFE = <<~'RUBY'.freeze
   sql = admin ? "SELECT '#{name}'" : "SELECT 1"; db.fetch_all(sql)
   COLUMNS.each { |key| names.each { |one| db.run("DROP TABLE #{key}#{one}") } }
   sql, more = names; db.fetch_all("SELECT #{sql}")
+  db.fetch_all(params["a"] + " = 1")
+  sql = +"SELECT x"; sql.sub!("x", name); db.fetch_all(sql)
+  sql = +"SELECT x"; sql.gsub!("x") { name }; db.fetch_all(sql)
+  sql = +"SELECT 1"; other = sql; other << name; db.fetch_all(sql)
+  sql = +"SELECT 1"; (sql) << name; db.fetch_all(sql)
+  parts = [+"SELECT 1"]; parts.last << name; db.fetch_all(parts.join(" "))
+  sql = +"SELECT 1"; sql.tap { |text| text << name }; db.fetch_all(sql)
+  db.fetch_all("SELECT 1".dup.tap { |text| text << name })
   note = "# sql: allow nothing"; db.fetch_all("SELECT #{name}")
 RUBY
 
@@ -69,6 +77,8 @@ SAFE = <<~'RUBY'.freeze
   COLUMNS.all? { |one| names.include?(one) } || COLUMNS.each { |one| db.run("DROP TRIGGER #{one}") }
   more += " LIMIT 10"; db.fetch_all(more)
   Item.where(Spinoff[:name] + "x")
+  Item.where(SQL[:name] + "x")
+  sql = +"SELECT x"; sql.sub!("x", "y"); sql.strip!; db.fetch_all(sql)
   items = db[:items]; items.insert(name: "a #{name}"); items.where(name).all
   db.fetch_all(format("SELECT * FROM %s", TABLE))
   db.fetch_all("SELECT #{name}") # sql: allow the name is one of our tables
@@ -92,6 +102,8 @@ Dir.mktmpdir do |dir|
   end
   above = "def one(name)\n  # sql: allow the name is one of our tables\n  db.fetch_all(\"SELECT \#{name}\")\nend\n"
   after = "def one(name)\n  y = 1 # sql: allow this line only\n  db.fetch_all(\"SELECT \#{name}\")\nend\n"
+  chain = "def one(name)\n  Item.where(\"a = \#{name}\") # sql: allow this line only\n    .having(\"b = \#{name}\")\nend\n"
+  puts "a chain, allowed in its first line: #{Road::SqlText.read("a.rb", chain).map { |found| "#{found.call} in line #{found.line}" }}"
   allowed = [above, after].map { |source| Road::SqlText.read("a.rb", source).empty? }
   puts "allowed from the line above: #{allowed[0]}, by a comment after other code: #{allowed[1]}"
   puts "an app: #{Road::SqlText.scan(dir).map { |found| "#{found.file}:#{found.line}" }.inspect}"

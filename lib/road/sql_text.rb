@@ -52,32 +52,37 @@ class Road
       SCOPES = %i[def_node program_node block_node lambda_node].freeze
       NAMELESS = %i[forwarding_parameter_node no_keywords_parameter_node].freeze
       # Their block gets the elements of what they are called on.
-      EACH = %i[each map collect flat_map filter_map each_with_index each_pair each_key each_value select filter reject sort_by].freeze
-      # They change the text or list they are called on.
-      CHANGE = %i[<< concat insert prepend replace push append unshift []=].freeze
+      EACH = %i[each map collect flat_map filter_map each_with_index each_pair each_key each_value select filter reject sort_by tap then].freeze
+      # They change the text or list they are called on, as any method with a ! does.
+      CHANGE = %i[<< concat insert prepend replace push append unshift fill store []=].freeze
+      # They answer a part of it, which can be changed in place too.
+      PART = %i[[] fetch dig first last].freeze
 
       def initialize(root)
         @of = {}.compare_by_identity # each place that names a variable, and which one it is
         @values = Hash.new { |all, variable| all[variable] = [] }
         @unknown = {} # those that get a value elsewhere: what the method or block was called with
         @elements = {}.compare_by_identity # block parameters, and the list they come from
+        @altered = {}
+        @changes = []
         learn(root, [])
+        @changes.each { |place, call| change(place, call) }
       end
 
       def values(node) = @values[@of[node]]
       def unknown?(node) = @unknown.key?(@of[node]) || values(node).empty?
       def same(node) = @of[node]
+      # Changed by a block, as in sql.gsub!("?") { name }.
+      def altered?(node) = @altered.key?(@of[node])
 
       private
 
       def learn(node, scopes)
         scopes = [*scopes, node.object_id] if SCOPES.include?(node.type)
         place(node, scopes)
-        link(node) if node.is_a?(Prism::CallNode)
+        learn_call(node) if node.is_a?(Prism::CallNode)
         children = node.compact_child_nodes.grep_v(Prism::DefNode)
         children.each { |child| learn(child, scopes) }
-        # Its receiver is known by now.
-        change(node) if node.is_a?(Prism::CallNode) && CHANGE.include?(node.name) && node.arguments
       end
 
       def place(node, scopes)
@@ -104,11 +109,40 @@ class Road
         parameters.requireds.each { |parameter| @elements[parameter] = call.receiver } if parameters.is_a?(Prism::ParametersNode)
       end
 
-      # sql << "a" << "b" gives sql two more values.
-      def change(call)
-        from = call.receiver
-        from = from.receiver while from.is_a?(Prism::CallNode) && CHANGE.include?(from.name)
-        values(from).concat(call.arguments.arguments) if from.is_a?(Prism::LocalVariableReadNode)
+      def learn_call(call)
+        link(call)
+        place = changed(call.receiver) if changes?(call)
+        @changes << [place, call] if place
+      end
+
+      def changes?(call) = CHANGE.include?(call.name) || call.name.end_with?("!")
+
+      # The variable behind sql << "a" << "b", (sql) << "a" and parts.last << "a".
+      def changed(node)
+        case node
+        when Prism::LocalVariableReadNode then node
+        when Prism::ParenthesesNode, Prism::StatementsNode then changed(node.compact_child_nodes.last)
+        when Prism::CallNode then changed(node.receiver) if changes?(node) || PART.include?(node.name)
+        end
+      end
+
+      # The variable gets what it is given, and so do its other names. A block can answer anything.
+      def change(place, call)
+        names(@of[place]).each do |variable|
+          @values[variable].concat(call.arguments.arguments) if call.arguments
+          @unknown[variable] = @altered[variable] = true if call.block
+        end
+      end
+
+      # After other = sql, both are the same text.
+      def names(variable, found = [])
+        return found if found.include?(variable)
+
+        found << variable
+        own = @values[variable].filter_map { |value| @of[value] }
+        others = @values.select { |_, values| values.any? { |value| @of[value] == variable } }.keys
+        (own + others).each { |other| names(other, found) }
+        found
       end
     end
 
@@ -122,6 +156,8 @@ class Road
       # They answer what their block does.
       MAP = %i[map collect flat_map filter_map].freeze
       FORMAT = %i[format sprintf].freeze
+      # SQL is the short name from require "spinoff/sql".
+      EXPRESSIONS = %w[Spinoff ::Spinoff SQL].freeze
       WRITTEN = %i[constant_read_node constant_path_node string_node symbol_node integer_node float_node nil_node].freeze
       TEXT = %i[string_node interpolated_string_node embedded_statements_node].freeze
       # Where the results of other code are: an if gives one of its branches, an array its elements.
@@ -144,7 +180,7 @@ class Road
           next unless text && sends?(call, text)
 
           value = computed(text)
-          Finding.new(nil, value.location.start_line, call.name, value.slice, call.location.start_line) if value
+          Finding.new(nil, value.location.start_line, call.name, value.slice, call.message_loc.start_line) if value
         end
       end
 
@@ -168,7 +204,7 @@ class Road
       def computed(text)
         return unless text?(text)
         # A text from the caller, with fixed text added.
-        return if text.is_a?(Prism::LocalVariableReadNode) && parts(text).all? { |value| fixed?(value) }
+        return if text.is_a?(Prism::LocalVariableReadNode) && !@variables.altered?(text) && parts(text).all? { |value| fixed?(value) }
 
         culprit(text)
       end
@@ -199,14 +235,17 @@ class Road
         once(node, false) { parts(node).any? { |part| text?(part) } }
       end
 
-      # "a".strip, format("a") and name + " = 1". Spinoff[:name] + "x" is an expression, and binds.
+      # "a".strip, format("a") and name + " = 1".
       def text_call?(call)
         from = call.receiver
         return FORMAT.include?(call.name) if from.nil?
         return true if text?(from)
 
-        call.name == :+ && !(from.is_a?(Prism::CallNode) && from.name == :[]) && parts(call).any? { |part| text?(part) }
+        call.name == :+ && !expression?(from) && parts(call).any? { |part| text?(part) }
       end
+
+      # Spinoff[:name] + "x" binds the text.
+      def expression?(node) = node.is_a?(Prism::CallNode) && node.name == :[] && EXPRESSIONS.include?(node.receiver&.slice)
 
       # Answers otherwise when a variable is made from itself.
       def once(node, otherwise)

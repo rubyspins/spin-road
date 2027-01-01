@@ -34,7 +34,16 @@ run: one   <- COLUMNS.each { |one| db.run("DROP TABLE a") }; names.each { |one| 
 fetch_all: name   <- sql = admin ? "SELECT '#{name}'" : "SELECT 1"; db.fetch_all(sql)
 run: one   <- COLUMNS.each { |key| names.each { |one| db.run("DROP TABLE #{key}#{one}") } }
 fetch_all: sql   <- sql, more = names; db.fetch_all("SELECT #{sql}")
+fetch_all: params["a"]   <- db.fetch_all(params["a"] + " = 1")
+fetch_all: name   <- sql = +"SELECT x"; sql.sub!("x", name); db.fetch_all(sql)
+fetch_all: sql   <- sql = +"SELECT x"; sql.gsub!("x") { name }; db.fetch_all(sql)
+fetch_all: name   <- sql = +"SELECT 1"; other = sql; other << name; db.fetch_all(sql)
+fetch_all: name   <- sql = +"SELECT 1"; (sql) << name; db.fetch_all(sql)
+fetch_all: name   <- parts = [+"SELECT 1"]; parts.last << name; db.fetch_all(parts.join(" "))
+fetch_all: name   <- sql = +"SELECT 1"; sql.tap { |text| text << name }; db.fetch_all(sql)
+fetch_all: "SELECT 1".dup.tap { |text| text << name }   <- db.fetch_all("SELECT 1".dup.tap { |text| text << name })
 fetch_all: name   <- note = "# sql: allow nothing"; db.fetch_all("SELECT #{name}")
 safe: none found
+a chain, allowed in its first line: ["having in line 3"]
 allowed from the line above: true, by a comment after other code: false
 an app: ["routes/items.rb:4"]
