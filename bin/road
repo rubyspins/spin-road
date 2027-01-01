@@ -482,6 +482,7 @@ module RoadCommand
 
     env = Road::Verify::Tests.databases(Dir.pwd).to_h { |variable| [variable, nil] }
     env["SPINEL_ROOT"] = toolchain.root if toolchain.ok?
+    env.merge!(Road::FrozenLiterals.env(ENV.to_h.slice("RUBYOPT")))
     system(env, [check, check]) # the array form: no shell, so a path with spaces stays one path
     status_of($?)
   end

@@ -1,0 +1,6 @@
+road server, no Gemfile: frozen
+road server: frozen
+road db: frozen
+road verify: frozen
+road test: frozen
+road test, with your own RUBYOPT: changed

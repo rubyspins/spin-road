@@ -8,6 +8,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export LANG="${LANG:-en_US.UTF-8}"
+export RUBYOPT="--enable-frozen-string-literal ${RUBYOPT:-}" # as in the native build
 mkdir -p build
 
 status=0

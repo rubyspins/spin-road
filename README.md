@@ -81,7 +81,7 @@ Road::Server.from_env(App.handler).run
 Run it with Ruby while you work, then build it. Both listen on http://127.0.0.1:4592 unless you set `PORT`.
 
 ```sh
-bundle exec ruby server.rb
+bundle exec ruby --enable-frozen-string-literal server.rb # literals are frozen, as in the build
 
 bundle exec road build server.rb -o build/app
 build/app

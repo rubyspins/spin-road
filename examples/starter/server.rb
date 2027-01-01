@@ -4,7 +4,8 @@
 #   build/inventory migrate
 #   PORT=4593 build/inventory              # serve; BIND defaults to 127.0.0.1
 #
-# On CRuby: bundle exec ruby server.rb migrate, then bundle exec puma config.ru.
+# On CRuby: bundle exec ruby server.rb migrate, then bundle exec puma config.ru, both with
+# RUBYOPT=--enable-frozen-string-literal to freeze string literals as Spinel does.
 require_relative "app"
 require "road/server"
 require "road/cli"

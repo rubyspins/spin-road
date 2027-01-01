@@ -166,8 +166,11 @@ there.
 server with one thread per process, and add processes when you need more:
 
 ```sh
-bundle exec puma -t 1:1 -w 4 -p 4593 config.ru
+RUBYOPT=--enable-frozen-string-literal bundle exec puma -t 1:1 -w 4 -p 4593 config.ru
 ```
+
+The option freezes string literals, as Spinel does and as `road server` and `road test` do for you. No file needs a
+`# frozen_string_literal: true` comment.
 
 Once the app has HTML forms or sessions, set a shared `SESSION_SECRET` (at least 32 bytes) in the environment
 before starting multiple workers; otherwise each worker invents its own secret and session or CSRF cookies fail
@@ -181,6 +184,7 @@ connection or your own global state.
 Ruby lets a program change itself while it runs. A compiler has to know the whole program beforehand, so a few
 habits have to go:
 
+- **Don't change a string literal.** `text = "a"; text << "b"` raises `FrozenError`. Start with `+"a"` or `String.new`.
 - **Require files by name.** `require_relative "models/book"` works. A `require` of a computed path doesn't.
 - **Don't write methods at run time:** no `define_method`, `method_missing`, `instance_exec`, or `send` with a
   computed name.
