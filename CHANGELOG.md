@@ -26,6 +26,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road server`, `road db`, `road verify` and `road test` start Ruby with `--enable-frozen-string-literal`, as Spinel compiles every app. Changing a string literal now raises `FrozenError` on Ruby too, not first in the native build. A new app's `bin/check` does the same.
 - **Upgrading:** if the app or one of its gems changes a literal, build that string with `+"text"` or `String.new`. To go back while you fix it, set `RUBYOPT=--disable-frozen-string-literal`. In production on CRuby, set `RUBYOPT=--enable-frozen-string-literal` yourself: [Run it on CRuby](docs/getting-started.md#run-it-on-cruby).
 
+### Fixed
+
+- On Linux, `WRITE_TIMEOUT` no longer cuts off a slow client that is still reading. Linux reports a socket writable only once about a third of its send buffer is free, so a large response or stream could end early. Road now tries the write once more, and closes the connection only if the client has taken nothing.
+
 ## [0.20.1] - 2027-01-01
 
 ### Changed
