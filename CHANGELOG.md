@@ -29,6 +29,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Fixed
 
 - On Linux, `WRITE_TIMEOUT` no longer cuts off a slow client that is still reading. Linux reports a socket writable only once about a third of its send buffer is free, so a large response or stream could end early. Road now tries the write once more, and closes the connection only if the client has taken nothing.
+- The native server keeps to `SHUTDOWN_TIMEOUT` while it writes a large chunk of a stream to a slow client. It used to finish the chunk first.
+- With `road/threads`, a stream cut off at `SHUTDOWN_TIMEOUT` runs its `ensure` blocks before the worker exits, which waits up to half a second for them.
 
 ## [0.20.1] - 2027-01-01
 

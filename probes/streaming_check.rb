@@ -359,3 +359,41 @@ ensure
   end
   File.delete(stop_marker) if File.exist?(stop_marker)
 end
+
+# 12. Shutdown in the middle of one large write to a slow client keeps to SHUTDOWN_TIMEOUT
+port4 = free_port
+pid4 = Process.spawn({ "PORT" => port4.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "SHUTDOWN_TIMEOUT" => "0.4" },
+  *ARGV, out: File::NULL, err: File::NULL)
+begin
+  wait_for(port4)
+  s = Socket.new(:INET, :STREAM)
+  s.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096)
+  s.connect(Socket.sockaddr_in(port4, "127.0.0.1"))
+  s.write("GET /binary HTTP/1.1\r\nHost: localhost\r\n\r\n")
+  reader = Thread.new do
+    loop do
+      s.readpartial(16_384)
+      sleep 0.05
+    end
+  rescue SystemCallError, IOError
+    nil
+  end
+  sleep 0.3
+  Process.kill("TERM", pid4)
+  # Without the deadline the write takes ten seconds or more.
+  _, st = Timeout.timeout(3) { Process.wait2(pid4) }
+  reader.kill
+  s.close
+  puts "shutdown large write ok: exit=#{st.exitstatus}"
+ensure
+  begin
+    Process.kill("KILL", pid4)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(pid4)
+  rescue StandardError
+    nil
+  end
+end
