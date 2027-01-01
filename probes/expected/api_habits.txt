@@ -1,0 +1,8 @@
+a returned String: 200 ""
+text: 200 "hello"
+html: 200 "<p>hello</p>"
+status 201 and a Hash: 201 "{\"title\":\"Dune\"}"
+halt in a helper: 422 "{\"error\":\"invalid\"}"
+malformed JSON: 400 "Malformed JSON body"
+status 204: 204 ""
+path parameters: 200 "{\"next\":42,\"param\":\"411\"}"

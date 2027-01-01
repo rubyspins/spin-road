@@ -56,6 +56,8 @@ packaged = Dir.chdir(ROOT) { Gem::Specification.load("spin-road.gemspec").files 
 named = GUIDE.scan(%r{docs/[\w-]+\.md}).uniq
 puts "guides named: #{named.size}, missing from the gem: #{named - packaged}"
 puts "guides in the gem: #{packaged.grep(%r{\Adocs/}).map { |file| File.basename(file, ".md") }.sort.join(" ")}"
+spinoff = GUIDE.scan(/Spinoff's `([\w-]+\.md)`|and `([\w-]+\.md)` for lists/).flatten.compact.uniq
+puts "Spinoff guides named: #{spinoff.size}, missing: #{spinoff.reject { |file| File.file?(File.join(SPINOFF, "docs", file)) }}"
 broken = packaged.grep(%r{\Adocs/}).reject { |file| File.file?(File.join(ROOT, file)) }
 puts "packaged guides that do not exist: #{broken}"
 

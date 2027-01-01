@@ -1,5 +1,6 @@
 guides named: 5, missing from the gem: []
 guides in the gem: README authentication caching coming-from-sinatra-or-roda contract deploy-many-apps getting-started guide live-pages operations pagination requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
+Spinoff guides named: 3, missing: []
 packaged guides that do not exist: []
 generate resource book title:string pages:integer: exit 0, files changed
   create models/

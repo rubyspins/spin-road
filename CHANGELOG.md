@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- The `AGENTS.md` of a new app names Spinoff's guides, and lists what Rails and Sinatra developers write that Road does differently, such as a route that returns a String. Apps you already have keep theirs.
+
 ## [0.20.0] - 2027-01-01
 
 ### Added
