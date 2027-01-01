@@ -224,6 +224,45 @@ begin
     s_stats = wait_stat(port, "slow_ensures", 1)
     ss.close
     puts "slow client ok: ensure=#{s_stats["slow_ensures"]}"
+
+    # 9. Binary bodies arrive byte for byte, also to a client that reads slowly, so that the
+    # server's writes are partial. Clients that leave halfway leak no descriptor, and the next
+    # client, which gets the descriptor of the one before, gets only its own bytes.
+    all_bytes = (0..255).to_a.pack("C*")
+    binary = [1, 2, 4094, 4095, 4096, 4097, 65_536, 4_000_000].map { |size| "\0#{(all_bytes * ((size / 256) + 1)).byteslice(0, size)}\0".b }.join.b
+    request = "GET /binary HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    same = -> { http_get(port, "/binary")[2] == binary }
+    raise "binary mismatch" unless same.call
+
+    slow = Socket.new(:INET, :STREAM)
+    slow.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096)
+    slow.connect(Socket.sockaddr_in(port, "127.0.0.1"))
+    slow.write(request)
+    raw = +"".b
+    loop do
+      raw << slow.readpartial(8192)
+      sleep 0.001
+    rescue EOFError
+      break
+    end
+    slow.close
+    require "stringio"
+    slow_body, slow_complete = read_chunked(StringIO.new(raw.split("\r\n\r\n", 2).last))
+    raise "slow binary mismatch" unless slow_complete && slow_body == binary
+
+    descriptors = -> { JSON.parse(http_get(port, "/descriptors")[2])["open"] }
+    before = descriptors.call
+    30.times do
+      gone = TCPSocket.new("127.0.0.1", port)
+      gone.write(request)
+      gone.readpartial(200)
+      gone.close
+      raise "binary after a disconnect" unless same.call
+    end
+    after = descriptors.call
+    raise "descriptors: #{before} then #{after}" unless after == before
+
+    puts "binary ok: bytes=#{binary.bytesize} slow_reader=true after_disconnects=30 descriptors_stable=true"
   end
 ensure
   begin
@@ -240,7 +279,7 @@ ensure
   File.delete(trigger) if File.exist?(trigger)
 end
 
-# 9. Shutdown: short in-flight stream finishes cleanly before SHUTDOWN_TIMEOUT
+# 10. Shutdown: short in-flight stream finishes cleanly before SHUTDOWN_TIMEOUT
 port2 = free_port
 pid2 = Process.spawn({ "PORT" => port2.to_s, "BIND" => "127.0.0.1", "WORKERS" => "1", "SHUTDOWN_TIMEOUT" => "1.5" },
   *ARGV, out: File::NULL, err: File::NULL)
@@ -274,7 +313,7 @@ ensure
   end
 end
 
-# 10. Shutdown: long in-flight stream stops at SHUTDOWN_TIMEOUT without final chunk and runs ensure
+# 11. Shutdown: long in-flight stream stops at SHUTDOWN_TIMEOUT without final chunk and runs ensure
 port3 = free_port
 stop_marker = File.expand_path("build/streaming-stop-#{Process.pid}")
 File.delete(stop_marker) if File.exist?(stop_marker)
