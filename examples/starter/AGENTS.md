@@ -31,7 +31,7 @@ database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of g
 
 | You might write | In Road |
 | --- | --- |
-| `"hello"` as the last line of a route | `text "hello"` or `html "<p>hello</p>"`. A returned String sends an **empty page**, without an error |
+| `"hello"` as the last line of a route | `text "hello"` or `html "<p>hello</p>"`. A returned String sends an **empty page** |
 | `render json: book, status: :created` | `status 201`, then a Hash or an Array as the last line |
 | `head :no_content` | `status 204` as the last line |
 | `params[:id]` | `params["id"]`: keys and values are Strings. `"/books/:id(int)"` gives the block an Integer |
