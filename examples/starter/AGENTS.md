@@ -18,6 +18,7 @@ database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of g
 | Write a query, an insert or a transaction | Spinoff's `getting-started.md`, and `queries.md` for lists in pages |
 | Change a table that has rows | Spinoff's `migrations.md` |
 | Write a test | `docs/testing.md` |
+| Put the app online | `docs/deploy-many-apps.md`, then every step of `docs/launch.md` |
 | Check your work | `bundle exec road verify --ruby-only` while you work, `bundle exec road verify` before you finish |
 
 **Generated routes are open to everyone** unless you pass `--access`. Accounts don't close the routes you already have:

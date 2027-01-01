@@ -167,8 +167,10 @@ When no digest in `accounts` starts with `$2` any more, everyone has moved over,
   itself and forgets when it restarts. Someone who keeps guessing at an account can lock its owner out for up to 3 minutes.
 - **Behind a CDN**, all visitors look like one, and share one limit. Road sees through proxies on the same machine or a
   private network, but not through one with a public address. Pass `by:` to `rate_limit` to tell visitors apart.
-- **Sign-up is open to anyone.** It doesn't check that the address is really theirs, and it does tell them when an address
-  already has an account.
+- **Sign-up is open to anyone.** It tells them when an address already has an account. It checks that the address is
+  really theirs only if you add [confirmed addresses](#confirmed-addresses).
+
+[Before you launch](launch.md) lists the rest: settings, HTTPS and backups.
 
 ## What protects your users
 
@@ -184,5 +186,5 @@ When no digest in `accounts` starts with `$2` any more, everyone has moved over,
 | floods someone with password emails | sends an address 3 in 15 minutes at most |
 | sends a link that leads elsewhere after sign-in | follows only addresses inside your app |
 
-Some things are left for you to add: confirming email addresses, two-factor sign-in, and
-signing in with another service. An app on PostgreSQL also needs [another session store](sessions.md#other-backends).
+[Confirmed addresses](#confirmed-addresses) and [two-factor sign-in](#two-factor-sign-in) are commands of their own. Signing in with
+another service is left for you to add. An app on PostgreSQL also needs [another session store](sessions.md#other-backends).
