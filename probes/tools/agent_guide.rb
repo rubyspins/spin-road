@@ -54,6 +54,7 @@ end
 GUIDE = File.read(File.join(ROOT, "examples/starter/AGENTS.md"))
 packaged = Dir.chdir(ROOT) { Gem::Specification.load("spin-road.gemspec").files }
 named = GUIDE.scan(%r{docs/[\w-]+\.md}).uniq
+puts "Road's part is the whole file: #{GUIDE.start_with?("<!-- road:start -->\n") && GUIDE.end_with?("\n<!-- road:end -->\n")}"
 puts "guides named: #{named.size}, missing from the gem: #{named - packaged}"
 puts "guides in the gem: #{packaged.grep(%r{\Adocs/}).map { |file| File.basename(file, ".md") }.sort.join(" ")}"
 spinoff = GUIDE.scan(/Spinoff's `([\w-]+\.md)`|and `([\w-]+\.md)` for lists/).flatten.compact.uniq
