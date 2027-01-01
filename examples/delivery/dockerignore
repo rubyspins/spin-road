@@ -1,0 +1,6 @@
+.bundle/
+.git/
+.github/
+build/
+*.sqlite3
+*.sqlite3-*

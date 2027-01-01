@@ -1,0 +1,18 @@
+ci: dry run 0, wrote nothing: true
+ci: 0 adds .github/workflows/ci.yml; the dry run listed them: true
+docker: dry run 0, wrote nothing: true
+docker: 0 adds .dockerignore, Dockerfile; the dry run listed them: true
+both: dry run 0, wrote nothing: true
+both: 0 adds .dockerignore, .github/workflows/ci.yml, Dockerfile; the dry run listed them: true
+workflow: bundle exec road setup, bundle exec road verify; secrets: false
+FROM ruby:4.1-trixie AS build
+COPY Gemfile Gemfile.lock* ./
+COPY . .
+FROM debian:trixie-slim
+COPY --from=build /app/build/shop_both /usr/local/bin/shop_both
+USER app
+ENV BIND=0.0.0.0 PORT=4593 SHOP_BOTH_DB=/data/shop_both.sqlite3
+VOLUME /data
+CMD ["sh", "-c", "shop_both migrate && exec shop_both"]
+starter's name left: false
+with a frontend: 2 road: --docker doesn't build a frontend yet: leave out one of the two

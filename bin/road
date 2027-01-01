@@ -62,9 +62,15 @@ module RoadCommand
   RESERVED = %w[road spinoff spin_off rack puma sqlite3 json test app bin db build lib config server
                 object kernel class module string].freeze
 
+  # What road new adds for a flag: path in the app => file in examples/delivery.
+  DELIVERY = {
+    "--ci" => { ".github/workflows/ci.yml" => "ci.yml" },
+    "--docker" => { "Dockerfile" => "Dockerfile", ".dockerignore" => "dockerignore" }
+  }.freeze
+
   HELP = {
     "new" => <<~TEXT,
-      road new NAME [--frontend NAME] [--path DIR] [--source URL] [--dry-run]
+      road new NAME [--ci] [--docker] [--frontend NAME] [--path DIR] [--source URL] [--dry-run]
         Creates DIR/NAME (DIR defaults to the current directory) from the starter: a JSON
         service on SQLite with one Spinoff migration, a test and bin/check. Add
         --frontend NAME (for example, --frontend solid with the spin-solid gem installed)
@@ -75,7 +81,9 @@ module RoadCommand
         lists the files and writes nothing. Installs nothing: run bundle install yourself.
         The Gemfile asks for exactly this road's version (a road run from a source checkout
         writes a path: line instead) and the spin-off versions it supports. --source URL
-        takes both gems from that gem server.
+        takes both gems from that gem server. --ci adds a GitHub Actions workflow that runs
+        road verify, and --docker a Dockerfile for an image with the native program. Neither
+        deploys anything, and neither goes with --frontend yet.
     TEXT
     "generate" => <<~TEXT,
       road generate migration NAME [--dry-run]
@@ -191,6 +199,7 @@ module RoadCommand
   def new_app(argv)
     argv = argv.dup
     dry = !argv.delete("--dry-run").nil?
+    delivery = DELIVERY.keys.select { |flag| argv.delete(flag) }
     parent = Dir.pwd
     if (at = argv.index("--path"))
       parent = argv[at + 1]
@@ -217,6 +226,7 @@ module RoadCommand
       end
       return refuse("--frontend needs a lowercase name (for example: solid)", 2) unless frontend && FRONTEND_NAME.match?(frontend)
     end
+    return refuse("#{delivery.first} doesn't build a frontend yet: leave out one of the two", 2) if frontend && delivery.any?
     return refuse("usage: #{HELP["new"].lines.first.strip}", 2) unless argv.length == 1 && !argv[0].start_with?("-")
 
     name = argv[0]
@@ -233,7 +243,7 @@ module RoadCommand
       return refuse(err) if err
     end
 
-    entries = starter_entries(adapter, frontend:)
+    entries = starter_entries(adapter, frontend:) + delivery_entries(delivery)
     puts "#{dry ? "would create" : "create"} #{dest}"
     entries.each { |entry| puts "  #{entry[:path]}" }
     return 0 if dry
@@ -317,6 +327,12 @@ module RoadCommand
     entries[index["app.rb"]][:mount_assets] = true if !adapter_paths["app.rb"] && index.key?("app.rb")
 
     entries
+  end
+
+  def delivery_entries(flags)
+    flags.flat_map do |flag|
+      DELIVERY.fetch(flag).map { |path, file| { path:, source: File.join(ROOT, "examples", "delivery", file), verbatim: false, mount_assets: false } }
+    end
   end
 
   def frontend_manifest_for(adapter, frontend, entries)
