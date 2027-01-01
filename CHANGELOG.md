@@ -12,7 +12,6 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Added
 
-- A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
 - On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
 - `road profile` runs the app in development and, when you stop it, shows each route's time and number of queries, and the line of a query that repeats in a loop. It needs the [spin-profiler](https://github.com/rubyspins/spin-profiler) gem in the `development` group, and no change to the app.
 - `road new --ci` adds a GitHub Actions workflow that runs `road verify`, and `road new --docker` a `Dockerfile` for an image with only the native program: [Run it in a container](docs/containers.md). Neither deploys anything.
@@ -28,9 +27,18 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ### Fixed
 
-- On Linux, `WRITE_TIMEOUT` no longer cuts off a slow client that is still reading. Linux reports a socket writable only once about a third of its send buffer is free, so a large response or stream could end early. Road now tries the write once more, and closes the connection only if the client has taken nothing.
 - The native server keeps to `SHUTDOWN_TIMEOUT` while it writes a large chunk of a stream to a slow client. It used to finish the chunk first.
 - With `road/threads`, a stream cut off at `SHUTDOWN_TIMEOUT` runs its `ensure` blocks before the worker exits, which waits up to half a second for them.
+
+## [0.20.2] - 2027-01-01
+
+### Added
+
+- A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
+
+### Fixed
+
+- On Linux, `WRITE_TIMEOUT` no longer cuts off a slow client that is still reading. Linux reports a socket writable only once about a third of its send buffer is free, so a large response or stream could end early. Road now tries the write once more, and closes the connection only if the client has taken nothing.
 
 ## [0.20.1] - 2027-01-01
 
@@ -762,7 +770,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.2...HEAD
+[0.20.2]: https://github.com/rubyspins/spin-road/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/rubyspins/spin-road/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/rubyspins/spin-road/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rubyspins/spin-road/compare/v0.19.0...v0.19.1
