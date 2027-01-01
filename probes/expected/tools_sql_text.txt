@@ -1,0 +1,19 @@
+fetch_all: params["name"]   <- db.fetch_all("SELECT * FROM users WHERE name = '#{params["name"]}'")
+where: name   <- Item.where("name = '#{name}'")
+lit: name   <- Item.where(Spinoff.lit("name = '" + name + "'"))
+having: Current.limit.most   <- Item.having("count(*) > #{Current.limit.most}")
+single_value: @column   <- db.single_value("SELECT #{@column} FROM items", [])
+run: name   <- db.run("DELETE FROM items WHERE name = '#{name}'")
+write: more   <- db.write("DELETE FROM items WHERE name = ?" + more, [name])
+each_row: Item.first.name   <- db.each_row("SELECT 1 WHERE #{Item.first.name}", []) { |row| row }
+fetch_all: id   <- sql = "SELECT * FROM items WHERE id = #{id}"; db.fetch_all(sql)
+fetch_all: name   <- sql = "SELECT 1"; sql += " WHERE name = '#{name}'"; db.fetch_all(sql)
+fetch_all: part   <- part = name.strip; db.fetch_all("SELECT #{part}")
+fetch_all: order   <- order = "name"; order = params["order"]; db.fetch_all("SELECT 1 ORDER BY #{order}")
+run: one   <- names.each { |one| db.run("DROP TABLE #{one}") }
+run: one   <- Item.all.each { |one| db.run("DROP TABLE #{one}") }
+where: COLUMNS.join(name)   <- Item.where("a = #{COLUMNS.join(name)}")
+where: names.map { |one| "'#{one}'" }.join(",")   <- Item.where("a IN (#{names.map { |one| "'#{one}'" }.join(",")})")
+where: if admin then "a" else name end   <- Item.where("#{if admin then "a" else name end} = 1")
+safe: none found
+an app: ["routes/items.rb:4"]

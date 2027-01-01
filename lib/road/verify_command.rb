@@ -10,6 +10,7 @@ require "tmpdir"
 require_relative "frontend"
 require_relative "migration_plan"
 require_relative "paths_command"
+require_relative "sql_text"
 require_relative "template"
 require_relative "toolchain"
 require_relative "verify_stage"
@@ -20,7 +21,7 @@ class Road
     SCHEMA = 1
     ROAD = File.expand_path("../../bin/road", __dir__)
     TIMEOUT = 1800
-    STAGES = %i[gems migrations models generated frontend ruby native].freeze
+    STAGES = %i[gems migrations models generated sql frontend ruby native].freeze
     WORDS = { passed: "ok", failed: "FAILED", timed_out: "TIMED OUT", not_run: "NOT RUN", skipped: "skipped" }.freeze
     # Files that Road writes from others: the file, its usual module, and the command.
     GENERATED = [%w[views.rb Views views], %w[locales.rb Locales i18n], %w[paths.rb Paths paths app.rb]].freeze
@@ -30,8 +31,8 @@ class Road
     def self.help(program = "road verify")
       <<~TEXT
         #{program} [--ruby-only] [--json] [--timeout SECONDS]
-          In an app made by road new: checks its gems, migrations, models, generated files and
-          frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
+          In an app made by road new: checks its gems, migrations, models, generated files, SQL
+          text and frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
           OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
           and changes nothing outside build/. Migrations run on a temporary database.
           --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
@@ -167,6 +168,18 @@ class Road
       when "locales.rb" then !none?("locales/*.json")
       else file?(target) && read(target).include?(PathsCommand::GENERATED_HEADER)
       end
+    end
+
+    # It needs no database, and neither runs nor changes the text.
+    def sql
+      found = SqlText.scan(@dir)
+      return Stage.passed("no computed value is part of SQL text") if found.empty?
+
+      first = found.first
+      others = found.drop(1).map { |finding| "#{finding.file}:#{finding.line}" }
+      also = ". Also in #{others.join(", ")}" unless others.empty?
+      Stage.failed("#{first.file}:#{first.line}", "#{first.call} gets SQL text with \#{#{first.value.lines.first.strip}} in it#{also}",
+        "write ? and pass the value beside it, or pick the text from a constant. If it is safe: # sql: allow REASON")
     end
 
     def frontend

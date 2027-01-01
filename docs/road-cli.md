@@ -294,8 +294,8 @@ too. An option in your own `RUBYOPT` wins.
 bundle exec road verify
 ```
 
-Is the app ready to hand over? This checks its gems, migrations, models, generated files and frontend, then runs the tests on
-Ruby and natively:
+Is the app ready to hand over? This checks its gems, migrations, models, generated files, SQL text and frontend, then runs
+the tests on Ruby and natively:
 
 ```
 gems       ok        the bundle is complete
@@ -303,6 +303,7 @@ migrations ok        every migration ran on an empty database
 models     ok        they match the migrated database
 generated  FAILED    views.rb: road views: views.rb is stale (changed: hello.erb): run road views
            next: bundle exec road views
+sql        ok        no computed value is part of SQL text
 frontend   skipped   the app has no frontend
 ruby       ok        2 of 2 test files ran
 native     NOT RUN   waits for generated
@@ -312,6 +313,17 @@ verify: generated, native did not pass
 
 `skipped` means the app has nothing to check there. `NOT RUN` means a check is needed and didn't happen, for example because the
 compiler isn't installed, so it never counts as a pass.
+
+`sql` finds values put into the SQL text you give Spinoff, where a visitor could write SQL of their own:
+
+```ruby
+DB.fetch_all("SELECT * FROM books WHERE title = '#{title}'")        # found
+DB.fetch_all("SELECT * FROM books WHERE title = ?", [title])        # bound
+DB.fetch_all("SELECT * FROM books ORDER BY #{ORDERS.fetch(order)}") # picked from a constant
+```
+
+It looks inside one method at a time, so a text that another method makes is not found. Migrations and tests are left out. If a
+value is safe for a reason it can't see, say so on that line or the one above: `# sql: allow REASON`.
 
 It installs nothing, changes nothing outside `build/`, and runs the migrations on a temporary database. The tests are the ones
 your `bin/check` runs: it must write each one's output to `build/NAME-ruby.txt` and `build/NAME-native.txt`, as a new app's does.

@@ -15,6 +15,7 @@ a good app: exit 0, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        2 of 2 test files ran
   native     skipped   left out by --ruby-only
@@ -25,6 +26,7 @@ natively without a compiler: exit 3, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        2 of 2 test files ran
   native     NOT RUN   Spinel: not installed (run road setup, or set SPINEL_ROOT to a checkout at <commit>)
@@ -35,6 +37,7 @@ a compiler of another version: exit 3, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        2 of 2 test files ran
   native     NOT RUN   Spinel: SPINEL_ROOT is at <commit>, not the pinned <commit> (Road <version> needs <commit>)
@@ -47,6 +50,7 @@ a migration that is not listed: exit 1, nothing changed
   models     NOT RUN   waits for migrations
              next: fix migrations, then run road verify again
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       FAILED    test/app_test.rb: FAIL every migration file is in db/migrations.rb: 1 (expected 0) (all of it: build/app_test-ruby.txt)
              next: correct it, then run road verify again
@@ -58,6 +62,7 @@ repaired as it says, the model is behind: exit 1, nothing changed
   models     FAILED    models: road: drift: Note: notes.color has no column in the class
              next: correct the model or add a migration
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       FAILED    test/notes_test.rb: FAIL models match schema: ["Note: notes.color has no column in the class"] (expected []) (all of it: build/notes_test-ruby.txt)
              next: correct it, then run road verify again
@@ -68,6 +73,7 @@ and repaired: exit 0, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        2 of 2 test files ran
   native     skipped   left out by --ruby-only
@@ -79,6 +85,7 @@ a migration that fails: exit 1, nothing changed
   models     NOT RUN   waits for migrations
              next: fix migrations, then run road verify again
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       FAILED    test/app_test.rb: no such table: nothing (Spinoff::SQLiteError) | no such table: nothing: (SQLite3::SQLException) (all of it: build/app_test-ruby.txt)
              next: correct it, then run road verify again
@@ -90,10 +97,22 @@ a stale view: exit 1, nothing changed
   models     ok        they match the migrated database
   generated  FAILED    views.rb: road views: views.rb is stale (changed: hello.erb): run road views
              next: bundle exec road views
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        2 of 2 test files ran
   native     skipped   left out by --ruby-only
   verify: generated did not pass
+a value in SQL text: exit 1, nothing changed
+  gems       ok        the bundle is complete
+  migrations ok        every migration ran on an empty database
+  models     ok        they match the migrated database
+  generated  ok        views.rb up to date
+  sql        FAILED    models/search.rb:1: fetch_all gets SQL text with #{name} in it. Also in models/search.rb:2
+             next: write ? and pass the value beside it, or pick the text from a constant. If it is safe: # sql: allow REASON
+  frontend   skipped   the app has no frontend
+  ruby       ok        2 of 2 test files ran
+  native     skipped   left out by --ruby-only
+  verify: sql did not pass
 a missing gem: exit 1, nothing changed
   gems       FAILED    Gemfile: Bundler can't satisfy your Gemfile's dependencies.
              next: bundle install
@@ -103,17 +122,20 @@ a missing gem: exit 1, nothing changed
              next: fix gems, then run road verify again
   generated  NOT RUN   waits for gems
              next: fix gems, then run road verify again
+  sql        NOT RUN   waits for gems
+             next: fix gems, then run road verify again
   frontend   NOT RUN   waits for gems
              next: fix gems, then run road verify again
   ruby       NOT RUN   waits for gems
              next: fix gems, then run road verify again
   native     skipped   left out by --ruby-only
-  verify: gems, migrations, models, generated, frontend, ruby did not pass
+  verify: gems, migrations, models, generated, sql, frontend, ruby did not pass
 a failing test: exit 1, nothing changed
   gems       ok        the bundle is complete
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       FAILED    test/more_test.rb: FAIL sum: 3 (expected 4) (all of it: build/more_test-ruby.txt)
              next: correct it, then run road verify again
@@ -124,6 +146,7 @@ a test that breaks: exit 1, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       FAILED    test/more_test.rb: test/more_test.rb:1:in '<main>': no luck (RuntimeError) (all of it: build/more_test-ruby.txt)
              next: correct it, then run road verify again
@@ -134,6 +157,7 @@ a test that hangs: exit 1, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       TIMED OUT test/more_test.rb: stopped after 8 seconds. ruby:   app_test: all checks pass
              next: find what hangs, or give it longer: road verify --timeout 16
@@ -144,6 +168,7 @@ a bin/check that leaves tests out: exit 3, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       NOT RUN   test/app_test.rb: bin/check succeeded, but only 0 of 2 test files ran (no build/app_test-ruby.txt)
              next: make bin/check run every test/*_test.rb, as a new app's does
@@ -154,12 +179,13 @@ no tests: exit 3, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       NOT RUN   test: there is no test/*_test.rb
              next: write a test in test/
   native     skipped   left out by --ruby-only
   verify: ruby did not pass
-json: exit 3, {"schema" => 1, "ok" => false, "target" => "native"}, gems passed, migrations passed, models passed, generated passed, frontend skipped, ruby passed, native not_run
+json: exit 3, {"schema" => 1, "ok" => false, "target" => "native"}, gems passed, migrations passed, models passed, generated passed, sql passed, frontend skipped, ruby passed, native not_run
 json keys: [["stage", "outcome", "location", "evidence", "next", "seconds"]]
 a wrong timeout: exit 2, nothing changed
   road: usage: road verify [--ruby-only] [--json] [--timeout SECONDS]
