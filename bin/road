@@ -9,6 +9,7 @@
 #   road generate email-confirmation [--dry-run]  a link that confirms the address of an account
 #   road generate two-factor [--dry-run]      codes from an authenticator app after the password
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
+#   road profile [ENTRY]                     road server with spin-profiler attached, then a report
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  the templates in views/ into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
@@ -36,6 +37,7 @@ require_relative "../lib/road/paths_command"
 require_relative "../lib/road/routes_command"
 require_relative "../lib/road/i18n_command"
 require_relative "../lib/road/dev_server"
+require_relative "../lib/road/profile_command"
 require_relative "../lib/road/migration_plan"
 require_relative "../lib/road/file_batch"
 require_relative "../lib/road/db_command"
@@ -114,6 +116,7 @@ module RoadCommand
     "i18n" => Road::I18nCommand.help("road i18n"),
     "spin-up" => Road::SpinUpCommand.help("road spin-up"),
     "server" => Road::DevServer.help("road server"),
+    "profile" => Road::ProfileCommand.help,
     "db" => Road::DbCommand.help("road db"),
     "build" => <<~TEXT,
       road build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--no-rbs] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]
@@ -160,6 +163,7 @@ module RoadCommand
     when "i18n" then Road::I18nCommand.run(argv, "road i18n")
     when "spin-up" then Road::SpinUpCommand.run(argv, "road spin-up")
     when "server" then Road::DevServer.run_cli(argv, "road server")
+    when "profile" then Road::ProfileCommand.run_cli(argv)
     when "db" then Road::DbCommand.run(argv, "road db")
     when "build" then build(argv)
     when "test" then test_app(argv)

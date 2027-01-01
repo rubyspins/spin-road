@@ -12,6 +12,7 @@ Road version the app asks for.
 | [`road new NAME`](#road-new) | Creates an app |
 | [`road spin-up`](#road-spin-up) | Installs what's missing, prepares the database and starts the app |
 | [`road server`](#road-server) | Starts an app that is already set up |
+| [`road profile`](#road-profile) | Starts the app, and reports slow routes and repeated queries when it stops |
 | [`road generate resource`](#road-generate-resource) | Writes a table, a model, routes, pages and tests |
 | [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
 | [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
@@ -106,6 +107,30 @@ Rack keeps serving on CRuby. Road checks once at startup and again after changes
 and views. It ignores build outputs and discards results for older edits. The status shows the last successful
 check and compiler errors. A pass means the app compiled. Run `road test` separately for tests. Add `--no-reload` for a
 startup-only check. The executable stays in a temporary directory and is never started by the watcher.
+
+## road profile
+
+```sh
+bundle exec road profile
+```
+
+Runs your app like `road server`. Use it in a browser, then press Ctrl-C to see its routes, their times, and how many queries
+each made:
+
+```
+METHOD  ROUTE            REQUESTS  MEDIAN     P95  MAX QUERIES
+GET     /books                  3   501us  1702us            4
+[spin-profiler] FAIL possible_n_plus_one GET /books stmt=#6 op=select source=app.rb:40 count=3 ...
+```
+
+The second part names the line of a query that repeats in a loop. Times come from Ruby on your machine, so compare them with
+each other, not with the native build. The first request also opens the database, which counts as a few queries.
+
+It needs a gem, in development only: `gem "spin-profiler", "~> 0.5", group: :development`. Your app's code stays as it is, and
+the native program contains none of this. Each start writes a file in `build/profile/`, without SQL text, parameters or other
+values. Compare two with `bundle exec spin-profiler diff BEFORE AFTER`.
+
+It takes `--port`, `--bind`, `--no-reload` and `--poll`, and needs a Ruby entry such as `server.rb`, not `config.ru`.
 
 ## road generate resource
 

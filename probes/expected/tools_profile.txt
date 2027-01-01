@@ -1,0 +1,27 @@
+-- refusals
+1 road profile: needs a Ruby entry such as server.rb, not config.ru
+1 road profile: no Gemfile here: run this in the directory of an app
+1 road profile: spin-profiler is not in the app's bundle. Add this to the Gemfile, then run bundle install:
+  gem "spin-profiler", "~> 0.5", group: :development
+2 road profile: --check-native belongs to road server
+road profile [ENTRY] [--port PORT] [--bind HOST] [--no-reload] [--poll SECONDS]
+  Runs the app as road server does, and records how long each request takes and which
+  kinds of query it makes. Use the app in a browser, then press Ctrl-C: it prints the
+  routes with their times and query counts, and where a query repeats in a loop. Needs
+  the spin-profiler gem in the app's Gemfile. Captures stay in build/profile/, without SQL
+  text, parameters or other values.
+-- a database opened by a request, then an edit that is never used
+books
+exit 0
+road profile: reloading (app.rb)
+road profile: build/profile/SESSION-1.jsonl, the last of 2 starts
+summary build/profile/SESSION-1.jsonl
+{"kind":"request.start"}
+query
+detached
+check build/profile/SESSION-1.jsonl
+-- no request
+exit 0
+road profile: no request was made, so there is nothing to report
+the app's own files: Gemfile Gemfile.lock app.rb build config.ru server.rb
+captures folder: 700

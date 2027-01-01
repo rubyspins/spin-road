@@ -14,6 +14,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
 - On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
+- `road profile` runs the app in development and, when you stop it, shows each route's time and number of queries, and the line of a query that repeats in a loop. It needs the [spin-profiler](https://github.com/rubyspins/spin-profiler) gem in the `development` group, and no change to the app.
 - `road new --ci` adds a GitHub Actions workflow that runs `road verify`, and `road new --docker` a `Dockerfile` for an image with only the native program: [Run it in a container](docs/containers.md). Neither deploys anything.
 - `road routes` shows the file and line of each route, in mounted apps too. `--json` has them as `file` and `line`.
 - `road verify` has a new stage, `sql`, which fails when a computed value is part of the SQL text given to Spinoff, and names the file and line. Constants are fine. [road verify](docs/road-cli.md#road-verify) shows what it finds.
