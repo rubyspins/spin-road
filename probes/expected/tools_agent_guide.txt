@@ -1,8 +1,9 @@
 Road's part is the whole file: true
 guides named: 7, missing from the gem: []
-guides in the gem: README authentication caching coming-from-sinatra-or-roda containers contract deploy-many-apps getting-started guide launch live-pages operations pagination requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
-Spinoff guides named: 3, missing: []
+guides in the gem: README authentication caching coming-from-sinatra-or-roda containers contract deploy-many-apps getting-started guide launch live-pages operations pagination recipes requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
+Spinoff guides named: 2, missing: []
 packaged guides that do not exist: []
+recipes: shown, lines that no probe runs: []
 generate resource book title:string pages:integer: exit 0, files changed
   create models/
   create routes/
