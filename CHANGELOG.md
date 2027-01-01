@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
+
 ## [0.20.1] - 2027-01-01
 
 ### Changed
