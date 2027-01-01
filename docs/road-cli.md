@@ -433,6 +433,7 @@ bundle exec road doctor
 
 Checks Ruby, the gems, the compiler, a C compiler, git and SQLite, and prints a line for each: ok, or what is missing. It
 exits with 1 if anything is, and with 2 if a check itself broke. It also warns about Rack middleware that a native program won't run.
+It warns too when `AGENTS.md` has text from another version of Road, which [`road agents`](#road-agents) updates.
 
 `--json` prints one JSON document instead: a `schema` number, `ok`, and `results` with an `id`, a `status` (`pass`, `warning`,
 `failure` or `skipped`), a `title`, the `evidence` and a `remedy`.

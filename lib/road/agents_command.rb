@@ -54,6 +54,13 @@ class Road
       1
     end
 
+    # Whether the text that an older Road wrote is still there, for road doctor. An app without it is fine.
+    def self.old?(dir)
+      plan(read(dir)).state == :old
+    rescue SystemCallError, IOError
+      false
+    end
+
     # The methods below return what is wrong, or nil.
 
     def self.update(out)
