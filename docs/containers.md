@@ -7,8 +7,8 @@ docker build -t bookstore .
 docker run --rm -p 4593:4593 -v bookstore-data:/data bookstore
 ```
 
-The first stage compiles the app with the compiler your version of Road was tested with. That takes a few minutes the first
-time and after a change to the `Gemfile`. The image has only the program and the libraries it needs: no Ruby, no gems, no
+The first stage compiles the app with the compiler your version of Road was tested with. It builds that compiler the first
+time and after a change to the `Gemfile`, which took 19 minutes on an old laptop. The image has only the program and the libraries it needs: no Ruby, no gems, no
 compiler. It runs as the user `app`, not as root.
 
 ## Your data
