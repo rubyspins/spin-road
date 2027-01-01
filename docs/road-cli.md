@@ -53,7 +53,8 @@ and never writes into a folder that exists.
 
 - `--ci` adds `.github/workflows/ci.yml`, which runs [`road verify`](#road-verify) on GitHub for every push to `main` and
   every pull request, with the compiler your version of Road was tested with.
-- `--docker` adds a `Dockerfile` and `.dockerignore`, for [an image with only the native program](containers.md).
+- `--docker` adds a `Dockerfile` and `.dockerignore`, for [an image with only the native program](containers.md). Podman
+  takes them too.
 - `--path DIR` creates the app in another folder.
 - `--frontend solid` adds a Solid frontend, from the optional `spin-solid` gem. Without it, your app needs no Node.
 - `--source URL` takes the gems from your own gem server, over HTTP or as `file:///path/to/index`.

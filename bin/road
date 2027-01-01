@@ -84,8 +84,8 @@ module RoadCommand
         The Gemfile asks for exactly this road's version (a road run from a source checkout
         writes a path: line instead) and the spin-off versions it supports. --source URL
         takes both gems from that gem server. --ci adds a GitHub Actions workflow that runs
-        road verify, and --docker a Dockerfile for an image with the native program. Neither
-        deploys anything, and neither goes with --frontend yet.
+        road verify, and --docker a Dockerfile, for Docker or Podman, that builds an image
+        with the native program. Neither deploys anything, and neither goes with --frontend yet.
     TEXT
     "generate" => <<~TEXT,
       road generate migration NAME [--dry-run]

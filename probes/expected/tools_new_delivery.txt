@@ -5,10 +5,10 @@ docker: 0 adds .dockerignore, Dockerfile; the dry run listed them: true
 both: dry run 0, wrote nothing: true
 both: 0 adds .dockerignore, .github/workflows/ci.yml, Dockerfile; the dry run listed them: true
 workflow: bundle exec road setup, bundle exec road verify; secrets: false
-FROM ruby:4.1-trixie AS build
+FROM docker.io/library/ruby:4.1-trixie AS build
 COPY Gemfile Gemfile.lock* ./
 COPY . .
-FROM debian:trixie-slim
+FROM docker.io/library/debian:trixie-slim
 COPY --from=build /app/build/shop_both /usr/local/bin/shop_both
 USER app
 ENV BIND=0.0.0.0 PORT=4593 SHOP_BOTH_DB=/data/shop_both.sqlite3

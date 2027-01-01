@@ -5,7 +5,7 @@
 #
 # The database is in /data: without a volume there, it is lost with the container.
 # Podman takes the same commands.
-FROM ruby:4.1-trixie AS build
+FROM docker.io/library/ruby:4.1-trixie AS build
 RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev libssl-dev
 WORKDIR /app
 COPY Gemfile Gemfile.lock* ./
@@ -14,7 +14,7 @@ RUN bundle install && bundle exec road setup
 COPY . .
 RUN bundle exec road build server.rb -o build/inventory
 
-FROM debian:trixie-slim
+FROM docker.io/library/debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libsqlite3-0 libssl3t64 \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --uid 10001 --no-create-home app \
