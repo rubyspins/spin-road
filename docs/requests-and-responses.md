@@ -152,7 +152,8 @@ The native server refuses bodies over `MAX_BODY` (64 KiB by default); set `max_b
 | --- | --- |
 | `text(s)`, `html(s)` | Sets body with `text/plain` or `text/html; charset=utf-8` |
 | `json(value)` | Sends a `String` as-is with `application/json`; encodes a `Hash` or `Array` with `JSON.generate` |
-| Return a `Hash` or `Array` | Encoded as JSON when the route, `not_found`, or `error` block wrote no body; other return values are ignored |
+| Return a `Hash` or `Array` | Encoded as JSON when the route, `not_found`, or `error` block wrote no body |
+| Return a `String` | **Not sent**, unlike Sinatra and Roda: use `text` or `html`. On CRuby, Road warns once for each such route |
 | `status(code)` | Sets the HTTP status code |
 | `content_type(type)`, `set_header(name, value)` | Sets response headers (names lowercased; CR or LF raises `ArgumentError`) |
 | `halt(status = nil, body = nil)` | Stops the route or filter at once (`after` filters still run); a `Hash` or `Array` body is sent as JSON |

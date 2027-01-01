@@ -13,6 +13,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 ### Added
 
 - A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
+- On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
 
 ### Changed
 

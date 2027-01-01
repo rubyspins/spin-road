@@ -2541,7 +2541,7 @@ class Road
       if sink.nil?
         @before.each { |filter| filter.call(req.path) } unless @before.empty?
         if route
-          returned(res, route.call(req, values))
+          answer(route, req, res, values)
         elsif node
           res.status = 405
           res["allow"] = node.allow
@@ -2551,7 +2551,7 @@ class Road
       else
         observe_phase(sink, "before") { @before.each { |filter| filter.call(req.path) } } if !@before.empty? && any_covers?(@before, req.path)
         if route
-          observe_phase(sink, "handler") { returned(res, route.call(req, values)) }
+          observe_phase(sink, "handler") { answer(route, req, res, values) }
         elsif node
           res.status = 405
           res["allow"] = node.allow
@@ -2594,6 +2594,28 @@ class Road
       else
         observe_phase(sink, "not_found") { returned(res, @not_found.last.call) }
       end
+    end
+
+    def answer(route, req, res, values)
+      value = route.call(req, values)
+      warn_unsent(route, res, value) unless RUBY_ENGINE == "spinel"
+      returned(res, value)
+    end
+
+    # Sinatra sends a String that a route returns. Road doesn't, as it may be no answer at all
+    # (session["token"] = token), so it says so, once for each route and without the String.
+    # Not for a helper's own result, such as set_header's.
+    def warn_unsent(route, res, value)
+      return unless value.is_a?(String) && !value.empty? && res.status == 200 && res.body.empty?
+      return unless res.file_path.nil? && res.stream_block.nil? && res.events_block.nil? && res.cookies.empty?
+      return if res.headers.value?(value)
+
+      name = "#{route.method} #{route.declared_pattern}"
+      @unsent ||= {}
+      return if @unsent[name]
+
+      @unsent[name] = true
+      warn "road: #{name} returned a String, which is not sent: use text(...) or html(...), or status 204 for an empty answer"
     end
 
     # A route, not_found or error block that returns a Hash or Array and wrote no body
