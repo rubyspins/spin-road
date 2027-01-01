@@ -85,6 +85,8 @@ delete "/books/:id(int)" do |id|
 end
 ```
 
+- `json_body` is whatever the JSON holds, so check that it is a Hash. It doesn't look at the content type. Malformed or
+  empty JSON gets a 400; `json_body { halt 422, { error: "invalid" } }` answers in your own format.
 - `params` has path, form and query values, all Strings. `header("idempotency-key")` is `nil` when it wasn't sent, and
   `body` is the raw body.
 - `insert` returns the new id. `update` and `delete` return how many rows they changed.
@@ -94,7 +96,11 @@ end
 ## Check, then write
 
 With `immediate: true` only one transaction writes at a time, so nothing changes between the check and the update. An
-error or a `halt` undoes the whole block.
+error or a `halt` undoes the whole block, and otherwise `transaction` returns the block's value.
+
+Each process handles one request at a time, in development and natively, so one connection per process is enough.
+`WORKERS=4` starts four processes, which the transaction keeps apart. Only an app that requires `road/threads` needs a
+connection per thread.
 
 ```ruby
 post "/books/:id(int)/loans" do |id|
