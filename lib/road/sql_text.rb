@@ -1,10 +1,10 @@
 # Finds SQL text with a computed value in it, for road verify: where("name = '#{name}'") lets
 # whoever wrote the name write SQL. It reads the app with Prism and runs nothing. Constants and
-# what is made from them are fine. It looks inside one method at a time, so text that another
-# method makes is not found. CRuby only, never required by an app.
+# what is made from them are fine; whatever it can't follow is not. It looks inside one method at
+# a time, so text that another method makes is not found. CRuby only, never required by an app.
 class Road
   module SqlText
-    Finding = Struct.new(:file, :line, :call, :value)
+    Finding = Struct.new(:file, :line, :call, :value, :call_line)
 
     # Spinoff sends the first argument of these as it stands.
     SENDS = %i[lit fetch_all fetch_values single_value each_row each_values where having].freeze
@@ -13,7 +13,7 @@ class Road
     SQL = /\A\s*(?:select|insert|update|delete|with|create|alter|drop|pragma|replace|vacuum|analyze)\b/i
     # Nobody's input reaches these, or they are not the app's own code.
     LEFT_OUT = %r{\A(?:build|vendor|node_modules|test|spec|tmp|db/migrations)/}
-    ALLOW = /#\s*sql: allow \S/
+    ALLOW = /\A#\s*sql: allow \S/
 
     def self.scan(dir)
       files = Dir.glob("**/*.rb", base: dir).grep_v(LEFT_OUT).sort
@@ -22,11 +22,18 @@ class Road
 
     def self.read(file, source)
       require "prism"
-      lines = source.lines
+      parsed = Prism.parse(source)
       found = []
-      methods(Prism.parse(source).value) { |body| found.concat(Body.new(body).findings) }
+      methods(parsed.value) { |body| found.concat(Body.new(body).findings) }
       found.each { |finding| finding.file = file }
-        .reject { |finding| [finding.line - 1, finding.line - 2].any? { |i| i >= 0 && lines[i]&.match?(ALLOW) } }
+      allowed = allowed(parsed.comments)
+      found.reject { |finding| allowed.intersect?([finding.line, finding.call_line]) }
+    end
+
+    # A comment allows its own line, or the next one when it stands alone.
+    def self.allowed(comments)
+      comments.select { |comment| comment.location.slice.match?(ALLOW) }
+        .map { |comment| comment.location.start_line + (comment.trailing? ? 0 : 1) }
     end
 
     # The file itself, then each method: they don't see each other's variables.
@@ -35,27 +42,100 @@ class Road
       node.compact_child_nodes.each { |child| methods(child, &) }
     end
 
-    # One method, and what its variables can be.
+    CONSTANTS = %i[constant_read_node constant_path_node].freeze
+    # User is a class, and can answer anything. USERS is a value.
+    def self.names_class?(node) = CONSTANTS.include?(node.type) && node.name.to_s.match?(/[a-z]/)
+
+    # The variables of one method, and every value each gets there. Blocks have variables of
+    # their own, so two blocks can use one name for different things.
+    class Variables
+      SCOPES = %i[def_node program_node block_node lambda_node].freeze
+      NAMELESS = %i[forwarding_parameter_node no_keywords_parameter_node].freeze
+      # Their block gets the elements of what they are called on.
+      EACH = %i[each map collect flat_map filter_map each_with_index each_pair each_key each_value select filter reject sort_by].freeze
+      # They change the text or list they are called on.
+      CHANGE = %i[<< concat insert prepend replace push append unshift []=].freeze
+
+      def initialize(root)
+        @of = {}.compare_by_identity # each place that names a variable, and which one it is
+        @values = Hash.new { |all, variable| all[variable] = [] }
+        @unknown = {} # those that get a value elsewhere: what the method or block was called with
+        @elements = {}.compare_by_identity # block parameters, and the list they come from
+        learn(root, [])
+      end
+
+      def values(node) = @values[@of[node]]
+      def unknown?(node) = @unknown.key?(@of[node]) || values(node).empty?
+      def same(node) = @of[node]
+
+      private
+
+      def learn(node, scopes)
+        scopes = [*scopes, node.object_id] if SCOPES.include?(node.type)
+        place(node, scopes)
+        link(node) if node.is_a?(Prism::CallNode)
+        children = node.compact_child_nodes.grep_v(Prism::DefNode)
+        children.each { |child| learn(child, scopes) }
+        # Its receiver is known by now.
+        change(node) if node.is_a?(Prism::CallNode) && CHANGE.include?(node.name) && node.arguments
+      end
+
+      def place(node, scopes)
+        type = node.type
+        if type.start_with?("local_variable_")
+          @of[node] = [scopes[-1 - node.depth], node.name]
+          values(node) << node.value if type.end_with?("_write_node")
+          unknown(node) if type == :local_variable_target_node
+        elsif type.end_with?("_parameter_node") && !NAMELESS.include?(type)
+          @of[node] = [scopes.last, node.name]
+          @elements.key?(node) ? values(node) << @elements[node] : unknown(node)
+        end
+      end
+
+      def unknown(node) = @unknown[@of[node]] = true
+
+      # COLUMNS.each { |column| … }: each column is one of them.
+      def link(call)
+        return unless EACH.include?(call.name) && call.receiver && !SqlText.names_class?(call.receiver)
+
+        block = call.block
+        parameters = block.parameters if block.is_a?(Prism::BlockNode)
+        parameters = parameters.parameters if parameters.is_a?(Prism::BlockParametersNode)
+        parameters.requireds.each { |parameter| @elements[parameter] = call.receiver } if parameters.is_a?(Prism::ParametersNode)
+      end
+
+      # sql << "a" << "b" gives sql two more values.
+      def change(call)
+        from = call.receiver
+        from = from.receiver while from.is_a?(Prism::CallNode) && CHANGE.include?(from.name)
+        values(from).concat(call.arguments.arguments) if from.is_a?(Prism::LocalVariableReadNode)
+      end
+    end
+
+    # The SQL in one method.
     class Body
-      # They make text that is safe inside SQL, whatever they get.
-      SAFE = %i[quote literal to_i to_f].freeze
-      # They choose from what they are called on, so the argument never becomes text.
-      CHOOSE = %i[[] fetch dig values_at * first last].freeze
-      EACH = %i[map collect flat_map filter_map].freeze
+      NUMBER = %i[to_i to_f].freeze
+      # Spinoff.quote(name) makes text that is safe inside SQL, whatever it gets.
+      QUOTE = %i[quote literal].freeze
+      # They choose from what they are called on, so the first argument never becomes text.
+      CHOOSE = %i[[] fetch dig *].freeze
+      # They answer what their block does.
+      MAP = %i[map collect flat_map filter_map].freeze
+      FORMAT = %i[format sprintf].freeze
       WRITTEN = %i[constant_read_node constant_path_node string_node symbol_node integer_node float_node nil_node].freeze
+      TEXT = %i[string_node interpolated_string_node embedded_statements_node].freeze
       # Where the results of other code are: an if gives one of its branches, an array its elements.
       RESULTS = {
         array_node: %i[elements], parentheses_node: %i[body], if_node: %i[statements subsequent], unless_node: %i[statements else_clause],
-        else_node: %i[statements], case_node: %i[conditions else_clause], when_node: %i[statements], or_node: %i[left right], and_node: %i[left right]
+        else_node: %i[statements], case_node: %i[conditions else_clause], when_node: %i[statements],
+        or_node: %i[left right], and_node: %i[left right],
+        interpolated_string_node: %i[parts], embedded_statements_node: %i[statements]
       }.freeze
 
       def initialize(root)
         @root = root
-        # A variable and every value it gets. A method's parameters get none here, so they are not fixed.
-        @written = Hash.new { |all, name| all[name] = [] }
-        @unknown = [] # variables that can be anything
+        @variables = Variables.new(root)
         @asking = []
-        learn(root)
       end
 
       def findings
@@ -64,88 +144,79 @@ class Road
           next unless text && sends?(call, text)
 
           value = computed(text)
-          Finding.new(nil, value.location.start_line, call.name, value.slice) if value
+          Finding.new(nil, value.location.start_line, call.name, value.slice, call.location.start_line) if value
         end
       end
 
       private
 
-      def inner(node) = node.compact_child_nodes.grep_v(Prism::DefNode)
-
-      def calls(node) = inner(node).flat_map { |child| [*(child if child.is_a?(Prism::CallNode)), *calls(child)] }
-
-      def learn(node)
-        inner(node).each do |child|
-          case child
-          when Prism::LocalVariableWriteNode, Prism::LocalVariableOrWriteNode, Prism::LocalVariableAndWriteNode, Prism::LocalVariableOperatorWriteNode
-            @written[child.name] << child.value
-          when Prism::LocalVariableTargetNode then @unknown << child.name
-          when Prism::BlockNode then learn_block(node, child)
-          end
-          learn(child)
-        end
+      def calls(node)
+        node.compact_child_nodes.grep_v(Prism::DefNode).flat_map { |child| (child.is_a?(Prism::CallNode) ? [child] : []) + calls(child) }
       end
 
-      # COLUMNS.each { |column| … }: each column is one of them.
-      def learn_block(call, block)
-        parameters = block.parameters.is_a?(Prism::BlockParametersNode) ? block.parameters.parameters : nil
-        (parameters&.requireds || []).grep(Prism::RequiredParameterNode).each do |parameter|
-          from = call.receiver if call.is_a?(Prism::CallNode)
-          from.nil? || names_class?(from) ? @unknown << parameter.name : @written[parameter.name] << from
-        end
-      end
+      def sends?(call, text) = SENDS.include?(call.name) || (RUNS.include?(call.name) && starts_as_sql?(text))
 
-      def sends?(call, text) = SENDS.include?(call.name) || (RUNS.include?(call.name) && beginning(text).match?(SQL))
+      def starts_as_sql?(node)
+        return node.unescaped.match?(SQL) if node.is_a?(Prism::StringNode)
 
-      def beginning(text)
-        case text
-        when Prism::InterpolatedStringNode then beginning(text.parts.first)
-        when Prism::StringNode then text.unescaped
-        when Prism::CallNode then text.name == :+ ? beginning(text.receiver) : ""
-        when Prism::LocalVariableReadNode then once(text) { @written[text.name].empty? ? "" : beginning(@written[text.name].first) } || ""
-        else ""
-        end
+        first = parts(node)
+        first = first.first(1) unless node.is_a?(Prism::LocalVariableReadNode)
+        once(node, false) { first.any? { |part| starts_as_sql?(part) } }
       end
 
       # The first computed value in a text that this method writes. where(id) has none: it binds.
       def computed(text)
-        case text
-        when Prism::InterpolatedStringNode then first(text.parts) { |part| inside(part) }
-        when Prism::LocalVariableReadNode
-          return if @unknown.include?(text.name) || beginning(text).empty?
+        return unless text?(text)
+        # A text from the caller, with fixed text added.
+        return if text.is_a?(Prism::LocalVariableReadNode) && parts(text).all? { |value| fixed?(value) }
 
-          once(text) { first(@written[text.name]) { |value| side(value) } }
-        when Prism::CallNode
-          first([text.receiver, *text.arguments.arguments]) { |value| side(value) } if text.name == :+ && !beginning(text).empty?
+        culprit(text)
+      end
+
+      # nil, or the smallest part of a text that is not fixed.
+      def culprit(node)
+        return if fixed?(node)
+        return node unless text?(node) || made?(node)
+
+        once(node, nil) { parts(node).lazy.filter_map { |part| culprit(part) }.first } || node
+      end
+
+      # What a value is one of, or is made of.
+      def parts(node)
+        case node
+        when Prism::LocalVariableReadNode then @variables.values(node)
+        when Prism::CallNode then [*node.receiver, *node.arguments&.arguments]
+        when Prism::StatementsNode then node.body.last(1)
+        else (RESULTS[node.type] || []).flat_map { |part| node.public_send(part) }.compact
         end
       end
 
-      def first(nodes)
-        nodes.each do |node|
-          value = yield node
-          return value if value
-        end
-        nil
+      # Is it text, or a list of it, that this method writes?
+      def text?(node)
+        return true if TEXT.include?(node.type)
+        return text_call?(node) if node.is_a?(Prism::CallNode)
+
+        once(node, false) { parts(node).any? { |part| text?(part) } }
       end
 
-      def side(value) = text?(value) ? computed(value) : (value unless fixed?(value))
+      # "a".strip, format("a") and name + " = 1". Spinoff[:name] + "x" is an expression, and binds.
+      def text_call?(call)
+        from = call.receiver
+        return FORMAT.include?(call.name) if from.nil?
+        return true if text?(from)
 
-      def text?(value) = value.is_a?(Prism::InterpolatedStringNode) || (value.is_a?(Prism::CallNode) && value.name == :+ && !beginning(value).empty?)
-
-      def inside(part)
-        case part
-        when Prism::EmbeddedStatementsNode then part.statements&.body&.last&.then { |value| side(value) }
-        when Prism::EmbeddedVariableNode then part.variable
-        when Prism::InterpolatedStringNode then computed(part)
-        end
+        call.name == :+ && !(from.is_a?(Prism::CallNode) && from.name == :[]) && parts(call).any? { |part| text?(part) }
       end
 
-      # A variable that is made from itself is asked about once.
-      def once(variable)
-        return if @asking.include?(variable.name)
+      # Answers otherwise when a variable is made from itself.
+      def once(node, otherwise)
+        return yield unless node.is_a?(Prism::LocalVariableReadNode)
 
-        @asking.push(variable.name)
+        variable = @variables.same(node)
+        return otherwise if @asking.include?(variable)
+
         begin
+          @asking.push(variable)
           yield
         ensure
           @asking.pop
@@ -154,40 +225,34 @@ class Road
 
       # Is it known when the app is written, whoever calls it?
       def fixed?(value)
-        return true if value.nil? || WRITTEN.include?(value.type)
+        return true if WRITTEN.include?(value.type)
+        return safe?(value) || fixed_call?(value) if value.is_a?(Prism::CallNode)
+        return false if value.is_a?(Prism::LocalVariableReadNode) ? @variables.unknown?(value) : !made?(value)
 
-        case value
-        when Prism::InterpolatedStringNode then computed(value).nil?
-        when Prism::LocalVariableReadNode then fixed_variable?(value)
-        when Prism::CallNode then safe?(value) || fixed_call?(value)
-        when Prism::StatementsNode then fixed?(value.body.last)
-        else fixed_results?(value)
-        end
+        once(value, true) { parts(value).all? { |part| fixed?(part) } }
       end
 
-      def fixed_results?(value)
-        parts = RESULTS[value.type]
-        !parts.nil? && parts.flat_map { |part| value.public_send(part) }.all? { |result| fixed?(result) }
-      end
-
-      def fixed_variable?(variable)
-        return false if @unknown.include?(variable.name)
-        return true if @asking.include?(variable.name)
-
-        known = @written[variable.name]
-        known.any? && once(variable) { known.all? { |value| fixed?(value) } }
-      end
+      def made?(value) = value.is_a?(Prism::StatementsNode) || RESULTS.key?(value.type)
 
       # Spinoff.quote(name), id.to_i, or ids.map { "?" }, whatever the ids are.
-      def safe?(call) = SAFE.include?(call.name) || (EACH.include?(call.name) && !call.block.nil? && fixed_block?(call.block))
+      def safe?(call)
+        arguments = call.arguments
+        return arguments.nil? if NUMBER.include?(call.name)
+        return !arguments.nil? && !call.receiver.nil? if QUOTE.include?(call.name)
+
+        MAP.include?(call.name) && !call.block.nil? && fixed_block?(call.block)
+      end
 
       # Something made from a fixed value, such as COLUMNS.join(", ").
       def fixed_call?(call)
         from = call.receiver
-        return false if from.nil? || names_class?(from) || !fixed?(from)
+        return false unless from ? fixed_receiver?(call, from) : FORMAT.include?(call.name)
 
         fixed_arguments?(call) && (call.block.nil? || fixed_block?(call.block))
       end
+
+      # String.new is as fixed as "".
+      def fixed_receiver?(call, from) = fixed?(from) && (!SqlText.names_class?(from) || (call.name == :new && from.slice == "String"))
 
       def fixed_arguments?(call)
         arguments = call.arguments ? call.arguments.arguments : []
@@ -195,13 +260,10 @@ class Road
       end
 
       def fixed_block?(block)
-        return fixed?(block.body) if block.is_a?(Prism::BlockNode)
+        return block.body.nil? || fixed?(block.body) if block.is_a?(Prism::BlockNode)
 
-        block.expression.is_a?(Prism::SymbolNode) && SAFE.include?(block.expression.unescaped.to_sym)
+        block.expression.is_a?(Prism::SymbolNode) && NUMBER.include?(block.expression.unescaped.to_sym)
       end
-
-      # User is a class, and can answer anything. USERS is a value.
-      def names_class?(node) = [Prism::ConstantReadNode, Prism::ConstantPathNode].include?(node.class) && node.name.to_s.match?(/[a-z]/)
     end
   end
 end

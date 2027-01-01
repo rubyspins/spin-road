@@ -21,6 +21,26 @@ UNSAFE = <<~'RUBY'.freeze
   Item.where("a = #{COLUMNS.join(name)}")
   Item.where("a IN (#{names.map { |one| "'#{one}'" }.join(",")})")
   Item.where("#{if admin then "a" else name end} = 1")
+  name = "x" if admin; db.fetch_all("SELECT #{name}")
+  sql = +"SELECT 1"; sql << " WHERE a = " << name; db.fetch_all(sql)
+  sql = String.new; sql << "DELETE FROM items WHERE a = '#{name}'"; db.run(sql)
+  db.fetch_all(format("SELECT '%s'", name))
+  db.fetch_all("SELECT '%s'" % name)
+  db.fetch_all("SELECT '#{name}'".strip)
+  db.fetch_all(name + " = 1")
+  parts = []; parts << "a = '#{name}'"; db.fetch_all("SELECT 1 WHERE #{parts.join(" AND ")}")
+  parts = ["SELECT 1"]; parts.push(name); db.fetch_all(parts.join(" "))
+  sql = "#{name} > 1"; Item.where(sql)
+  db.fetch_all("SELECT #{ORDERS.fetch(name) { |key| key }}")
+  db.fetch_all("SELECT #{ORDERS.fetch(name, name)}")
+  db.fetch_all("SELECT #{name.quote}")
+  db.fetch_all("SELECT #{names.map(&:quote).join(",")}")
+  one = ->(key) { db.fetch_all("SELECT #{key}") }
+  COLUMNS.each { |one| db.run("DROP TABLE a") }; names.each { |one| db.run("DROP TABLE #{one}") }
+  sql = admin ? "SELECT '#{name}'" : "SELECT 1"; db.fetch_all(sql)
+  COLUMNS.each { |key| names.each { |one| db.run("DROP TABLE #{key}#{one}") } }
+  sql, more = names; db.fetch_all("SELECT #{sql}")
+  note = "# sql: allow nothing"; db.fetch_all("SELECT #{name}")
 RUBY
 
 SAFE = <<~'RUBY'.freeze
@@ -44,6 +64,13 @@ SAFE = <<~'RUBY'.freeze
   db.fetch_all("SELECT #{Spinoff.quote(name)} FROM items")
   order = desc ? "DESC" : "ASC"; db.fetch_all("SELECT * FROM items ORDER BY name #{order}")
   sql = "SELECT 1"; sql += " WHERE name = ?"; db.fetch_all(sql, [name])
+  sql = +"SELECT 1"; sql << " WHERE name = ?" if admin; db.fetch_all(sql, [name])
+  parts = ["a = ?"]; parts << "b = ?" if admin; db.fetch_all("SELECT 1 WHERE #{parts.join(" AND ")}", [id, name])
+  COLUMNS.all? { |one| names.include?(one) } || COLUMNS.each { |one| db.run("DROP TRIGGER #{one}") }
+  more += " LIMIT 10"; db.fetch_all(more)
+  Item.where(Spinoff[:name] + "x")
+  items = db[:items]; items.insert(name: "a #{name}"); items.where(name).all
+  db.fetch_all(format("SELECT * FROM %s", TABLE))
   db.fetch_all("SELECT #{name}") # sql: allow the name is one of our tables
 RUBY
 
@@ -63,5 +90,9 @@ Dir.mktmpdir do |dir|
     Dir.mkdir(File.dirname(File.join(dir, file)))
     File.write(File.join(dir, file), query)
   end
+  above = "def one(name)\n  # sql: allow the name is one of our tables\n  db.fetch_all(\"SELECT \#{name}\")\nend\n"
+  after = "def one(name)\n  y = 1 # sql: allow this line only\n  db.fetch_all(\"SELECT \#{name}\")\nend\n"
+  allowed = [above, after].map { |source| Road::SqlText.read("a.rb", source).empty? }
+  puts "allowed from the line above: #{allowed[0]}, by a comment after other code: #{allowed[1]}"
   puts "an app: #{Road::SqlText.scan(dir).map { |found| "#{found.file}:#{found.line}" }.inspect}"
 end
