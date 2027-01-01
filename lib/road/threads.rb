@@ -304,6 +304,7 @@ class Road
         now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         if now >= next_sweep
           stop_gracefully if orphaned?
+          overdue_writers(now).each { |fd| flush_writer_threaded(net, bufs, seen, conns, in_flight, pending, capacity, work_q, fd, now) }
           sweep_idle_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)
           next_sweep = now + tick
         end
