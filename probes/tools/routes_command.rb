@@ -43,6 +43,12 @@ Dir.mktmpdir do |dir|
     routes "road paths takes the app that mounts", "app.rb", command: Road::PathsCommand, name: "road paths"
     puts "  helpers: #{File.read("paths.rb").scan(/self\.(\w+)/).flatten.join(" ")}"
 
+    Dir.mkdir("lib")
+    File.write("lib/inner.rb", "class RoutesProbeElsewhere < Road\n  get(\"/b\") { text \"b\" }\nend\n")
+    gem = "instance_eval('get(\"/gem\") { nil }', '/gems/some_gem.rb', 7)"
+    File.write("files.rb", "require_relative \"lib/inner\"\nclass RoutesProbeFiles < Road\n  #{gem}\n  mount \"/in\", RoutesProbeElsewhere\nend\n")
+    routes "several files, and a route from a gem", "--app", "RoutesProbeFiles", "files.rb"
+
     File.write("only_mounts.rb", <<~RUBY)
       class RoutesProbeInner < Road
         get "/a" do text "a" end

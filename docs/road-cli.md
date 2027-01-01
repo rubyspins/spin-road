@@ -225,12 +225,13 @@ bundle exec road routes
 ```
 
 ```text
-GET     /books           books
-POST    /books
-GET     /books/:id(int)  book
+GET     /books           books  app.rb:12
+POST    /books                  app.rb:16
+GET     /books/:id(int)  book   app.rb:24
 ```
 
-Lists every route in `app.rb`: its method, its path and the name it got from [`as:`](routing.md#optional-segments-and-named-routes).
+Lists every route in `app.rb`: its method, its path, the name it got from [`as:`](routing.md#optional-segments-and-named-routes), and
+the file and line of its block. A route that a gem adds has no place to show.
 Routes of mounted apps are included. It loads the file but starts no server.
 
 - `road routes other_app.rb` reads another file.
