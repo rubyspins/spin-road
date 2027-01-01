@@ -71,11 +71,16 @@ commands.each do |command|
   run app, command, ROAD, *words, env: { "INVENTORY_DB" => File.join(TMP, "app.sqlite3") }
 end
 
-# Whatever the app is called, the guide is the same, and Road never writes to it again.
+# Whatever the app is called, the guide is the same. Only road agents writes to it again.
 %w[bookstore tea_shop].each do |name|
   run TMP, "road new #{name}", ROAD, "new", name, env: { "BUNDLE_GEMFILE" => nil }
   puts "  the same guide: #{File.read(File.join(TMP, name, "AGENTS.md")) == GUIDE}"
 end
+other = File.join(TMP, "by hand")
+FileUtils.mkdir_p(other)
+File.write(File.join(other, "Gemfile"), "")
+run other, "agents", ROAD, "agents"
+puts "  the same guide: #{File.read(File.join(other, "AGENTS.md")) == GUIDE}"
 File.write(File.join(app, "AGENTS.md"), "My own rules\n")
 generate app, "with a guide of its own", "password-reset"
 puts "  my guide: #{File.read(File.join(app, "AGENTS.md"))}"

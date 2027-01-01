@@ -116,6 +116,9 @@ road new tea_shop: exit 0, files changed
     bin/check
   next: cd <tmp>/tea_shop && road spin-up
   the same guide: true
+agents: exit 0, files changed
+  create AGENTS.md
+  the same guide: true
 with a guide of its own: exit 0, files changed
   create views/password_reset/
   create db/migrations/006_create_password_resets.rb

@@ -1,0 +1,99 @@
+from road 0.19:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+from road 0.20:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+from road 0.20, with CRLF:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+from road 0.19, with a rule of the owner:
+  --check: exit 1, road: AGENTS.md has no part for Road: run road agents
+  exit 0, add Road's part at the end of AGENTS.md. Your text is unchanged: remove what the new part repeats
+  as expected: true
+without the file:
+  --check: exit 1, road: no AGENTS.md here: run road agents
+  exit 0, create AGENTS.md
+  as expected: true
+an empty file:
+  --check: exit 1, road: AGENTS.md has no part for Road: run road agents
+  exit 0, add Road's part at the end of AGENTS.md. Your text is unchanged: remove what the new part repeats
+  as expected: true
+the owner's text, without a last line end:
+  --check: exit 1, road: AGENTS.md has no part for Road: run road agents
+  exit 0, add Road's part at the end of AGENTS.md. Your text is unchanged: remove what the new part repeats
+  as expected: true
+the owner's text above and below:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+the same with CRLF:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+the owner's LF around a part with CRLF:
+  --check: exit 1, road: Road's part of AGENTS.md is not the one of Road <road-version>: run road agents
+  exit 0, update Road's part of AGENTS.md
+  as expected: true
+a part that is current:
+  --check: exit 0, AGENTS.md is up to date with Road <road-version>
+  exit 0, AGENTS.md is up to date with Road <road-version>
+  as expected: true
+markers named inside a sentence:
+  --check: exit 1, road: AGENTS.md has no part for Road: run road agents
+  exit 0, add Road's part at the end of AGENTS.md. Your text is unchanged: remove what the new part repeats
+  as expected: true
+only a start:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+only an end:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+the end first:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+two parts:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+not UTF-8:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+UTF-16:
+  --check: exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  exit 1, road: AGENTS.md must be UTF-8 text with one <!-- road:start --> line and one <!-- road:end --> line after it, or neither. Correct it, then run road agents. Nothing changed
+  as expected: true
+without a Gemfile:
+  exit 1, road: no Gemfile here: run road agents in the app's directory
+  wrote: []
+a link to another file:
+  exit 0, add Road's part at the end of AGENTS.md. Your text is unchanged: remove what the new part repeats
+  still a link: true, the file has both: true, mode 600
+as a command:
+  road agents --check: exit 1
+    out: 
+    err: road: no AGENTS.md here: run road agents
+  road agents : exit 0
+    out: create AGENTS.md
+    err: 
+  road agents --check: exit 0
+    out: AGENTS.md is up to date with Road <road-version>
+    err: 
+  road agents --force: exit 2
+    out: 
+    err: road: usage: road agents [--check]
+  road agents --help: exit 0
+    out: road agents [--check]
+    out:   In an app's directory: adds or updates Road's part of AGENTS.md, which tells coding
+    out:   agents what to run and which guide of the installed Road to read. That part stands
+    out:   between <!-- road:start --> and <!-- road:end -->, and the rest of the file is never
+    out:   changed. Run it after you update Road. --check changes nothing, and exits 1 when
+    out:   Road's part is missing or old.
+    err: 
