@@ -120,7 +120,9 @@ class Road
     end
 
     # Writes every byte, waiting up to write_wait seconds (5) per stall for a slow reader,
-    # as the native transport does.
+    # as the native transport does. Linux calls a socket writable only once about a third of
+    # its send buffer is free, so a reader can take bytes all through a wait that times out:
+    # only a write that is then refused is a stall.
     def write(fd, str)
       io = @ios[fd]
       stall_at = nil
@@ -137,9 +139,7 @@ class Road
           return false if until_at <= now
 
           ready = IO.select([@wake_r], [io], nil, until_at - now)
-          return false unless ready
-
-          @wake_r.read_nonblock(64, exception: false) if ready[0].include?(@wake_r)
+          @wake_r.read_nonblock(64, exception: false) if ready && ready[0].include?(@wake_r)
           next
         end
         stall_at = nil
@@ -356,22 +356,27 @@ if RUBY_ENGINE == "spinel"
       int road_read_status(void) { return road_read_state; }
 
       /* Writes every byte, waiting up to road_write_wait_ms (5 s; less while the
-         server stops) per stall for a slow reader. Returns 1 when all went out. */
+         server stops) per stall for a slow reader.
+         A wait that times out is a stall only if the next send is refused too: Linux
+         reports POLLOUT only once about a third of the send buffer is free.
+         Returns 1 when all went out. */
       static int road_write_wait_ms = 5000;
       int road_set_write_wait(int ms) { road_write_wait_ms = ms < 0 ? 0 : ms; return 0; }
       int road_write(int fd, const char *buf, long len) {
         long off = 0;
+        int timed_out = 0;
         while (off < len) {
       #ifdef MSG_NOSIGNAL
           ssize_t n = send(fd, buf + off, (size_t)(len - off), MSG_NOSIGNAL);
       #else
           ssize_t n = send(fd, buf + off, (size_t)(len - off), 0);
       #endif
-          if (n > 0) { off += n; continue; }
+          if (n > 0) { off += n; timed_out = 0; continue; }
           if (n < 0 && errno == EINTR) continue;
-          if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
+          if (n < 0 && !timed_out && (errno == EAGAIN || errno == EWOULDBLOCK)) {
             struct pollfd p; p.fd = fd; p.events = POLLOUT; p.revents = 0;
             int r = poll(&p, 1, road_write_wait_ms);
+            if (r == 0) { timed_out = 1; continue; }
             if (r > 0 || (r < 0 && errno == EINTR)) continue; /* a signal is not a slow reader */
           }
           return 0;

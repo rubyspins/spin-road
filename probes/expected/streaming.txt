@@ -8,6 +8,6 @@ etag ok: miss=200 hit=304 runs=1
 mid-stream error ok: complete=false ensure=1 logged=true
 vanished client ok: ensure=1
 slow client ok: ensure=1
-binary ok: bytes=4081937 slow_reader=true after_disconnects=30 descriptors_stable=true
+binary ok: bytes=4081937 slow_reader=true slow_whole=true after_disconnects=30 descriptors_stable=true
 shutdown short stream ok: complete=true exit=0
 shutdown long stream ok: complete=false ensure=true exit=0

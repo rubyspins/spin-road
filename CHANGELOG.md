@@ -14,6 +14,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - A new guide, [Before you launch](docs/launch.md): who may open what, settings, HTTPS, backups, and what to try from outside. The `AGENTS.md` of a new app names it.
 
+### Fixed
+
+- On Linux, `WRITE_TIMEOUT` no longer cuts off a slow client that is still reading. Linux reports a socket writable only once about a third of its send buffer is free, so a large response or stream could end early. Road now tries the write once more, and closes the connection only if the client has taken nothing.
+
 ## [0.20.1] - 2027-01-01
 
 ### Changed

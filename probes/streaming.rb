@@ -78,6 +78,11 @@ class StreamApp < Road
     end
   end
 
+  # The same bytes in one response with a length, which the event loop sends.
+  get "/binary-whole" do
+    res.file "application/octet-stream", BINARY_SIZES.map { |size| "\0#{(ALL_BYTES * ((size / 256) + 1)).byteslice(0, size)}\0".b }.join.b
+  end
+
   # The open descriptors of this process.
   get "/descriptors" do
     { open: Dir.children("/dev/fd").size }

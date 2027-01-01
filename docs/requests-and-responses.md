@@ -223,7 +223,7 @@ end
   block are not saved. `params` and `header` read the request inside the block.
 - `HEAD` requests and `304` responses (`etag`) skip the block.
 - Errors halfway through log to stderr and close without the final chunk so clients detect truncation.
-  Vanished or slow clients (past `WRITE_TIMEOUT`, default 5 s) raise `Road::StreamClosed < Exception`,
+  Clients that vanish, or take nothing for `WRITE_TIMEOUT` (default 5 s), raise `Road::StreamClosed < Exception`,
   running `ensure` blocks.
 - In single-threaded mode, `stream` holds its worker while the block runs. With `road/threads` (`THREADS=N`),
   it runs on a pool thread with per-chunk backpressure. For long-lived push streams that do not hold a worker,
