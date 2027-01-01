@@ -121,6 +121,19 @@ class ConcurrencyApp < Road
     text "broadcast=#{n}"
   end
 
+  # Its ensure block takes a while, so a worker that does not wait for it exits first.
+  get "/stream_forever" do
+    stream("text/plain") do |out|
+      loop do
+        out << "tick\n"
+        sleep 0.02
+      end
+    ensure
+      sleep 0.1
+      File.write("#{ENV.fetch("MARK_DIR", "build")}/stream_ensure", "ran")
+    end
+  end
+
   get "/stream_slow" do
     stream("text/plain") do |out|
       out << "part1\n"

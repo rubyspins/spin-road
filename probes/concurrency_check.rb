@@ -396,3 +396,12 @@ in_flight = Thread.new { get("/slow/400?mark=term") }
 wait_until(3) { File.exist?(File.join(MARK_DIR, "term")) }
 stop(pid, "sigterm with in-flight pool request")
 check "in-flight request completed before exit", "#{status_line(in_flight.value)} | #{body_of(in_flight.value)}"
+
+# A stream cut off at SHUTDOWN_TIMEOUT runs its ensure block before the worker exits.
+pid = start(ARGV, "SHUTDOWN_TIMEOUT" => "0.3")
+cut = TCPSocket.new("127.0.0.1", PORT)
+cut.write("GET /stream_forever HTTP/1.1\r\nHost: x\r\n\r\n")
+cut.readpartial(4096)
+stop(pid, "sigterm with an endless pool stream")
+cut.close
+check "its ensure block ran", File.exist?(File.join(MARK_DIR, "stream_ensure"))

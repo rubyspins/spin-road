@@ -50,6 +50,7 @@ Each worker does the following:
      before the deadline.
    - A file response or `stream` response being sent finishes if it completes before the
      deadline; otherwise it stops without the final chunk and runs its `ensure` block.
+     With `road/threads`, the worker waits up to half a second past the deadline for it.
 
    A connection closes after its last response, even if it asked for keep-alive.
 5. It exits 0 when nothing is left, or at the deadline. Whatever is left at the deadline

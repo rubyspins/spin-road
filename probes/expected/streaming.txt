@@ -11,3 +11,4 @@ slow client ok: ensure=1
 binary ok: bytes=4081937 slow_reader=true slow_whole=true after_disconnects=30 descriptors_stable=true
 shutdown short stream ok: complete=true exit=0
 shutdown long stream ok: complete=false ensure=true exit=0
+shutdown large write ok: exit=0

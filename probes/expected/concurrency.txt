@@ -27,3 +27,5 @@ the same with two requests: answers=2 bytes=3145736
 errors that are not StandardError: 500s=6 after=fast after
 sigterm with in-flight pool request: exit=0 signaled=false
 in-flight request completed before exit: HTTP/1.1 200 OK | slow 400
+sigterm with an endless pool stream: exit=0 signaled=false
+its ensure block ran: true
