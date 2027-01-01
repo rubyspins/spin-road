@@ -62,14 +62,15 @@ verify --ruby-only: exit 0, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        4 of 4 test files ran
   native     skipped   left out by --ruby-only
   verify: all checks pass on Ruby. The native tests were left out
 help verify: exit 0, nothing changed
   road verify [--ruby-only] [--json] [--timeout SECONDS]
-    In an app made by road new: checks its gems, migrations, models, generated files and
-    frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
+    In an app made by road new: checks its gems, migrations, models, generated files, SQL
+    text and frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
     OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
     and changes nothing outside build/. Migrations run on a temporary database.
     --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
