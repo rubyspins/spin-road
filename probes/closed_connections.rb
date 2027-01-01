@@ -44,6 +44,8 @@ class NamedSocket
 end
 
 BIG = "x" * 3_000_000
+# Fits the server's send buffer, but not the receive buffer of a client that asks for a small one.
+MEDIUM = "x" * 200_000
 
 class ClosedApp < Road
   get "/ws/:name" do |name|
@@ -101,6 +103,13 @@ class ClosedApp < Road
   get "/close_ws_big/:name" do |name|
     socket = Peers.socket(name)
     socket.send_text(BIG)
+    socket.close(1000)
+    text "closed"
+  end
+
+  get "/close_ws_medium/:name" do |name|
+    socket = Peers.socket(name)
+    socket.send_text(MEDIUM)
     socket.close(1000)
     text "closed"
   end

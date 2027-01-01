@@ -9,6 +9,7 @@ THREADS=0
   sse failing in a tick: nothing; closed 1
   sse by a request: bye, close; closed 1
   sse twice: bye, close; closed 1
+  ws to a client that still talks: 200000 bytes, close; closed 1
   ws descriptor reused: [1, "still here"], closed 1 and 0
   sse descriptor reused: [1, "still here"], closed 1 and 0
   bystander: [1, "hello"], closed 0
@@ -29,6 +30,7 @@ THREADS=4
   sse by the app's thread: bye, close; closed 1
   ws by many threads: bye, close; closed 1
   sse by many threads: bye, close; closed 1
+  ws to a client that still talks: 200000 bytes, close; closed 1
   ws descriptor reused: [1, "still here"], closed 1 and 0
   sse descriptor reused: [1, "still here"], closed 1 and 0
   bystander: [1, "hello"], closed 0

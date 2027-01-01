@@ -10,9 +10,15 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.20.1] - 2027-01-01
+
 ### Changed
 
 - The `AGENTS.md` of a new app names Spinoff's guides, and lists what Rails and Sinatra developers write that Road does differently, such as a route that returns a String. Apps you already have keep theirs.
+
+### Fixed
+
+- A client that still sends while Road closes its WebSocket gets everything sent before the close, and the close frame. Its message could reach a socket already closed, and the system then reset the connection and dropped what the client had not read. Road now waits for the client to hang up, for 5 seconds without a message and 30 at most.
 
 ## [0.20.0] - 2027-01-01
 
@@ -734,7 +740,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.1...HEAD
+[0.20.1]: https://github.com/rubyspins/spin-road/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/rubyspins/spin-road/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rubyspins/spin-road/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rubyspins/spin-road/compare/v0.18.2...v0.19.0

@@ -13,9 +13,12 @@ KINDS = %w[ws sse].freeze
 
 def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-def connect
+def connect(receive_buffer = nil)
   Timeout.timeout(15) do
-    TCPSocket.new("127.0.0.1", PORT[0])
+    sock = Socket.new(:INET, :STREAM)
+    sock.setsockopt(:SOCKET, :RCVBUF, receive_buffer) if receive_buffer # before the handshake, which offers it
+    sock.connect(Addrinfo.tcp("127.0.0.1", PORT[0]))
+    sock
   rescue Errno::ECONNREFUSED
     sleep 0.025
     retry
@@ -55,8 +58,8 @@ def send_text(sock, text)
   sock.write([129, 128 | text.bytesize].pack("CC") + mask + bytes.pack("C*"))
 end
 
-def open_ws(name)
-  sock = connect
+def open_ws(name, receive_buffer = nil)
+  sock = connect(receive_buffer)
   sock.write("GET /ws/#{name} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" \
              "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
   raise "no upgrade" unless head(sock).first.include?("101")
@@ -135,6 +138,21 @@ def closes(label, name, kind = "ws")
   puts "  #{label}: #{seen.uniq.join(" | ")}#{slow}"
 end
 
+# Road is done with the connection, and its system still has most of the message to send. What
+# the client says then must not answer it with a reset, which would drop the rest.
+def still_talking
+  sock = open_ws("medium", 4096)
+  get("/close_ws_medium/medium")
+  3.times do
+    send_text(sock, "more")
+    sleep 0.1
+  end
+  puts "  ws to a client that still talks: #{rest(sock, "ws")}; closed #{closed_count("medium")}"
+  sock.close
+rescue Errno::EPIPE, Errno::ECONNRESET
+  puts "  ws to a client that still talks: reset while it talked"
+end
+
 # The descriptor of a connection that left goes to the next one. A late close of the old
 # connection must leave the new one alone.
 def reused(kind)
@@ -174,6 +192,7 @@ end
         closes("ws by many threads", "race_") { |id, _| get("/close_ws_race/#{id}") }
         closes("sse by many threads", "race_s", "sse") { |id, _| get("/close_sse_race/#{id}") }
       end
+      still_talking
       reused("ws")
       reused("sse")
       send_text(bystander, "hello")

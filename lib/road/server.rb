@@ -230,7 +230,7 @@ class Road
     end
 
     SHUTDOWN_TIMEOUT = 5.0
-    LINGER = 30.0     # seconds a refused client may go on sending before the socket closes,
+    LINGER = 30.0     # seconds a client may go on sending after the last answer before the socket closes,
     LINGER_IDLE = 5.0 # and seconds without a byte from it
     WRITE_STALL = 5.0 # seconds a pending write may make no progress before closing the socket
 
@@ -287,7 +287,7 @@ class Road
       @writers = {} # fd => Outbox, for responses, file streams, WebSockets and SSE waiting for socket space
       @half_closed = {} # fd => true once the client has sent its last byte
       @refused = {}      # fd => true once a request on it was refused before its end
-      @lingering = {}    # fd => when a refused client last sent something (see linger)
+      @lingering = {}    # fd => when a client that gets no more answers last sent something (see linger)
       @linger_until = {} # fd => when to stop waiting for it
       @upgrade = nil
       @upgrade_protocol = nil
@@ -1329,7 +1329,8 @@ class Road
     # A client refused in the middle of its body is still sending it. Closing now would answer
     # those bytes with a reset, and the client would lose the refusal (a 413, say) before
     # reading it. So nothing more is written, and what comes is thrown away until the client
-    # closes, falls silent or has had its time.
+    # closes, falls silent or has had its time. The same goes for a WebSocket that Road closed:
+    # its client may talk until it has read the close frame, and the frames before it.
     # @rbs fd: Integer
     def linger(net, fd)
       return net.close(fd) unless net.finish(fd)
@@ -1617,8 +1618,9 @@ class Road
 
     # @rbs fd: Integer
     def close_conn(net, bufs, seen, fd)
-      lingers = @refused.delete(fd) && !@stopping && !@writers.key?(fd) && !@half_closed.key?(fd)
       socket = @websockets.delete(fd)
+      last_words = @refused.delete(fd) || (!socket.nil? && socket.closed?)
+      lingers = last_words && !@stopping && !@writers.key?(fd) && !@half_closed.key?(fd)
       sse = @sse.delete(fd)
       spool = @spools.delete(fd)
       spool&.discard
