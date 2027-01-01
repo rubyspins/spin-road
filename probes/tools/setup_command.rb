@@ -178,6 +178,30 @@ Dir.mktmpdir do |base|
     clean(err_auto.string, reps).each_line { |line| puts "  #{line.rstrip}" }
   end
 
+  # Spinel leaves OpenSSL out when its headers are missing, and its Makefile remembers that.
+  headers = File.join(tmp, "headers")
+  ssl_repo = File.join(tmp, "ssl spinel")
+  make_mock_repo(ssl_repo, count_file: File.join(tmp, "ssl.count"))
+  FileUtils.mkdir_p(File.join(ssl_repo, "packages/openssl"))
+  File.write(File.join(ssl_repo, "packages/openssl/sp_openssl.c"), "")
+  File.write(File.join(ssl_repo, "ssl.sh"), <<~SH)
+    mkdir -p build
+    [ -f build/.probe.mk ] || { [ -f "#{headers}" ] && echo yes || echo no; } > build/.probe.mk
+    if [ "$(cat build/.probe.mk)" = yes ]; then touch packages/openssl/sp_openssl.o; fi
+  SH
+  File.write(File.join(ssl_repo, "Makefile"), ".PHONY: all deps\nall:\n\t@sh ./build.sh\n\t@sh ./ssl.sh\ndeps:\n\t@true\n")
+  system("git", "-C", ssl_repo, "add", ".", exception: true)
+  system("git", "-C", ssl_repo, "commit", "-qm", "with openssl", exception: true)
+  ssl_sha = IO.popen(["git", "-C", ssl_repo, "rev-parse", "HEAD"], &:read).strip
+  reps << [ssl_sha, "<ssl-sha>"] << [ssl_sha[0, 12], "<ssl-sha12>"]
+  ["setup without OpenSSL headers", "again, still without", "after installing them", "and once more"].each_with_index do |label, turn|
+    File.write(headers, "") if turn == 2
+    out_ssl = StringIO.new
+    status, ssl = Road::SetupCommand.ensure(out: out_ssl, err: out_ssl, env: base_env, revision: ssl_sha, repo: "file://#{ssl_repo}")
+    puts "#{label}: exit #{status}, openssl #{Road::Toolchain.openssl?(ssl.root)}"
+    clean(out_ssl.string, reps).each_line { |line| puts "  #{line.rstrip}" }
+  end
+
   # Last working cache survives: failed fetch, wrong revision, bad binary version, bad smoke compile.
   err_fetch = StringIO.new
   s_fetch, = Road::SetupCommand.ensure(out: StringIO.new, err: err_fetch, env: base_env,

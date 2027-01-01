@@ -95,7 +95,7 @@ views are compiled: exit 0, nothing changed
 tests: exit 0, nothing changed
   ruby:   app_test: all checks pass
   ruby:   authentication_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 resource first: exit 0, files changed
   create models/
   create routes/
@@ -135,7 +135,7 @@ tests without sign-up: exit 0, nothing changed
   ruby:   app_test: all checks pass
   ruby:   authentication_test: all checks pass
   ruby:   notes_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 sessions as Road 0.16 wrote them: exit 0, files changed
   create models/
   create routes/

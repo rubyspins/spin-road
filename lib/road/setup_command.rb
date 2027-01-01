@@ -76,6 +76,7 @@ class Road
 
       if res.source == :cache && res.ok?
         out.puts "setup: Spinel #{pin} already installed (#{res.detail})"
+        add_openssl(res.root, out:, env:) unless dry_run || Toolchain.openssl?(res.root)
         return [0, res]
       end
 
@@ -169,6 +170,7 @@ class Road
           publish_atomically(staging, target)
           final = Toolchain.resolve(env:, revision:)
           out.puts "setup: installed Spinel #{pin} (#{final.detail})"
+          note_openssl(target, out)
           [0, final]
         rescue Interrupt, SignalException => e
           err.puts "road: setup interrupted (#{e.class}); staging cleaned up"
@@ -177,6 +179,22 @@ class Road
           FileUtils.rm_rf(staging) if staging && File.exist?(staging)
         end
       end
+    end
+
+    # Builds the openssl package that an earlier setup left out, if the headers are there by now.
+    def self.add_openssl(root, out:, env:)
+      File.open("#{root}.lock", "a") do |lock|
+        lock.flock(File::LOCK_EX)
+        next if Toolchain.openssl?(root)
+
+        FileUtils.rm_f(File.join(root, "build", ".probe.mk")) # where its Makefile remembers that there were none
+        run_step(["make", "-j#{build_jobs}"], chdir: root, env: child_env(env))
+      end
+      Toolchain.openssl?(root) ? out.puts("setup: added OpenSSL to it") : note_openssl(root, out)
+    end
+
+    def self.note_openssl(root, out)
+      out.puts "setup: #{Toolchain::NO_OPENSSL}. #{Toolchain::OPENSSL_REMEDY}" unless Toolchain.openssl?(root)
     end
 
     def self.child_env(env) = GIT_ENV.merge(env.to_h, "GIT_TERMINAL_PROMPT" => "0")

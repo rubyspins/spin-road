@@ -64,7 +64,7 @@ class Road
     def initialize(dir, env)
       @dir = dir
       @env = env
-      made = [ruby, road, *gems, spinel, c_compiler, git, sqlite, argon2id, middleware, frontend].compact
+      made = [ruby, road, *gems, spinel, openssl, c_compiler, git, sqlite, argon2id, middleware, frontend].compact
       @checks = made + self.class.provided(dir, env, skip: made.map(&:id))
       @failed = @checks.count { |check| check.status == :failure }
     end
@@ -108,6 +108,14 @@ class Road
     def spinel
       toolchain = Toolchain.resolve(env: @env)
       check("spinel.compiler", "Spinel", toolchain.ok?, toolchain.detail)
+    end
+
+    # Only a warning: apps without accounts don't need it.
+    def openssl
+      root = Toolchain.resolve(env: @env).root
+      return if root.nil? || Toolchain.openssl?(root)
+
+      Check.new("spinel.openssl", :warning, "OpenSSL", Toolchain::NO_OPENSSL, Toolchain::OPENSSL_REMEDY)
     end
 
     def c_compiler

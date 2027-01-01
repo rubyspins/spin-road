@@ -127,7 +127,7 @@ road test passes: exit 0, nothing changed
   ruby:   comments_test: all checks pass
   ruby:   notes_test: all checks pass
   ruby:   people_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 broken generated assertion: exit 1, nothing changed
   ruby:   app_test: all checks pass
   ruby:   articles_test: 1 checks failed
@@ -135,7 +135,7 @@ broken generated assertion: exit 1, nothing changed
   ruby:   comments_test: all checks pass
   ruby:   notes_test: all checks pass
   ruby:   people_test: all checks pass
-  native: skipped (no Spinel compiler: run road test without --offline, or road setup)
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)
 unwritable routes dir rolls back: exit 1, nothing changed
   road: could not write resource (Permission denied @ rb_sysopen - routes/boxes.rb); nothing changed. Check file permissions, then run this again
 unsupported app.rb: exit 1, nothing changed
