@@ -283,7 +283,9 @@ bundle exec road test
 Runs the app's `bin/check`: every test on Ruby, then the build and the same tests natively. The first run installs the
 compiler. `--offline` skips that and tests on Ruby only while there is no compiler. With a frontend, its checks run first.
 
-Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`.
+Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`. Ruby runs with
+`--enable-frozen-string-literal`, as it does for `road server`, `road db` and `road verify`, because Spinel freezes literals
+too. An option in your own `RUBYOPT` wins.
 
 ## road verify
 

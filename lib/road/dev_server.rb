@@ -6,6 +6,7 @@
 require "rbconfig"
 require "socket"
 require "stringio"
+require_relative "frozen_literals"
 require_relative "views_command"
 require_relative "i18n_command"
 require_relative "frontend"
@@ -371,13 +372,13 @@ class Road
       err = @err.respond_to?(:fileno) && @err.fileno ? @err : File::NULL
       gemfile = File.join(@dir, "Gemfile")
       if File.file?(gemfile)
-        env = DevServer.project_bundle_env(@dir)
+        env = FrozenLiterals.env(DevServer.project_bundle_env(@dir))
         env["BIND"] = @backend_host
         env["PORT"] = @backend_port.to_s
         env["WORKERS"] = "1"
         @child_pid = Process.spawn(env, *cmd, chdir: @dir, out:, err:, pgroup: true, unsetenv_others: true)
       else
-        env = { "BIND" => @backend_host, "PORT" => @backend_port.to_s, "WORKERS" => "1" }
+        env = { "BIND" => @backend_host, "PORT" => @backend_port.to_s, "WORKERS" => "1" }.merge(FrozenLiterals.env(ENV.to_h.slice("RUBYOPT")))
         @child_pid = Process.spawn(env, *cmd, chdir: @dir, out:, err:, pgroup: true)
       end
     end

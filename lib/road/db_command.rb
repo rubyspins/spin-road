@@ -3,6 +3,7 @@
 # road db seed runs db/seeds.rb the same way, in development only. CRuby only, never
 # required by an app. road spin-up shares Road::DbCommand.migrate.
 require "rbconfig"
+require_relative "frozen_literals"
 require_relative "model_command"
 
 class Road
@@ -86,7 +87,7 @@ class Road
       # RUBYOPT for its own Gemfile): the environment from before any bundle, plus the app's
       # Gemfile. Everything else, the database variable included, passes through.
       env = defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h
-      env = env.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"))
+      env = FrozenLiterals.env(env.merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile")))
       # An argument array (no shell).
       pid = Process.spawn(env, RbConfig.ruby, "-rbundler/setup", *command, chdir: dir, unsetenv_others: true)
       begin

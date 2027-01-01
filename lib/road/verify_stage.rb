@@ -1,5 +1,7 @@
 # What road verify says about a stage, and how it runs a command for one. CRuby only, never
 # required by an app.
+require_relative "frozen_literals"
+
 class Road
   module Verify
     # skipped does not apply to this app, or was not asked for. not_run was needed.
@@ -58,8 +60,9 @@ class Road
       # env is added to each command's environment, and a nil in it takes a variable away.
       def initialize(dir, env, log:, timeout:)
         @dir = dir
-        @env = (defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h).merge("BUNDLE_GEMFILE" => File.join(dir, "Gemfile"),
-          "ROAD_OFFLINE" => "1").merge(env)
+        @env = FrozenLiterals.env(defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h).merge(
+          "BUNDLE_GEMFILE" => File.join(dir, "Gemfile"), "ROAD_OFFLINE" => "1"
+        ).merge(env)
         @log = log
         @timeout = timeout
       end
