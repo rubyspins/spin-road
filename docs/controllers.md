@@ -127,4 +127,6 @@ another, and `layout: false` leaves the layout out. Partials take what they need
 ## What it costs
 
 On an M-series Mac, a route with a controller takes 1 to 3 microseconds more than one with a block, and the native program is 1 MB larger.
+It also takes longer to build: the [recipes](recipes-controllers.md) in 58 seconds, and with blocks in 28. If a slow machine needs more than
+the usual 180, set `ROAD_BUILD_TIMEOUT`.
 An app that doesn't require `road/controllers` pays nothing.

@@ -66,6 +66,9 @@ REV = Road::SPINEL # lib/road/version.rb
 EDGE_BRANCH = "master"
 EDGE_BUILD_SECONDS = 1200
 COMPILE_SECONDS = 30
+# Times the usual limit. Controllers call actions by name, for which Spinel compiles all of
+# Enumerator, and this probe has seven controllers on top of a database.
+SLOW_COMPILES = { "road-api_recipes_controllers" => 3 }.freeze
 DIAGNOSTIC_WORDS = %w[error cannot unsupported refusal].freeze
 
 def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -137,7 +140,7 @@ def compile_probe(source, name, flags = ["--strict-require", "-I", ROOT / "lib",
   # Spinel befde675d and 60.1s at a4164a094, and passed 90s on slow runners at 1a2e31e8d,
   # so hosted Linux gets 150s. Keep the runtime deadline unchanged.
   hosted_linux = ENV["GITHUB_ACTIONS"] == "true" && ENV["RUNNER_OS"] == "Linux"
-  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 150 : COMPILE_SECONDS })
+  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 150 : COMPILE_SECONDS }) * SLOW_COMPILES.fetch(name, 1)
   [binary, run(args, OUT / "#{name}.build.log", seconds)]
 end
 
