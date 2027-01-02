@@ -29,6 +29,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - The native server keeps to `SHUTDOWN_TIMEOUT` while it writes a large chunk of a stream to a slow client. It used to finish the chunk first.
 - With `road/threads`, a stream cut off at `SHUTDOWN_TIMEOUT` runs its `ensure` blocks before the worker exits, which waits up to half a second for them.
+- With `WORKERS`, a burst of new connections is shared evenly on machines where a short sleep lasts far longer than asked, as on some virtual machines. One worker could take over half of them.
 
 ## [0.20.2] - 2027-01-01
 

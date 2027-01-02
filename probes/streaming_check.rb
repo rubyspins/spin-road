@@ -4,6 +4,8 @@ require "socket"
 require "stringio"
 require "timeout"
 
+SLOW_RATE = 1_500_000.0 # bytes a second the slow client reads: 4 MB outlast WRITE_TIMEOUT six times
+
 def free_port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
 
 def wait_for(port)
@@ -237,16 +239,19 @@ begin
 
     # The slow client never stops reading, but Linux may not call the server's socket writable
     # for longer than WRITE_TIMEOUT (it waits for about a third of the send buffer). Road must
-    # not close it, in a stream or in a response the event loop sends.
+    # not close it, in a stream or in a response the event loop sends. The client keeps to a
+    # rate, not to a nap per read: where a timer is coarse, a nap of 1 ms takes 15.
     read_slowly = lambda do |path|
       slow = Socket.new(:INET, :STREAM)
       slow.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096)
       slow.connect(Socket.sockaddr_in(port, "127.0.0.1"))
       slow.write("GET #{path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
       raw = +"".b
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
         raw << slow.readpartial(8192)
-        sleep 0.001
+        early = started + (raw.bytesize / SLOW_RATE) - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        sleep early if early > 0
       rescue EOFError
         break
       end
