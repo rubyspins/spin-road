@@ -57,6 +57,8 @@ class Road
 
     # Runs commands without a shell, in the app's own bundle and with nothing to read.
     class Runner
+      GRACE = 2 # seconds that a stopped command has to clean up
+
       # env is added to each command's environment, and a nil in it takes a variable away.
       def initialize(dir, env, log:, timeout:)
         @dir = dir
@@ -87,11 +89,31 @@ class Road
         stop(pid)
       end
 
-      # What a command started ends with it, also after Ctrl-C.
+      # What a command started ends with it, also after Ctrl-C. road-build runs the compiler in a
+      # group of its own, and ends it when it gets a TERM.
       def stop(pid)
-        Process.kill("KILL", -pid)
-        Process.wait(pid)
-      rescue Errno::ESRCH, Errno::ECHILD, Errno::EPERM
+        deadline = now + GRACE
+        alive = signal("TERM", pid)
+        while alive && now < deadline
+          sleep 0.05
+          reap(pid)
+          alive = signal(0, pid)
+        end
+        signal("KILL", pid)
+        reap(pid, 0)
+      end
+
+      # Is anything left in the group?
+      def signal(name, pid)
+        Process.kill(name, -pid)
+        true
+      rescue Errno::ESRCH, Errno::EPERM
+        false
+      end
+
+      def reap(pid, flags = Process::WNOHANG)
+        Process.wait(pid, flags)
+      rescue Errno::ECHILD
         nil
       end
 

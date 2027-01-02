@@ -27,6 +27,13 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `Road::SPINEL` moves from `05ddecd760` to `e84d31d25e`. Among its fixes: a `send` with a computed name calls the object's own method, not one with the same name outside any class.
 - Road needs Spinoff 0.17.4, whose models take a controller's params as they are. Run `bundle update spin-off`.
 
+## [0.21.1] - 2027-01-02
+
+### Fixed
+
+- `road verify` gives native builds the time of its stage, 1800 seconds or `--timeout`. Each build still stopped after 180 seconds, so a slow machine failed whatever `--timeout` said. `ROAD_BUILD_TIMEOUT` still sets a limit for each build.
+- A stage that `road verify` stops no longer leaves the compiler running.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added
@@ -792,7 +799,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.21.1...HEAD
+[0.21.1]: https://github.com/rubyspins/spin-road/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/rubyspins/spin-road/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/rubyspins/spin-road/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/rubyspins/spin-road/compare/v0.20.0...v0.20.1
