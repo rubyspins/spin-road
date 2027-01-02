@@ -4,6 +4,8 @@ require_relative "../../lib/road"
 require_relative "../../lib/road/controllers"
 require_relative "support"
 
+$stdout.sync = true # the warnings of a 500 stay in their place
+
 class Author
   def initialize(name) = @name = name
   def to_api = { name: @name, secret: nil }
