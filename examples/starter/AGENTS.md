@@ -5,11 +5,11 @@
 A Road service on one SQLite database, through Spinoff. The same files run on CRuby and compile into one
 native executable with Spinel.
 
-**Start from `$(bundle show spin-road)/docs/recipes.md`:** working code, enough for most changes
-(`recipes-controllers.md` if the app has `controllers/`). For a small change read only
-its section, as in `sed -n '/^## Indexes/,/^## /p' FILE`. For a feature read the page. The other guides are long: open one only
-for what that page lacks, and only the section you need (`grep -n '^#' FILE`). Road's are in the same folder and Spinoff's, for the
-database, in `$(bundle show spin-off)/docs/`. Don't search the source or guess an API.
+**Start from `$(bundle show spin-road)/docs/recipes.md`:** working code, enough for most changes (`recipes-controllers.md` if
+the app has `controllers/`). For a small change read only its section, as in `sed -n '/^## Indexes/,/^## /p' FILE`. For a
+feature read the page. The other guides are long: open one only for what that page lacks, and only the section you need
+(`grep -n '^#' FILE`). Road's are in the same folder and Spinoff's, for the database, in `$(bundle show spin-off)/docs/`. Don't
+search the source or guess an API.
 
 | To | Run or read |
 | --- | --- |

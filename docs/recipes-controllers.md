@@ -58,8 +58,9 @@ index allows any number of NULLs, so old rows can keep them. `t.primary_key :id`
 
 ## Routes
 
+In the class in `app.rb`. Every controller is required above it.
+
 ```ruby
-# app.rb, in the class. Every controller is required above it.
 on "/authors/:author_id(int)" do
   resources :books, only: %i[index create]
   post "/import", to: "book_files#import", max_body: 1024 * 1024
@@ -202,7 +203,8 @@ class ListsController < ApplicationController
   end
 end
 
-class ListReadersController < ListsController # signed in here too
+# Under ListsController, so that it asks for a reader too.
+class ListReadersController < ListsController
   before_action :set_list
   rescue_from Spinoff::ForeignKeyConstraintViolation, with: :no_such_reader
 
@@ -223,9 +225,7 @@ class ListReadersController < ListsController # signed in here too
 
   private
 
-  def set_list
-    @list = Lists.find(params[:list_id])
-  end
+  def set_list = @list = Lists.find(params[:list_id])
 
   def no_such_reader(_error) = not_found
 end
@@ -241,14 +241,9 @@ Add `gem "csv"` to the `Gemfile` and `require "csv"`. It works natively too.
 ```ruby
 class BookFilesController < ApplicationController
   def import
-    text = Road.body.dup.force_encoding(Encoding::UTF_8).delete_prefix("\uFEFF")
-    return unreadable unless text.valid_encoding?
+    titles = titles_in(Road.body)
+    return unreadable if titles.nil?
 
-    rows = CSV.parse(text) # every cell is a String, or nil when empty
-    title_at = rows.empty? ? nil : rows[0].index("title")
-    return unreadable if title_at.nil?
-
-    titles = rows.drop(1).map { |row| row[title_at].to_s.strip }
     Library.db.transaction(immediate: true) do
       titles.each { |title| Books.table.insert(author_id: params[:author_id], title:, shelf_id: 1) }
     end
@@ -270,6 +265,14 @@ class BookFilesController < ApplicationController
   end
 
   private
+
+  # Every cell is a String, or nil when empty.
+  def titles_in(body)
+    text = body.dup.force_encoding(Encoding::UTF_8).delete_prefix("\uFEFF")
+    rows = text.valid_encoding? ? CSV.parse(text) : []
+    title_at = rows.empty? ? nil : rows[0].index("title")
+    rows.drop(1).map { |row| row[title_at].to_s.strip } if title_at
+  end
 
   def unreadable = render(json: { error: "unreadable" }, status: :unprocessable_entity)
 end
