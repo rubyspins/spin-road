@@ -1,4 +1,4 @@
-schema 2
+schema 5
 created: 201 "{\"id\":1,\"title\":\"Bl\xC3\xA5, ja\",\"copies\":1}"
 the same bytes: true
 taken: 409 "{\"error\":\"title_taken\"}"
@@ -25,3 +25,25 @@ export: 200 "title,author,copies\n\"Bl\xC3\xA5, ja\",\xC3\x85sa,0\nZoo,\xC3\x85s
 text/csv; charset=utf-8
 deleted: 204 ""
 gone: 404 "{\"error\":\"not_found\"}"
+signed out: 401 "{\"error\":\"sign_in\"}"
+signed out, one list: 401 "{\"error\":\"sign_in\"}"
+sign in: 204
+sign in: 204
+new list: 201 "{\"id\":1}"
+her lists: 200 "{\"lists\":[{\"id\":1,\"name\":\"Summer\"}]}"
+not his: 200 "{\"lists\":[]}"
+someone else's list: 404 "{\"error\":\"not_found\"}"
+no such list: 404 "{\"error\":\"not_found\"}"
+he can't add himself: 404 "{\"error\":\"not_found\"}"
+nor remove her: 404 "{\"error\":\"not_found\"}"
+the last reader: 409 "{\"error\":\"last_reader\"}"
+add: 204 ""
+add again: 204 ""
+add nobody: 404 "{\"error\":\"not_found\"}"
+readers: 200 "{\"readers\":[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"name\":\"Bo\"}]}"
+not in it: 404 "{\"error\":\"not_found\"}"
+remove: 204 ""
+gone from hers: 200 "{\"lists\":[]}"
+ok: old books are on the first shelf
+one unsold book for each isbn
+ok: an id is not given out again

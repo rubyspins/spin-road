@@ -1,54 +1,59 @@
-# The code of docs/recipes.md. probes/tools/agent_guide.rb checks that the page shows this code.
-require_relative "../../lib/road"
-require_relative "../../lib/road/testing"
-require "spinoff"
-require "csv"
-
-# recipe: migrations
-Spinoff.migration(1) do |schema|
-  schema.create_table(:authors) do |t|
-    t.primary_key :id
-    t.string :name, null: false
-  end
-  schema.create_table(:books) do |t|
-    t.primary_key :id
-    t.foreign_key :author_id, :authors, null: false
-    t.string :title, null: false
-    t.integer :copies, null: false, default: 0
-  end
-  schema.add_index :books, %i[author_id title], unique: true
-end
-
-# The next change is a new file. Rows that are already there get a value too.
-Spinoff.migration(2) do |schema|
-  schema.add_column :books, :shelf, :string
-  schema.run "UPDATE books SET shelf = 'A'"
-  schema.set_column_not_null :books, :shelf
-end
-# end
-
-module Library
-  @db = nil
-  def self.db = @db ||= Spinoff.sqlite(":memory:", foreign_keys: true)
-end
-
-# recipe: helpers
-module Books
-  def self.table = Library.db[:books]
-
-  def self.json(row) = { id: row["id"], title: row["title"], copies: row["copies"] }
-
-  # What is wrong with the input, by field. Empty when nothing is.
-  def self.errors(title, copies)
-    fields = {}
-    fields[:title] = "is required" if title.empty?
-    fields[:copies] = "must be a whole number, 0 or more" unless copies.is_a?(Integer) && copies >= 0
-    fields
-  end
-end
-# end
+# The routes of docs/recipes.md. probes/tools/agent_guide.rb checks that the page shows this code.
+require_relative "../fixtures/recipes/library"
 
 class LibraryApp < Road
+  sessions secret: "0123456789abcdef" * 4
+
+  post "/sign-in/:id(int)" do |id|
+    session["reader_id"] = id.to_s
+    status 204
+  end
+
+  post "/lists" do
+    id = Library.db.transaction do
+      list_id = Library.db[:lists].insert(name: json_body["name"].to_s)
+      Library.db[:list_readers].insert(list_id:, reader_id: Lists.reader_id)
+      list_id
+    end
+    status 201
+    { id: }
+  end
+
+  get "/lists/:list_id(int)/readers" do |list_id|
+    Lists.find(list_id)
+    { readers: Lists.readers(list_id).join(:readers, id: :reader_id).order(readers: :id).select(readers: %i[id name]).all }
+  end
+
+  # recipe: lists
+  before "/lists" do
+    halt 401, { error: "sign_in" } if Lists.reader_id.nil?
+  end
+
+  get "/lists" do
+    { lists: Lists.mine.order(:name, :id).all }
+  end
+
+  on "/lists/:list_id(int)/readers" do
+    put ":id(int)" do |list_id, id|
+      Lists.find(list_id)
+      Library.db[:list_readers].insert_conflict.insert(list_id:, reader_id: id) # nil when already there
+      status 204
+    rescue Spinoff::ForeignKeyConstraintViolation
+      halt 404, { error: "not_found" }
+    end
+
+    delete ":id(int)" do |list_id, id|
+      Library.db.transaction(immediate: true) do
+        Lists.find(list_id)
+        halt 404, { error: "not_found" } if Lists.readers(list_id).where(reader_id: id).empty?
+        halt 409, { error: "last_reader" } if Lists.readers(list_id).count == 1
+        Lists.readers(list_id).where(reader_id: id).delete
+      end
+      status 204
+    end
+  end
+  # end
+
   # recipe: routes
   on "/authors/:author_id(int)/books" do
     get do |author_id|
@@ -65,7 +70,7 @@ class LibraryApp < Road
       fields = Books.errors(title, copies)
       halt 422, { error: "invalid", fields: } unless fields.empty?
       halt 404, { error: "not_found" } if Library.db[:authors].where(id: author_id).empty?
-      id = Books.table.insert(author_id:, title:, copies:, shelf: "A")
+      id = Books.table.insert(author_id:, title:, copies:, shelf_id: 1)
       status 201
       { id:, title:, copies: }
     rescue Spinoff::UniqueConstraintViolation
@@ -102,7 +107,7 @@ class LibraryApp < Road
     halt 422, { error: "unreadable" } if title_at.nil?
     titles = rows.drop(1).map { |row| row[title_at].to_s.strip }
     Library.db.transaction(immediate: true) do
-      titles.each { |title| Books.table.insert(author_id:, title:, shelf: "A") }
+      titles.each { |title| Books.table.insert(author_id:, title:, shelf_id: 1) }
     end
     status 201
     { imported: titles.size }
@@ -126,42 +131,4 @@ class LibraryApp < Road
   # end
 end
 
-def show(label, res) = puts("#{label}: #{res.status} #{res.body.inspect}")
-
-puts "schema #{Spinoff::Migrator.run(Library.db, Spinoff.migrations)}"
-Library.db[:authors].insert(name: "Åsa")
-
-# recipe: test
-client = Road::Testing::Client.new(LibraryApp)
-json = { "content-type" => "application/json" }
-made = client.request("POST", "/authors/1/books", headers: json, body: '{"title":"Blå, ja","copies":1}')
-# end
-show "created", made
-puts "the same bytes: #{made.body == '{"id":1,"title":"Blå, ja","copies":1}'.b}"
-post = ->(path, body = "") { client.request("POST", path, headers: json, body:) }
-show "taken", post.call("/authors/1/books", '{"title":"Blå, ja"}')
-show "another author's", post.call("/authors/9/books", '{"title":"X"}')
-show "wrong", post.call("/authors/1/books", '{"title":" ","copies":-1}')
-show "not an object", post.call("/authors/1/books", "[1]")
-show "malformed", post.call("/authors/1/books", "{")
-show "no body", post.call("/authors/1/books")
-show "another content type", client.request("POST", "/authors/1/books", headers: { "content-type" => "text/plain" }, body: "[]")
-show "lend", post.call("/books/1/loans")
-show "none left", post.call("/books/1/loans")
-show "no such book", post.call("/books/9/loans")
-show "after halts in transactions", post.call("/authors/1/books", '{"title":"Zoo","copies":2}')
-show "import", post.call("/authors/1/import", "\xEF\xBB\xBFcopies,title\r\n,\"One, two\"\r\n3,Three\r\n")
-show "import, one taken", post.call("/authors/1/import", "title\nNew\nZoo\n")
-show "no title column", post.call("/authors/1/import", "name\nX\n")
-show "empty file", post.call("/authors/1/import", "")
-show "open quote", post.call("/authors/1/import", "title\n\"X\n")
-show "not UTF-8", post.call("/authors/1/import", "title\n\xFF\n")
-show "list", client.get("/authors/1/books")
-show "available", client.get("/authors/1/books?available=1")
-some = Books.table.where(id: [1, 3]).order(:id)
-puts "queries: #{some.pluck(:id)} #{some.get(:title)} #{Books.table.where("title LIKE ?", "Z%").count} #{Books.table.where(copies: 1..).any?}"
-csv = client.get("/books.csv")
-show "export", csv
-puts csv.header("content-type")
-show "deleted", client.request("DELETE", "/books/1")
-show "gone", client.request("DELETE", "/books/1")
+require_relative "../fixtures/recipes/requests"
