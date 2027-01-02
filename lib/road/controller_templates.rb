@@ -22,6 +22,18 @@ class Road
       RUBY
     end
 
+    # Names whose instance variable a controller, or a generated one with pages, has another use for.
+    TAKEN = %w[endpoint params path_values performed].freeze
+    TAKEN_BY_PAGES = %w[form title].freeze
+
+    # Why the record cannot have this name, or nil.
+    def self.problem(plural, html:)
+      record = Controllers::Names.singular(plural)
+      return unless TAKEN.include?(record) || (html && TAKEN_BY_PAGES.include?(record))
+
+      "a controller uses @#{record} itself: choose another name than #{record}"
+    end
+
     # The lines of app.rb for the resource. A form can only send GET and POST.
     def self.app_lines(plural, access)
       guards = []

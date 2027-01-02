@@ -136,6 +136,7 @@ class Road
         end
       end
       fields, problem = ResourceField.parse_all(positional)
+      problem ||= ControllerTemplates.problem(plural || pluralize(name), html:) if controller
       if problem
         err.puts "road: #{problem}"
         return 2

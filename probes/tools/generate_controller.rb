@@ -32,6 +32,7 @@ Dir.mktmpdir do |base|
   File.write("#{app}/Gemfile", "gem \"spin-road\", path: #{ROOT.inspect}\ngem \"spin-off\", path: #{SPINOFF.inspect}\ngem \"sqlite3\"\n")
 
   run_road app, "access without accounts", "generate", "resource", "book", "title:string", "--controller", "--access", "owner"
+  run_road app, "a name that the pages use", "generate", "resource", "form", "title:string", "--controller", "--html"
   run_road app, "dry run", "generate", "resource", "book", "title:string", "pages:integer:optional", "--controller", "--dry-run"
   run_road app, "create", "generate", "resource", "book", "title:string", "pages:integer:optional", "--controller"
   %w[controllers/application_controller.rb controllers/books_controller.rb models/book.rb].each { |path| print_file(app, path) }
@@ -49,7 +50,7 @@ Dir.mktmpdir do |base|
   run_road app, "shared records", "generate", "resource", "plan", "title:string", "--controller", "--access", "signed-in"
   %w[controllers/notes_controller.rb views/notes/index.erb views/notes/show.erb views/notes/new.erb views/notes/edit.erb
      views/layouts/application.erb controllers/memos_controller.rb].each { |path| print_file(app, path) }
-  puts File.read("#{app}/app.rb")[/^  mount "\/session".*?(?=^  not_found)/m]
+  puts File.read("#{app}/app.rb")[%r{^  mount "/session".*?(?=^  not_found)}m]
   run_road app, "routes", "routes"
   run_road app, "migrate", "db", "migrate"
   run_road app, "test", "test"
