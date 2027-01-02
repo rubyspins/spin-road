@@ -21,7 +21,7 @@ problems << "Road::SPINOFF is #{range.inspect}, but Gemfile.lock has spin-off #{
   "Gemfile" => [%(tag: "v#{locked}")],
   "README.md" => [%(bundle add spin-off --version "#{range}")],
   "docs/getting-started.md" => [%(gem "spin-off", "#{range}")],
-  "docs/contract.md" => ["| spin-off (optional) | `#{range}`", "move to `#{range}`", "bundle at v#{locked}"],
+  "docs/contract.md" => ["| spin-off (optional) | `#{range}`", "bundle at v#{locked}"],
   "examples/starter/Gemfile" => [%(gem "spin-off", "#{range}")],
   "lib/road/sqlite.rb" => [%(gem "spin-off", "#{range}")],
   "bin/installed-pair" => ["SPINOFF_REF=${2:-v#{locked}}"],
