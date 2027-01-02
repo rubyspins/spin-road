@@ -49,7 +49,7 @@ spin is too slow: exit 1
   compiler: not run
 spin and spinel are too slow together: exit 1
   spin flags in app offline= allow= input=0
-  road-build: spinel exceeded the 3-second budget on <tmp>/app/server.rb; <tmp>/app/build/app is unchanged. A first build on a small host can take minutes: retry with a larger budget, for example --timeout 180
+  road-build: spinel exceeded the 3-second budget on <tmp>/app/server.rb; <tmp>/app/build/app is unchanged. A first build on a small host can take minutes: retry with a larger budget, for example --timeout 180, or ROAD_BUILD_TIMEOUT=180 before a command that builds, such as road test
   compiler: --strict-require -I <road>/lib --rbs <road>/sig -I /pkgs/bcrypt --rbs /my app --link /cache/bcrypt.o <tmp>/app/server.rb -o <tmp>/app/build/app.new
 flags with an unquoted space: exit 1
   spin flags in app offline= allow= input=0
