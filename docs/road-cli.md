@@ -262,7 +262,7 @@ GET     /books/:id(int)  book   app.rb:24
 ```
 
 Lists every route in `app.rb`: its method, its path, the name it got from [`as:`](routing.md#optional-segments-and-named-routes), and
-the file and line of its block. A route that a gem adds has no place to show.
+the file and line of its block. For a controller's action it shows `books#index` and the line of the method. A route that a gem adds has no place to show.
 Routes of mounted apps are included. It loads the file but starts no server.
 
 - `road routes other_app.rb` reads another file.

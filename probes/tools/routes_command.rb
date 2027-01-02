@@ -78,6 +78,30 @@ Dir.mktmpdir do |dir|
     routes "an entry that exits", "exits.rb"
     File.write("raises.rb", "raise 'no database here'\n")
     routes "an entry that raises", "raises.rb"
+
+    Dir.mkdir("controllers")
+    File.write("controllers/books_controller.rb", <<~RUBY)
+      class BooksController < Road::Controller
+        def index = nil
+
+        def update = nil
+      end
+    RUBY
+    File.write("controllers.rb", <<~RUBY)
+      require_relative "controllers/books_controller"
+      class RoutesProbeBooks < Road
+        resources :books, only: %i[index update]
+      end
+
+      class RoutesProbeLibrary < Road
+        get("/", as: :home) { text "home" }
+        get "/latest", to: "books#index", as: :latest
+        mount "/library", RoutesProbeBooks
+      end
+    RUBY
+    require_relative "../../lib/road/controllers"
+    routes "controllers", "controllers.rb"
+    routes "controllers, json", "--json", "--app", "RoutesProbeBooks", "controllers.rb"
     File.write("requires.rb", "require 'routes_probe_missing_gem'\n")
     routes "an entry with a missing gem", "requires.rb"
   end

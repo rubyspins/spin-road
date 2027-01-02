@@ -28,6 +28,11 @@ class Road
       "show" => ["GET", "/:id"], "update" => ["PATCH", "/:id"], "destroy" => ["DELETE", "/:id"]
     }.freeze
 
+    # Each route's block and the endpoint it runs: for road routes, on CRuby.
+    BLOCKS = {}.compare_by_identity
+
+    def self.endpoint_of(block) = BLOCKS[block]
+
     # One action of one controller: what a route runs.
     class Endpoint
       attr_reader :controller, :action, :label
@@ -43,10 +48,12 @@ class Road
       # The route's block. An action's own value is not an answer, as in Rails.
       def to_proc
         endpoint = self
-        proc do |*_values|
+        block = proc do |*_values|
           endpoint.run
           nil
         end
+        BLOCKS[block] = self unless RUBY_ENGINE == "spinel"
+        block
       end
 
       def run = @controller.new.process(@action)
