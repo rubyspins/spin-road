@@ -23,6 +23,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - **Upgrading:** once the app uses this version, run `bundle exec road agents`. An `AGENTS.md` that you never changed is replaced, and in any other Road adds its part at the end.
 - `road server`, `road db`, `road verify` and `road test` start Ruby with `--enable-frozen-string-literal`, as Spinel compiles every app. Changing a string literal now raises `FrozenError` on Ruby too, not first in the native build. A new app's `bin/check` does the same.
+- The README of a new app is shorter and uses `road test` and `road build`, which install the compiler by themselves.
 - **Upgrading:** if the app or one of its gems changes a literal, build that string with `+"text"` or `String.new`. To go back while you fix it, set `RUBYOPT=--disable-frozen-string-literal`. In production on CRuby, set `RUBYOPT=--enable-frozen-string-literal` yourself: [Run it on CRuby](docs/getting-started.md#run-it-on-cruby).
 
 ### Fixed

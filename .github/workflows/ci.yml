@@ -1,4 +1,4 @@
-# Road's gates (docs/contract.md).
+# Road's gates (DEVELOPING.md).
 #
 # lint:   bin/lint, the shared rules of spin-lint.
 # ruby:   rbs -I sig validate, bin/docs-check and bin/probe --ruby-only on every

@@ -170,10 +170,3 @@ Subclasses can use `socket`, `subscriptions`, `deliver(identifier, message)`,
   payloads. Newlines in `channel` and CR/LF (or NUL in `id`) also raise `ArgumentError`.
 - **Event loop:** even with `road/threads` (`THREADS > 0`), WebSocket and SSE callbacks run on the worker's
   event loop, so keep them fast.
-
-## Probes
-
-`probes/events.rb`, `probes/events_check.rb`, `probes/rack/events.rb`, `probes/websocket.rb`,
-`probes/websocket_check.rb`, `probes/api/websocket_subprotocols.rb`, `probes/rack/websocket.rb`,
-`probes/broadcast.rb`, `probes/api/broadcast_hook.rb`, `probes/cable.rb`, `probes/cable_check.rb`,
-`probes/rack/cable.rb`.

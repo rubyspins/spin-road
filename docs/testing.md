@@ -70,8 +70,3 @@ supported: `log_requests { clock }`, `request_ids { next_id }`, `rate_limits(clo
   `stream` responses, `events` streams, and `101` protocol upgrades (`websocket`, `cable`) raise
   `Road::Testing::UnsupportedResponse`. Test those against a running `Road::Server` or Rack server.
 - Header names or values containing CR or LF raise `ArgumentError`.
-
-## Probes
-
-See [the test client probe](../probes/api/test_client.rb) for query decoding, explicit cookies, `HEAD`, and
-method errors.
