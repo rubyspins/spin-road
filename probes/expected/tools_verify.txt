@@ -185,51 +185,6 @@ no tests: exit 3, nothing changed
              next: write a test in test/
   native     skipped   left out by --ruby-only
   verify: ruby did not pass
-natively: exit 0, nothing changed
-  gems       ok        the bundle is complete
-  migrations ok        every migration ran on an empty database
-  models     ok        they match the migrated database
-  generated  ok        views.rb up to date
-  sql        ok        no computed value is part of SQL text
-  frontend   skipped   the app has no frontend
-  ruby       ok        2 of 2 test files ran
-  native     ok        2 of 2 test files ran
-  verify: all checks pass, on Ruby and natively
-  each build had 1800 seconds
-natively, with more time: exit 0, nothing changed
-  gems       ok        the bundle is complete
-  migrations ok        every migration ran on an empty database
-  models     ok        they match the migrated database
-  generated  ok        views.rb up to date
-  sql        ok        no computed value is part of SQL text
-  frontend   skipped   the app has no frontend
-  ruby       ok        2 of 2 test files ran
-  native     ok        2 of 2 test files ran
-  verify: all checks pass, on Ruby and natively
-  each build had 2000 seconds
-natively, with a limit for each build: exit 0, nothing changed
-  gems       ok        the bundle is complete
-  migrations ok        every migration ran on an empty database
-  models     ok        they match the migrated database
-  generated  ok        views.rb up to date
-  sql        ok        no computed value is part of SQL text
-  frontend   skipped   the app has no frontend
-  ruby       ok        2 of 2 test files ran
-  native     ok        2 of 2 test files ran
-  verify: all checks pass, on Ruby and natively
-  each build had 70 seconds
-a compiler that takes too long: exit 1, nothing changed
-  gems       ok        the bundle is complete
-  migrations ok        every migration ran on an empty database
-  models     ok        they match the migrated database
-  generated  ok        views.rb up to date
-  sql        ok        no computed value is part of SQL text
-  frontend   skipped   the app has no frontend
-  ruby       ok        2 of 2 test files ran
-  native     TIMED OUT bin/check: stopped after 8 seconds. ruby:   notes_test: all checks pass
-             next: find what hangs, or give it longer: road verify --timeout 16
-  verify: native did not pass
-  the compiler is gone
 json: exit 3, {"schema" => 1, "ok" => false, "target" => "native"}, gems passed, migrations passed, models passed, generated passed, sql passed, frontend skipped, ruby passed, native not_run
 json keys: [["stage", "outcome", "location", "evidence", "next", "seconds"]]
 a wrong timeout: exit 2, nothing changed

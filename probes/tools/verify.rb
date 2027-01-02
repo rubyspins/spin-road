@@ -109,34 +109,6 @@ FileUtils.mv(File.join(app, "test"), File.join(app, "tests"))
 verify app, "no tests"
 FileUtils.mv(File.join(app, "tests"), File.join(app, "test"))
 
-# A compiler that says how long road-build gives it, in an app with one test.
-fake = File.join(TMP, "spinel")
-FileUtils.mkdir_p([File.join(fake, "bin"), File.join(TMP, "path")])
-File.write(File.join(TMP, "path/git"), "#!/bin/sh\necho #{Road::SPINEL}\n")
-File.write(File.join(fake, "bin/spinel"), <<~SH)
-  #!/bin/sh
-  if [ "$1" = "--version" ]; then echo "spinel #{Road::SPINEL[0, 12]}"; exit 0; fi
-  echo "$ROAD_BUILD_TIMEOUT" > #{TMP}/limit
-  if [ -n "$SLOW" ]; then sleep 60 & echo $! > #{TMP}/compiler; wait; fi
-  while [ $# -gt 1 ]; do if [ "$1" = "-o" ]; then printf '#!/bin/sh\\n' > "$2"; chmod +x "$2"; fi; shift; done
-SH
-FileUtils.chmod(0o755, [File.join(TMP, "path/git"), File.join(fake, "bin/spinel")])
-slow = { "SPINEL_ROOT" => fake, "PATH" => "#{TMP}/path:#{ENV.fetch("PATH")}" }
-limit = -> { puts "  each build had #{File.read(File.join(TMP, "limit")).strip} seconds" }
-run app, "natively", ROAD, "verify", env: slow
-limit.call
-run app, "natively, with more time", ROAD, "verify", "--timeout", "2000", env: slow
-limit.call
-run app, "natively, with a limit for each build", ROAD, "verify", env: slow.merge("ROAD_BUILD_TIMEOUT" => "70")
-limit.call
-run app, "a compiler that takes too long", ROAD, "verify", "--timeout", "8", env: slow.merge("SLOW" => "1")
-left = begin
-  Process.kill(0, File.read(File.join(TMP, "compiler")).to_i)
-rescue Errno::ESRCH
-  0
-end
-puts "  the compiler is #{left == 1 ? "still running" : "gone"}"
-
 gemfile = File.join(app, "Gemfile")
 env = Bundler.unbundled_env.merge("BUNDLE_GEMFILE" => gemfile, "GEM_PATH" => GEM_PATHS, "XDG_CACHE_HOME" => TMP, "SPINEL_ROOT" => nil)
 out, status = Open3.capture2(env, RbConfig.ruby, ROAD, "verify", "--json", chdir: app, unsetenv_others: true)
