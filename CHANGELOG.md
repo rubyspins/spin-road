@@ -25,6 +25,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - `docs/recipes.md` has recipes for changing tables that have rows, partial and dropped indexes, many-to-many, lists that only their members see, and testing an upgrade. `AGENTS.md` names the section for each task: update yours with `bundle exec road agents`.
 - `Road::SPINEL` moves from `05ddecd760` to `e84d31d25e`. Among its fixes: a `send` with a computed name calls the object's own method, not one with the same name outside any class.
+- Road needs Spinoff 0.17.4, whose models take a controller's params as they are. Run `bundle update spin-off`.
 
 ## [0.21.0] - 2027-01-02
 

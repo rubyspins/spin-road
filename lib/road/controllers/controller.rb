@@ -29,8 +29,7 @@ class Road
     STATUS_CODES = STATUS_TEXT.to_h { |code, text| [text.downcase.delete("'").tr(" -", "__").to_sym, code] }
       .merge(unprocessable_entity: 422, payload_too_large: 413).freeze
 
-    # Spinel answers a send to self with a method of the same name from outside any class, so
-    # the receiver is named.
+    # Spinel takes a send of :load to self for Kernel's load, so the receiver is named.
     def self.call_on(controller, name, *args) = controller.send(name, *args)
 
     # Runs one action. The route has checked that it is a public method. Without an answer

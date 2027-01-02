@@ -66,12 +66,12 @@ class Road
           end
 
           def create
-            @#{record} = #{model}.new(#{record}_params.to_h)
+            @#{record} = #{model}.new(#{record}_params)
         #{"    @#{record}.account_id = Authentication.account.id\n" if access.owner?}    save_and_render :created
           end
 
           def update
-            @#{record}.set(#{record}_params.to_h)
+            @#{record}.set(#{record}_params)
             save_and_render :ok
           end
 

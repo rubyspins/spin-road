@@ -14,7 +14,7 @@ export LANG="${LANG:-en_US.UTF-8}"
 ROAD_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 GUIDE="$ROAD_ROOT/docs/getting-started.md"
 SPINOFF_SOURCE=${SPINOFF_SOURCE:-https://github.com/rubyspins/spinoff.git}
-SPINOFF_REF=${SPINOFF_REF:-v0.17.0}
+SPINOFF_REF=${SPINOFF_REF:-v0.17.4}
 : "${SPINEL_ROOT:?set SPINEL_ROOT to a Spinel checkout built at Road::SPINEL}"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/getting-started-check.XXXXXX")
 WORK=$(cd "$WORK" && pwd -P)

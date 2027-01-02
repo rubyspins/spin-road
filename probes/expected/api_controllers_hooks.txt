@@ -15,6 +15,8 @@ stopped by a status: HTTP/1.1 401 Unauthorized [x-frame-options: SAMEORIGIN | x-
 stopped by a redirect: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /login | content-length: 0] 
 one request: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] book 1
 and the next: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 6] book 2
+the names of outer methods: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] listing for ana
+and the handler: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 11] failed: bad
 a hook without a method: NoMethodController has no method nope, which before_action names
 only: a missing action: before_action :check names shwo, which NoActionController does not have
 skip except: a missing action: skip_before_action :first names qiuet, which SkipsNoActionController does not have

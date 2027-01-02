@@ -15,7 +15,7 @@ range = Road::SPINOFF
 locked = read.call("Gemfile.lock")[/^    spin-off \((\d+\.\d+\.\d+)\)$/, 1] or abort "Gemfile.lock has no spin-off release"
 
 problems = []
-expected = "~> #{locked[/\A\d+\.\d+/]}.0"
+expected = "~> #{locked}"
 problems << "Road::SPINOFF is #{range.inspect}, but Gemfile.lock has spin-off #{locked}: use #{expected.inspect}" if range != expected
 {
   "Gemfile" => [%(tag: "v#{locked}")],

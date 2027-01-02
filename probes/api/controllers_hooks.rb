@@ -118,6 +118,29 @@ class SkipsNoActionController < LogController
   skip_before_action :first, except: %i[index qiuet]
 end
 
+# Methods outside any class with the names of an action, a hook and a handler: the controller's own run.
+def listing = puts("the wrong listing")
+def guard = puts("the wrong guard")
+def failed(_error) = puts("the wrong failed")
+
+class SameNamesController < Road::Controller
+  before_action :guard
+  rescue_from ArgumentError, with: :failed
+  def listing = params["bad"] ? raise(ArgumentError, "bad") : render(plain: "listing for #{@reader}")
+
+  private
+
+  def guard = @reader = "ana"
+  def failed(error) = render(plain: "failed: #{error.message}", status: :bad_request)
+end
+
+class SameNames < Road
+  get "/listing", to: "same_names#listing"
+end
+
+show SameNames, "the names of outer methods", "GET", "/listing"
+show SameNames, "and the handler", "GET", "/listing?bad=1"
+
 class Refused < Road; end
 
 refused("a hook without a method") { Refused.get "/x", to: "no_method#index" }
