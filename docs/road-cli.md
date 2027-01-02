@@ -151,7 +151,10 @@ tests. With `--html` you also get pages and forms; without it, a JSON API. The l
   `created_at`, `updated_at` or the name of a model method as a field.
 - **`--filter title,year`** and **`--sort title,year`** let people narrow and order the list by those fields:
   [Filters and order](pagination.md#filters-and-order).
-- **Unknown fields** in a request get a 422, so nobody can set a column you didn't mean to offer.
+- **`--controller`** writes the JSON API as a [controller](controllers.md), in the style of Rails. It doesn't go with `--html`,
+  `--access`, `--filter` or `--sort` yet.
+- **Unknown fields** in a request get a 422, so nobody can set a column you didn't mean to offer. With
+  `--controller` they are left out, as in Rails.
 
 **The new routes are open to everyone** unless you say otherwise. In an app with [accounts](authentication.md), choose with
 `--access`:
@@ -262,7 +265,7 @@ GET     /books/:id(int)  book   app.rb:24
 ```
 
 Lists every route in `app.rb`: its method, its path, the name it got from [`as:`](routing.md#optional-segments-and-named-routes), and
-the file and line of its block. For a controller's action it shows `books#index` and the line of the method. A route that a gem adds has no place to show.
+the file and line of its block. For a [controller's](controllers.md) action it shows `books#index` and the line of the method. A route that a gem adds has no place to show.
 Routes of mounted apps are included. It loads the file but starts no server.
 
 - `road routes other_app.rb` reads another file.

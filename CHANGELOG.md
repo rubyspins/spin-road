@@ -10,6 +10,12 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Added
+
+- [Controllers](docs/controllers.md) in the style of Rails, with `require "road/controllers"`: `resources` and `to: "books#index"`, `before_action`, `params.expect`, `render`, `redirect_to`, `rescue_from`, and views that read `@book`. They go beside routes with blocks. A missing action or hook stops the app when it starts.
+- `road generate resource --controller` writes a JSON API as a controller.
+- `road routes` shows the controller and action of a route, as `action` in `--json`.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added

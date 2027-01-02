@@ -241,4 +241,41 @@ class Road
   def self.halt: (?Integer? status, ?untyped body) -> bot
   def self.not_found!: () -> bot
   def self.redirect: (String location, ?Integer status) -> bot
+
+  # road/controllers: Rails-style routes, and the class that controllers inherit from. The methods
+  # of an action are private.
+  def self.resources: (untyped name, ?only: untyped, ?except: untyped, ?path: untyped, ?controller: untyped) ?{ () -> untyped } -> void
+
+  class Controller
+    def self.before_action: (*untyped names, ?only: untyped, ?except: untyped) -> void
+    def self.after_action: (*untyped names, ?only: untyped, ?except: untyped) -> void
+    def self.skip_before_action: (*untyped names, ?only: untyped, ?except: untyped) -> void
+    def self.skip_after_action: (*untyped names, ?only: untyped, ?except: untyped) -> void
+    def self.rescue_from: (*untyped errors, ?with: untyped) -> void
+
+    private
+
+    def params: () -> Params
+    def request: () -> Request
+    def response: () -> Response
+    def render: (?untyped template, ?status: untyped, ?location: untyped, ?layout: untyped, **untyped content) -> nil
+    def head: (untyped status, ?location: untyped) -> nil
+    def redirect_to: (untyped target, ?status: untyped, ?allow_other_host: untyped) -> nil
+    def performed?: () -> bool
+  end
+
+  class Params
+    def []: (untyped name) -> untyped
+    def key?: (untyped name) -> bool
+    def keys: () -> Array[untyped]
+    def empty?: () -> bool
+    def fetch: (untyped name, ?untyped default) -> untyped
+    def dig: (untyped name, *untyped rest) -> untyped
+    def require: (untyped name) -> untyped
+    def permit: (*untyped filters, **untyped nested) -> Params
+    def expect: (*untyped names, **untyped nested) -> untyped
+    def permit!: () -> Params
+    def permitted?: () -> bool
+    def to_h: () -> Hash[untyped, untyped]
+  end
 end

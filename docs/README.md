@@ -11,6 +11,7 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 - [Recipes](recipes.md): one page of working code for routes, JSON, queries, transactions, migrations, CSV and tests
 - [Routing](routing.md): routes, `on`, `mount`, filters, errors, CORS, rate limits, and `on: :loop`
+- [Controllers](controllers.md): `resources`, `before_action`, `params.expect` and `render`, as in Rails
 - [Requests and responses](requests-and-responses.md): params, JSON, uploads, cookies, files, streaming, forms, and i18n
 - [Lists in pages](pagination.md): numbered pages, long feeds, and links that keep the search
 - [Time zones and text](time-and-text.md): local times, "3 hours ago", shortened and wrapped text
