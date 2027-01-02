@@ -36,9 +36,9 @@ class Road
           OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
           and changes nothing outside build/. Migrations run on a temporary database.
           --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
-          is for each stage (default: #{TIMEOUT}). Exits 0 when every stage that is needed
-          passed, 1 when one failed, 3 when none failed but one did not run, and 2 for wrong
-          arguments.
+          is for each stage, native builds included (default: #{TIMEOUT}). Exits 0 when every
+          stage that is needed passed, 1 when one failed, 3 when none failed but one did not
+          run, and 2 for wrong arguments.
       TEXT
     end
 
@@ -196,10 +196,13 @@ class Road
       return Stage.skipped("left out by --ruby-only") if @ruby_only
 
       toolchain = Toolchain.resolve(env: @env)
-      return Verify::Tests.new(@dir, @runner, "native").stage(spinel: toolchain.root) if toolchain.ok?
+      return Verify::Tests.new(@dir, @runner, "native").stage("SPINEL_ROOT" => toolchain.root, **build_limit) if toolchain.ok?
 
       Stage.not_run("Spinel: #{toolchain.detail}", "#{"unset SPINEL_ROOT, then run " if toolchain.source == :env}bundle exec road setup")
     end
+
+    # The stage has the time limit, so a slow build gets all of it, unless the variable is set.
+    def build_limit = @env["ROAD_BUILD_TIMEOUT"].to_s.empty? ? { "ROAD_BUILD_TIMEOUT" => @timeout.to_s } : {}
 
     def road(*) = @runner.run(RbConfig.ruby, "-rbundler/setup", ROAD, *)
 

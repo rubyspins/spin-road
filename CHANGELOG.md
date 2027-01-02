@@ -10,6 +10,11 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Fixed
+
+- `road verify` gives native builds the time of its stage, 1800 seconds or `--timeout`. Each build still stopped after 180 seconds, so a slow machine failed whatever `--timeout` said. `ROAD_BUILD_TIMEOUT` still sets a limit for each build.
+- A stage that `road verify` stops no longer leaves the compiler running.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added
