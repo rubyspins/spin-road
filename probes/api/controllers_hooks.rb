@@ -55,10 +55,27 @@ class SharedController < LogController
   def show = render(plain: @book)
 end
 
+# Hooks that answer without render or head.
+class OwnStatusController < LogController
+  before_action :refuse
+
+  private
+
+  def refuse = Road.status(401)
+end
+
+class OwnRedirectController < LogController
+  before_action :leave
+
+  private
+
+  def leave = Road.res.redirect("/login")
+end
+
 ACTIONS = %w[index show quiet].freeze
 
 class HooksApp < Road
-  %w[log child stops grandchild shared].each do |name|
+  %w[log child stops grandchild shared own_status own_redirect].each do |name|
     ACTIONS.each { |action| get "/#{name}/#{action}", to: "#{name}##{action}" }
   end
 end
@@ -71,6 +88,8 @@ end
   end
 end
 show HooksApp, "stopped", "GET", "/stops/index"
+show HooksApp, "stopped by a status", "GET", "/own_status/index"
+show HooksApp, "stopped by a redirect", "GET", "/own_redirect/index"
 show HooksApp, "one request", "GET", "/shared/show?id=1"
 show HooksApp, "and the next", "GET", "/shared/show?id=2"
 
@@ -95,10 +114,16 @@ class NoActionController < Road::Controller
   def check = nil
 end
 
+class SkipsNoActionController < LogController
+  skip_before_action :first, except: %i[index qiuet]
+end
+
 class Refused < Road; end
 
 refused("a hook without a method") { Refused.get "/x", to: "no_method#index" }
 refused("only: a missing action") { Refused.get "/x", to: "no_action#index" }
+refused("skip except: a missing action") { Refused.get "/x", to: "skips_no_action#index" }
+refused("a hook after the subclass's") { LogController.before_action :third }
 refused("a block") { NoActionController.before_action { nil } }
 refused("skip one that is not there") { NoActionController.skip_before_action :other }
 refused("around_action") { NoActionController.around_action :other }
