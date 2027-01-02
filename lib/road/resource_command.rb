@@ -6,6 +6,7 @@
 # CRuby only, never required by an app.
 require "json"
 require_relative "app_file"
+require_relative "controller_templates"
 require_relative "file_batch"
 require_relative "migration_plan"
 require_relative "resource_access"
@@ -35,7 +36,7 @@ class Road
 
     def self.help(program = "road generate resource")
       <<~TEXT
-        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--access KIND] [--filter FIELDS] [--sort FIELDS] [--dry-run]
+        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html | --controller] [--access KIND] [--filter FIELDS] [--sort FIELDS] [--dry-run]
           In an app made by road new (run it in the app's directory): adds a numbered Spinoff
           migration, a Spinoff::Model under models/, mounted routes under routes/, and tests
           under test/ (run by road test on CRuby and natively), and mounts the routes in app.rb.
@@ -43,7 +44,8 @@ class Road
           irregular names such as person --plural people). Supported types:
           #{ResourceField::TYPES.join(", ")} (add :optional for nullable, for example summary:text:optional).
           --html generates HTML forms using Road views (views/ and views.rb) and CSRF protection
-          instead of JSON routes. --access says who may use the routes: public (everyone, the
+          instead of JSON routes. --controller writes the JSON API as a controller, in the style of
+          Rails, and not with the other options yet. --access says who may use the routes: public (everyone, the
           default), signed-in, or owner (people see and change their own records only). The last
           two need road generate authentication first. --filter and --sort let the list be narrowed
           and ordered by these fields, as in ?published=true&sort=-title. --dry-run lists every
@@ -63,6 +65,7 @@ class Road
     def self.run(argv, program = "road generate resource", out = $stdout, err = $stderr)
       dry = false
       html = false
+      controller = false
       plural = nil
       access = nil
       filters = []
@@ -77,6 +80,7 @@ class Road
           return 0
         when "--dry-run" then dry = true
         when "--html" then html = true
+        when "--controller" then controller = true
         when "--plural"
           plural = args.shift
           if plural.nil? || plural.start_with?("-")
@@ -106,6 +110,11 @@ class Road
         else
           positional << arg
         end
+      end
+
+      if controller && (html || access || !filters.empty? || !sorts.empty?)
+        err.puts "road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action"
+        return 2
       end
 
       name = positional.shift
@@ -144,10 +153,10 @@ class Road
         return 2
       end
 
-      generate(name, fields, plural:, html:, access:, lists:, dry:, out:, err:)
+      generate(name, fields, plural:, html:, controller:, access:, lists:, dry:, out:, err:)
     end
 
-    def self.generate(name, fields, html:, dry:, out:, err:, plural: nil, access: nil, lists: ResourceLists.new([], []))
+    def self.generate(name, fields, html:, dry:, out:, err:, controller: nil, plural: nil, access: nil, lists: ResourceLists.new([], []))
       dir = File.join("db", "migrations")
       index = File.join("db", "migrations.rb")
       app_path = "app.rb"
@@ -160,17 +169,18 @@ class Road
         file.flock(File::LOCK_EX)
         return refuse(err, "#{index} changed during generation: retry the command") unless File.identical?(file, index)
 
-        plan_and_write(name, fields, plural:, html:, access:, lists:, dry:, dir:, index:,
+        plan_and_write(name, fields, plural:, html:, controller:, access:, lists:, dry:, dir:, index:,
           index_text: file.read, app_path:, out:, err:)
       end
     rescue SystemCallError, IOError => e
       refuse(err, "cannot inspect app files (#{e.message}): check directory permissions")
     end
 
-    def self.plan_and_write(name, fields, html:, dry:, dir:, index:, index_text:, app_path:, out:, err:, lists:, plural: nil, access: nil)
+    def self.plan_and_write(name, fields, html:, controller:, dry:, dir:, index:, index_text:, app_path:, out:, err:, lists:, plural: nil,
+                            access: nil)
       plural ||= pluralize(name)
       model_class = camel(name)
-      routes_class = "#{camel(plural)}Routes"
+      routes_class = controller ? Controllers::Names.controller(plural) : "#{camel(plural)}Routes"
       migration_name = "create_#{plural}"
       access = ResourceAccess.new(access, model_class, plural, html:)
 
@@ -185,12 +195,12 @@ class Road
       app_info = app.names
 
       model_path = File.join("models", "#{name}.rb")
-      routes_path = File.join("routes", "#{plural}.rb")
+      routes_path = controller ? File.join("controllers", "#{plural}_controller.rb") : File.join("routes", "#{plural}.rb")
       test_path = File.join("test", "#{plural}_test.rb")
 
       needed_dirs = []
       needed_dirs << dir if plan.make_dir?
-      needed_dirs.concat(%w[models routes test])
+      needed_dirs.concat(["models", File.dirname(routes_path), "test"])
       needed_dirs.concat(["views", File.join("views", plural)]) if html
       needed_dirs.each do |d|
         return refuse(err, "#{d} is a file, not a directory: move it away, then run this again") if File.exist?(d) && !File.directory?(d)
@@ -199,8 +209,13 @@ class Road
       creates = []
       creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields, access, lists)]
       model = ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:)
+      model = ControllerTemplates.model(model) if controller
       creates << [model_path, access.owned_model(lists.model(model))]
-      routes = if html
+      base = File.join("controllers", "application_controller.rb")
+      creates << [base, ControllerTemplates.application_controller] if controller && !File.exist?(base)
+      routes = if controller
+                 ControllerTemplates.controller(model_class, plural, fields)
+               elsif html
                  ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields)
                else
                  ResourceTemplates.render_json_routes(routes_class, model_class, plural)
@@ -213,7 +228,8 @@ class Road
                     ResourceTemplates.render_html_test(model_class, plural, app_info,
                       fields)
                   else
-                    ResourceTemplates.render_json_test(model_class, plural, app_info, fields)
+                    json_test = ResourceTemplates.render_json_test(model_class, plural, app_info, fields)
+                    controller ? ControllerTemplates.test(json_test, plural) : json_test
                   end]
 
       creates << [File.join("test", "#{plural}_list_test.rb"), lists.test(app, access, fields)] unless lists.none?
@@ -244,14 +260,15 @@ class Road
       existing = creates.map(&:first).select { |path| File.exist?(path) }
       return refuse(err, "destination already exists: #{existing.join(", ")}. Remove or rename it before running again") unless existing.empty?
 
-      new_app_text = edit_app(app, name:, plural:, routes_class:, html:)
+      new_app_text = controller ? add_controller(app, name, plural) : edit_app(app, name:, plural:, routes_class:, html:)
+      route = controller ? "resources :#{plural}" : "mount \"/#{plural}\", #{routes_class}"
 
       dirs_to_create = needed_dirs.reject { |d| File.directory?(d) }
       report = lambda do |verb_create, verb_update|
         dirs_to_create.each { |d| out.puts "#{verb_create} #{d}/" }
         creates.each { |path, _| out.puts "#{verb_create} #{path}" }
         out.puts "#{verb_update} #{index}: #{plan.line.strip}"
-        out.puts "#{verb_update} #{app_path}: mount \"/#{plural}\", #{routes_class}"
+        out.puts "#{verb_update} #{app_path}: #{route}"
         out.puts "#{verb_update} views.rb" if views_replace
       end
       if dry
@@ -289,7 +306,7 @@ class Road
       return "resource class #{model_class} #{clash}" if taken.include?(model_class)
       return "routes class #{routes_class} #{clash}" if taken.include?(routes_class)
       return "app.rb already routes /#{plural}: choose another resource name" if app.routes?("/#{plural}")
-      return unless app.requires?("models/#{name}") || app.requires?("routes/#{plural}")
+      return unless app.requires?("models/#{name}") || app.requires?("routes/#{plural}") || app.requires?("controllers/#{plural}_controller")
 
       "app.rb already requires #{name}/#{plural}: remove it or choose another name"
     end
@@ -302,6 +319,16 @@ class Road
       app.add_class_requires(["models/#{name}", "routes/#{plural}"])
       app.add_class_lines(SESSION_LINES) if html && !app.sessions?
       app.add_mount("/#{plural}", routes_class)
+      app.text
+    end
+
+    # Adds a resource with a controller to app.rb: requires and the resources line.
+    def self.add_controller(app, name, plural)
+      app.add_top_requires(['require "spinoff/model"', 'require "road/pagination"', 'require "road/controllers"'])
+      requires = ["models/#{name}", "controllers/#{plural}_controller"]
+      requires.unshift("controllers/application_controller") unless app.requires?("controllers/application_controller")
+      app.add_class_requires(requires)
+      app.add_route("  resources :#{plural}, only: %i[#{ControllerTemplates::ACTIONS.join(" ")}]\n")
       app.text
     end
 
