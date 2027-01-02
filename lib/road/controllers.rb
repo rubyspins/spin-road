@@ -42,6 +42,7 @@ class Road
         @label = "#{path}##{action}"
         @controller = Endpoint.find(path, @label)
         @action = action.to_sym
+        @controller.check_hooks
       end
 
       # A public method that the app wrote: not Road::Controller's, nor Object's, such as display.

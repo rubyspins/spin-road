@@ -1,3 +1,5 @@
+require_relative "hooks"
+
 class Road
   # The class that an app's ApplicationController inherits from. Each request gets a new one.
   #
@@ -32,8 +34,11 @@ class Road
     # Runs one action. The route has checked that it is a public method. Without an answer it
     # is a 204, as in Rails.
     def process(action)
+      return if run_before(action)
+
       Controller.call_on(self, action)
       head :no_content unless performed? || response.status != 200
+      run_after(action)
     end
 
     private
