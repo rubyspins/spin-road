@@ -4,14 +4,14 @@
 # release in CHANGELOG.md and cut it with bin/release, which tags vX.Y.Z.
 class Road
   VERSION = "0.21.0"
-  # The spin-off releases road/sqlite supports: the minor this release is tested with
+  # The spin-off releases road/sqlite supports: this minor, from the release it is tested with
   # (bin/spinoff-check).
-  SPINOFF = "~> 0.17.0"
+  SPINOFF = "~> 0.17.4"
   # The spin-move releases generated apps include in their Gemfile (loaded on demand).
   SPIN_MOVE = "~> 0.1.0"
   # The Spinel revision and trusted repository this release is verified on: road setup
   # fetches only from SPINEL_REPO and verifies HEAD == SPINEL before building; bin/probe
   # tests against it and bin/road-build refuses any other.
-  SPINEL = "05ddecd7601d3a8b3b90a15c12aaad872901b725"
+  SPINEL = "e84d31d25eb951503bcc9f01cc48ddcba1a6d1d9"
   SPINEL_REPO = "https://github.com/rubyspins/spinel.git"
 end

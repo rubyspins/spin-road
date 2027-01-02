@@ -5,10 +5,11 @@
 A Road service on one SQLite database, through Spinoff. The same files run on CRuby and compile into one
 native executable with Spinel.
 
-**Read `$(bundle show spin-road)/docs/recipes.md` first.** It is one short page of working code for routes, JSON, queries,
-transactions, migrations, CSV and tests, and is enough for most changes. The other guides are long: open one only for what
-that page lacks, and only the section you need (`grep -n '^#' FILE`). Road's are in the same folder and Spinoff's, for the
-database, in `$(bundle show spin-off)/docs/`. Don't search the source or guess an API.
+**Start from `$(bundle show spin-road)/docs/recipes.md`:** working code, enough for most changes (`recipes-controllers.md` if
+the app has `controllers/`). For a small change read only its section, as in `sed -n '/^## Indexes/,/^## /p' FILE`. For a
+feature read the page. The other guides are long: open one only for what that page lacks, and only the section you need
+(`grep -n '^#' FILE`). Road's are in the same folder and Spinoff's, for the database, in `$(bundle show spin-off)/docs/`. Don't
+search the source or guess an API.
 
 | To | Run or read |
 | --- | --- |
@@ -18,11 +19,14 @@ database, in `$(bundle show spin-off)/docs/`. Don't search the source or guess a
 | Change a table | `bundle exec road generate migration add_isbn_to_books`, then fill in the new file |
 | Update the database | `bundle exec road db migrate` |
 | Start the app | `bundle exec road server` |
-| Write a route, a query, a transaction, a migration, a CSV import or a test | `docs/recipes.md` |
+| Change tables that have rows | `docs/recipes.md`: Tables and migrations, Indexes |
+| Write a route, a query or a transaction | the same page: Routes and JSON; Check, then write |
+| Let people share something, and hide it from others | the same page: Many to many, and who may see what |
+| Import or export CSV, test a route or an upgrade | the same page: CSV, Tests |
 | Use filters, forms, uploads, cookies or streaming | `docs/routing.md`, `docs/requests-and-responses.md` |
 | Look up one name | `grep` it in `docs/road-api.md` |
 | Show a list in pages | Spinoff's `queries.md` |
-| Roll back or rehearse an upgrade | Spinoff's `migrations.md` |
+| Roll back | Spinoff's `migrations.md` |
 | Put the app online | `docs/deploy-many-apps.md`, then every step of `docs/launch.md` |
 | Check your work | `bundle exec road verify --ruby-only` while you work, `bundle exec road verify` before you finish |
 
@@ -54,6 +58,4 @@ database, in `$(bundle show spin-off)/docs/`. Don't search the source or guess a
 - For "must be unique", add a unique index (`schema.add_index :books, :isbn, unique: true`) and turn
   `rescue Spinoff::UniqueConstraintViolation` around the insert into a 409. Don't check first and insert after: two
   requests can race. The index allows any number of NULLs, so old rows can keep NULL.
-- To test an upgrade, migrate a throwaway database part way with
-  `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run the rest.
 <!-- road:end -->

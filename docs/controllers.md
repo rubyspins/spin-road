@@ -25,7 +25,7 @@ class BooksController < ApplicationController
   def show = render(json: @book)
 
   def create
-    book = Book.new(book_params.to_h)
+    book = Book.new(book_params)
     return render json: { error: "invalid" }, status: :unprocessable_entity unless book.valid?
 
     book.save
@@ -45,7 +45,8 @@ end
 
 `ApplicationController` is yours: `class ApplicationController < Road::Controller`. To start with working code, run
 `bundle exec road generate resource book title:string --controller`, with `--html` for pages and forms. `--access`, `--filter` and
-`--sort` work too: [road generate resource](road-cli.md#road-generate-resource).
+`--sort` work too: [road generate resource](road-cli.md#road-generate-resource). [Recipes for controllers](recipes-controllers.md) has
+code for JSON, transactions, access and CSV.
 
 **What is here behaves as in Rails 8.1.** What is not stops the app when it starts, with the line to write instead. So do an action or a
 hook that doesn't exist, and a misspelled `only:`.
@@ -81,7 +82,6 @@ Every controller is required above the app's class. `road routes` shows the acti
 
 - `params.expect(book: [:title, { tags: [] }])` and `params.permit(:title)` pick what you name. `expect` answers 400 when something is
   missing or has another shape, and so does `params.require(:book)`.
-- **Give a record `book_params.to_h`**, as above. Without `to_h` the native program crashes, although Ruby doesn't.
 - A `:id(int)` in the path is an Integer, also in `get "/books/:id(int)", to: "books#show"` and as a nested `params[:book_id]`. This is
   Road's own addition. Other values from a path, a query or a form are Strings, and a model casts what it is given.
 - On a clash the query wins over the body, as in Rails, and `Road.params` has it the other way round. Check and use a value from the
@@ -108,7 +108,6 @@ end
   that answers stops the action.
 - Subclasses inherit hooks and `rescue_from`. Write a parent's in its class body: later ones are refused.
 - Blocks and `around_action` are not supported. For the second, use the app's [`around`](routing.md#filters).
-- **Don't name a hook like a method outside any class**, such as the `check` of a generated test. The native program would call that one.
 
 ## Views
 
@@ -128,4 +127,6 @@ another, and `layout: false` leaves the layout out. Partials take what they need
 ## What it costs
 
 On an M-series Mac, a route with a controller takes 1 to 3 microseconds more than one with a block, and the native program is 1 MB larger.
+It also takes longer to build: the [recipes](recipes-controllers.md) in 58 seconds, and with blocks in 28. If a slow machine needs more than
+the usual 180, set `ROAD_BUILD_TIMEOUT`.
 An app that doesn't require `road/controllers` pays nothing.

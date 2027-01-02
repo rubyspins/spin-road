@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/rubyspins/spinoff.git
-  revision: ca312b913c6c8a10227e2a0a9b070c5e7892be9c
-  tag: v0.17.0
+  revision: dd3010ec1dcd13f870eed48dbd48f78d6c29a530
+  tag: v0.17.4
   specs:
-    spin-off (0.17.0)
+    spin-off (0.17.4)
       sqlite3 (>= 2.0)
 
 PATH
@@ -196,7 +196,7 @@ CHECKSUMS
   spin-jobs (0.4.2) sha256=ebd0048e4fea2f752d1765b4140d934aa4fe99111110efead96d49099ac467ca
   spin-lint (0.3.1) sha256=622ec32e2f1b90273ed55c3a4dd7f2880d6cd1ece18f3e75192dff14561568ac
   spin-mail (0.1.1) sha256=a994b4dd05d6b055e5ba1a667877351dfde4627225e79b226d0dfbeeb0dfe75c
-  spin-off (0.17.0)
+  spin-off (0.17.4)
   spin-road (0.21.0)
   spin-totp (0.1.1) sha256=893d601fe1f3f6536a689cdc6bae277a72e91b79d1b947ea01d709f1c2dea2aa
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964

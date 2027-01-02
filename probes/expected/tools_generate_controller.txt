@@ -46,12 +46,12 @@ class BooksController < ApplicationController
   end
 
   def create
-    @book = Book.new(book_params.to_h)
+    @book = Book.new(book_params)
     save_and_render :created
   end
 
   def update
-    @book.set(book_params.to_h)
+    @book.set(book_params)
     save_and_render :ok
   end
 
@@ -354,13 +354,13 @@ class MemosController < ApplicationController
   end
 
   def create
-    @memo = Memo.new(memo_params.to_h)
+    @memo = Memo.new(memo_params)
     @memo.account_id = Authentication.account.id
     save_and_render :created
   end
 
   def update
-    @memo.set(memo_params.to_h)
+    @memo.set(memo_params)
     save_and_render :ok
   end
 

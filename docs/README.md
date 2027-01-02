@@ -9,7 +9,8 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 ## Build
 
-- [Recipes](recipes.md): one page of working code for routes, JSON, queries, transactions, migrations, CSV and tests
+- [Recipes](recipes.md): one page of working code for routes, JSON, queries, transactions, migrations, CSV and tests. An app
+  with controllers has [its own](recipes-controllers.md)
 - [Routing](routing.md): routes, `on`, `mount`, filters, errors, CORS, rate limits, and `on: :loop`
 - [Controllers](controllers.md): `resources`, `before_action`, `params.expect` and `render`, as in Rails
 - [Requests and responses](requests-and-responses.md): params, JSON, uploads, cookies, files, streaming, forms, and i18n

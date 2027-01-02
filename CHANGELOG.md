@@ -18,7 +18,14 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 - [Controllers](docs/controllers.md) in the style of Rails, with `require "road/controllers"`: `resources` and `to: "books#index"`, `before_action`, `params.expect`, `render`, `redirect_to`, `rescue_from`, and views that read `@book`. With `param: "id(int)"`, `params[:id]` is an Integer and `/books/x` a 404. They go beside routes with blocks. A missing action or hook stops the app when it starts.
 - `road generate resource --controller` writes a controller in place of routes with blocks: a JSON API, or pages and forms with `--html`. It goes with `--access`, `--filter` and `--sort`.
+- [Recipes for controllers](docs/recipes-controllers.md): the recipes page for an app whose routes are controllers.
 - `road routes` shows the controller and action of a route, as `action` in `--json`.
+
+### Changed
+
+- `docs/recipes.md` has recipes for changing tables that have rows, partial and dropped indexes, many-to-many, lists that only their members see, and testing an upgrade. `AGENTS.md` names the section for each task: update yours with `bundle exec road agents`.
+- `Road::SPINEL` moves from `05ddecd760` to `e84d31d25e`. Among its fixes: a `send` with a computed name calls the object's own method, not one with the same name outside any class.
+- Road needs Spinoff 0.17.4, whose models take a controller's params as they are. Run `bundle update spin-off`.
 
 ## [0.21.0] - 2027-01-02
 

@@ -90,7 +90,7 @@ a few minutes. `road new bookstore --ci --docker` adds a GitHub workflow and a `
 
 ```sh
 bundle add spin-road
-bundle add spin-off --version "~> 0.17.0"   # only for SQLite
+bundle add spin-off --version "~> 0.17.4"   # only for SQLite
 ```
 
 With the `app.rb` above, one more file starts the server:

@@ -1,0 +1,49 @@
+schema 5
+created: 201 "{\"id\":1,\"title\":\"Bl\xC3\xA5, ja\",\"copies\":1}"
+the same bytes: true
+taken: 409 "{\"error\":\"title_taken\"}"
+another author's: 404 "{\"error\":\"not_found\"}"
+wrong: 422 "{\"error\":\"invalid\",\"fields\":{\"title\":\"is required\",\"copies\":\"must be a whole number, 0 or more\"}}"
+not an object: 422 "{\"error\":\"invalid\",\"fields\":{\"title\":\"is required\"}}"
+malformed: 400 "{\"error\":\"the body is not JSON\"}"
+no body: 422 "{\"error\":\"invalid\",\"fields\":{\"title\":\"is required\"}}"
+another content type: 422 "{\"error\":\"invalid\",\"fields\":{\"title\":\"is required\"}}"
+lend: 201 "{\"left\":0}"
+none left: 409 "{\"error\":\"none_left\"}"
+no such book: 404 "{\"error\":\"not_found\"}"
+after halts in transactions: 201 "{\"id\":2,\"title\":\"Zoo\",\"copies\":2}"
+import: 201 "{\"imported\":2}"
+import, one taken: 409 "{\"error\":\"title_taken\"}"
+no title column: 422 "{\"error\":\"unreadable\"}"
+empty file: 422 "{\"error\":\"unreadable\"}"
+open quote: 422 "{\"error\":\"unreadable\"}"
+not UTF-8: 422 "{\"error\":\"unreadable\"}"
+list: 200 "{\"books\":[{\"id\":1,\"title\":\"Bl\xC3\xA5, ja\",\"copies\":0},{\"id\":3,\"title\":\"One, two\",\"copies\":0},{\"id\":4,\"title\":\"Three\",\"copies\":0},{\"id\":2,\"title\":\"Zoo\",\"copies\":2}]}"
+available: 200 "{\"books\":[{\"id\":2,\"title\":\"Zoo\",\"copies\":2}]}"
+queries: [1, 3] Blå, ja 1 true
+export: 200 "title,author,copies\n\"Bl\xC3\xA5, ja\",\xC3\x85sa,0\nZoo,\xC3\x85sa,2\n\"One, two\",\xC3\x85sa,0\nThree,\xC3\x85sa,0\n"
+text/csv; charset=utf-8
+deleted: 204 ""
+gone: 404 "{\"error\":\"not_found\"}"
+signed out: 401 "{\"error\":\"sign_in\"}"
+signed out, one list: 401 "{\"error\":\"sign_in\"}"
+sign in: 204
+sign in: 204
+new list: 201 "{\"id\":1}"
+her lists: 200 "{\"lists\":[{\"id\":1,\"name\":\"Summer\"}]}"
+not his: 200 "{\"lists\":[]}"
+someone else's list: 404 "{\"error\":\"not_found\"}"
+no such list: 404 "{\"error\":\"not_found\"}"
+he can't add himself: 404 "{\"error\":\"not_found\"}"
+nor remove her: 404 "{\"error\":\"not_found\"}"
+the last reader: 409 "{\"error\":\"last_reader\"}"
+add: 204 ""
+add again: 204 ""
+add nobody: 404 "{\"error\":\"not_found\"}"
+readers: 200 "{\"readers\":[{\"id\":1,\"name\":\"Ada\"},{\"id\":2,\"name\":\"Bo\"}]}"
+not in it: 404 "{\"error\":\"not_found\"}"
+remove: 204 ""
+gone from hers: 200 "{\"lists\":[]}"
+ok: old books are on the first shelf
+one unsold book for each isbn
+ok: an id is not given out again

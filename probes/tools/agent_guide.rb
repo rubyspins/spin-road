@@ -62,10 +62,13 @@ puts "Spinoff guides named: #{spinoff.size}, missing: #{spinoff.reject { |file| 
 broken = packaged.grep(%r{\Adocs/}).reject { |file| File.file?(File.join(ROOT, file)) }
 puts "packaged guides that do not exist: #{broken}"
 
-# docs/recipes.md shows the code that probes/api/recipes.rb runs, line by line.
-tested = File.readlines(File.join(ROOT, "probes/api/recipes.rb"), encoding: "UTF-8").map(&:strip)
-shown = File.read(File.join(ROOT, "docs/recipes.md"), encoding: "UTF-8").scan(/^```ruby\n(.*?)^```$/m).flatten.flat_map(&:lines).map(&:strip)
-puts "recipes: #{shown.size > 80 ? "shown" : "too few"}, lines that no probe runs: #{shown - tested}"
+# The pages of recipes show the code that their probes run, line by line.
+{ "recipes" => "recipes", "recipes-controllers" => "recipes_controllers" }.each do |page, probe|
+  tested = ["probes/fixtures/recipes/library.rb", "probes/fixtures/recipes/requests.rb", "probes/api/#{probe}.rb"]
+    .flat_map { |file| File.readlines(File.join(ROOT, file), encoding: "UTF-8").map(&:strip) }
+  shown = File.read(File.join(ROOT, "docs/#{page}.md"), encoding: "UTF-8").scan(/^```ruby\n(.*?)^```$/m).flatten.flat_map(&:lines).map(&:strip)
+  puts "#{page}: #{shown.size > 80 ? "shown" : "too few"}, lines that no probe runs: #{shown - tested}"
+end
 
 commands = GUIDE.scan(/`bundle exec road ([^`]+)`/).flatten.uniq
 app = starter("my app")

@@ -19,7 +19,8 @@
 # --rbs: the same parity probes, each compiled with the signatures in sig/ (--rbs sig),
 # refused at compile time where the code contradicts or drops a signature (--strict-rbs),
 # and with -DSP_RBS_CHECK, so a value that reaches a signed slot with another type aborts
-# the run. Logs and binaries go to build/rbs/.
+# the run. Our signed Integers fit 64 bits (--rbs-int64): otherwise one untyped value that
+# may reach a parameter drops its signature. Logs and binaries go to build/rbs/.
 #
 #   SPINEL_ROOT=/path/to/spinel bin/probe --rbs > build/rbs/matrix.json
 #
@@ -64,7 +65,11 @@ SPIN = if EDGE
 REV = Road::SPINEL # lib/road/version.rb
 EDGE_BRANCH = "master"
 EDGE_BUILD_SECONDS = 1200
-COMPILE_SECONDS = 30
+# Spinel e84d31d25 takes 28s for api_recipes and 25s for isolation on an otherwise quiet M-series Mac.
+COMPILE_SECONDS = 60
+# Times the usual limit. Controllers call actions by name, for which Spinel compiles all of
+# Enumerator, and this probe has seven controllers on top of a database.
+SLOW_COMPILES = { "road-api_recipes_controllers" => 2 }.freeze
 DIAGNOSTIC_WORDS = %w[error cannot unsupported refusal].freeze
 
 def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -128,15 +133,15 @@ def spinoff_lib
 end
 
 def compile_probe(source, name, flags = ["--strict-require", "-I", ROOT / "lib", "-I", spinoff_lib])
-  flags += ["--no-inline-rbs", "--rbs", ROOT / "sig", "--strict-rbs", "--cc=#{ENV.fetch("CC", "cc")} -DSP_RBS_CHECK"] if RBS
+  flags += ["--no-inline-rbs", "--rbs", ROOT / "sig", "--strict-rbs", "--rbs-int64", "--cc=#{ENV.fetch("CC", "cc")} -DSP_RBS_CHECK"] if RBS
   binary = OUT / name
   args = [SPIN / "bin/spinel", *flags, source, "-o", binary]
-  # Hosted Linux runners vary widely in speed, so any probe can pass 30s there; so can a
+  # Hosted Linux runners vary widely in speed, so any probe can pass 60s there; so can a
   # Linux VM on a laptop (PROBE_COMPILE_SECONDS). The isolation probe took 59.7s there at
   # Spinel befde675d and 60.1s at a4164a094, and passed 90s on slow runners at 1a2e31e8d,
   # so hosted Linux gets 150s. Keep the runtime deadline unchanged.
   hosted_linux = ENV["GITHUB_ACTIONS"] == "true" && ENV["RUNNER_OS"] == "Linux"
-  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 150 : COMPILE_SECONDS })
+  seconds = Integer(ENV.fetch("PROBE_COMPILE_SECONDS") { hosted_linux ? 150 : COMPILE_SECONDS }) * SLOW_COMPILES.fetch(name, 1)
   [binary, run(args, OUT / "#{name}.build.log", seconds)]
 end
 

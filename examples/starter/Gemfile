@@ -4,5 +4,5 @@ source "https://rubygems.org"
 gem "puma"
 gem "rack", "~> 3.2"
 gem "spin-move", "~> 0.1.0", require: false
-gem "spin-off", "~> 0.17.0"
+gem "spin-off", "~> 0.17.4"
 gem "spin-road", "~> 0.21.0"
