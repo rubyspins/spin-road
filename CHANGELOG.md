@@ -10,6 +10,8 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
 ### Added
 
 - On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
@@ -773,7 +775,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/rubyspins/spin-road/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/rubyspins/spin-road/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/rubyspins/spin-road/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/rubyspins/spin-road/compare/v0.19.1...v0.20.0
