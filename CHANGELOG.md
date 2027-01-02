@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `Road::SPINEL` moves from `05ddecd760` to `e84d31d25e`. Among its fixes: a `send` with a computed name calls the object's own method, not one with the same name outside any class.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added
