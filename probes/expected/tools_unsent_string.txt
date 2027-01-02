@@ -1,0 +1,13 @@
+/hello: 200 "" road: GET /hello returned a String, which is not sent: use text(...) or html(...), or status 204 for an empty answer
+/hello: 200 "" quiet
+/users/7: 200 "" road: GET /users/:id returned a String, which is not sent: use text(...) or html(...), or status 204 for an empty answer
+/users/8: 200 "" quiet
+/text: 200 "sent" quiet
+/hash: 200 "{\"ok\":true}" quiet
+/nil: 200 "" quiet
+/empty: 200 "" quiet
+/status: 204 "" quiet
+/type: 200 "" quiet
+/header: 200 "" quiet
+/cookie: 200 "" quiet
+/redirect: 302 "" quiet

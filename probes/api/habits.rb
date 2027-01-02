@@ -3,7 +3,10 @@ require_relative "../../lib/road"
 require_relative "../../lib/road/testing"
 
 class HabitsApp < Road
-  get("/string") { "hello" }
+  get "/string" do
+    set_header "x-trace", "hello" # so that Ruby doesn't warn; probes/tools/unsent_string.rb has the warning
+    "hello"
+  end
   get("/text") { text "hello" }
   get("/html") { html "<p>hello</p>" }
 

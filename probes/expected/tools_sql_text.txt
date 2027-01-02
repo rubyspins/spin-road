@@ -1,0 +1,49 @@
+fetch_all: params["name"]   <- db.fetch_all("SELECT * FROM users WHERE name = '#{params["name"]}'")
+where: name   <- Item.where("name = '#{name}'")
+lit: name   <- Item.where(Spinoff.lit("name = '" + name + "'"))
+having: Current.limit.most   <- Item.having("count(*) > #{Current.limit.most}")
+single_value: @column   <- db.single_value("SELECT #{@column} FROM items", [])
+run: name   <- db.run("DELETE FROM items WHERE name = '#{name}'")
+write: more   <- db.write("DELETE FROM items WHERE name = ?" + more, [name])
+each_row: Item.first.name   <- db.each_row("SELECT 1 WHERE #{Item.first.name}", []) { |row| row }
+fetch_all: id   <- sql = "SELECT * FROM items WHERE id = #{id}"; db.fetch_all(sql)
+fetch_all: name   <- sql = "SELECT 1"; sql += " WHERE name = '#{name}'"; db.fetch_all(sql)
+fetch_all: part   <- part = name.strip; db.fetch_all("SELECT #{part}")
+fetch_all: params["order"]   <- order = "name"; order = params["order"]; db.fetch_all("SELECT 1 ORDER BY #{order}")
+run: one   <- names.each { |one| db.run("DROP TABLE #{one}") }
+run: one   <- Item.all.each { |one| db.run("DROP TABLE #{one}") }
+where: COLUMNS.join(name)   <- Item.where("a = #{COLUMNS.join(name)}")
+where: names.map { |one| "'#{one}'" }.join(",")   <- Item.where("a IN (#{names.map { |one| "'#{one}'" }.join(",")})")
+where: name   <- Item.where("#{if admin then "a" else name end} = 1")
+fetch_all: name   <- name = "x" if admin; db.fetch_all("SELECT #{name}")
+fetch_all: name   <- sql = +"SELECT 1"; sql << " WHERE a = " << name; db.fetch_all(sql)
+run: name   <- sql = String.new; sql << "DELETE FROM items WHERE a = '#{name}'"; db.run(sql)
+fetch_all: name   <- db.fetch_all(format("SELECT '%s'", name))
+fetch_all: name   <- db.fetch_all("SELECT '%s'" % name)
+fetch_all: name   <- db.fetch_all("SELECT '#{name}'".strip)
+fetch_all: name   <- db.fetch_all(name + " = 1")
+fetch_all: name   <- parts = []; parts << "a = '#{name}'"; db.fetch_all("SELECT 1 WHERE #{parts.join(" AND ")}")
+fetch_all: name   <- parts = ["SELECT 1"]; parts.push(name); db.fetch_all(parts.join(" "))
+where: name   <- sql = "#{name} > 1"; Item.where(sql)
+fetch_all: ORDERS.fetch(name) { |key| key }   <- db.fetch_all("SELECT #{ORDERS.fetch(name) { |key| key }}")
+fetch_all: ORDERS.fetch(name, name)   <- db.fetch_all("SELECT #{ORDERS.fetch(name, name)}")
+fetch_all: name.quote   <- db.fetch_all("SELECT #{name.quote}")
+fetch_all: names.map(&:quote).join(",")   <- db.fetch_all("SELECT #{names.map(&:quote).join(",")}")
+fetch_all: key   <- one = ->(key) { db.fetch_all("SELECT #{key}") }
+run: one   <- COLUMNS.each { |one| db.run("DROP TABLE a") }; names.each { |one| db.run("DROP TABLE #{one}") }
+fetch_all: name   <- sql = admin ? "SELECT '#{name}'" : "SELECT 1"; db.fetch_all(sql)
+run: one   <- COLUMNS.each { |key| names.each { |one| db.run("DROP TABLE #{key}#{one}") } }
+fetch_all: sql   <- sql, more = names; db.fetch_all("SELECT #{sql}")
+fetch_all: params["a"]   <- db.fetch_all(params["a"] + " = 1")
+fetch_all: name   <- sql = +"SELECT x"; sql.sub!("x", name); db.fetch_all(sql)
+fetch_all: sql   <- sql = +"SELECT x"; sql.gsub!("x") { name }; db.fetch_all(sql)
+fetch_all: name   <- sql = +"SELECT 1"; other = sql; other << name; db.fetch_all(sql)
+fetch_all: name   <- sql = +"SELECT 1"; (sql) << name; db.fetch_all(sql)
+fetch_all: name   <- parts = [+"SELECT 1"]; parts.last << name; db.fetch_all(parts.join(" "))
+fetch_all: name   <- sql = +"SELECT 1"; sql.tap { |text| text << name }; db.fetch_all(sql)
+fetch_all: "SELECT 1".dup.tap { |text| text << name }   <- db.fetch_all("SELECT 1".dup.tap { |text| text << name })
+fetch_all: name   <- note = "# sql: allow nothing"; db.fetch_all("SELECT #{name}")
+safe: none found
+a chain, allowed in its first line: ["having in line 3"]
+allowed from the line above: true, by a comment after other code: false
+an app: ["routes/items.rb:4"]

@@ -9,9 +9,9 @@ class Road
     def self.help(program)
       <<~TEXT
         #{program} [--json] [--app CLASS] [ENTRY.rb]
-          Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path and,
-          for a route with `as: :name`, its name. Mounted apps' routes show under their
-          prefix. --app picks a class when ENTRY.rb defines several apps.
+          Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path,
+          for a route with `as: :name` its name, and the file and line of its block. Mounted
+          apps' routes show under their prefix. --app picks a class when ENTRY.rb defines several apps.
       TEXT
     end
 
@@ -43,15 +43,32 @@ class Road
 
     # Sorted by path, then method.
     def self.rows(router)
-      rows = router.table.map { |route| { method: route.method, path: route.declared_pattern, name: route.name } }
+      rows = router.table.map do |route|
+        file, line = place(route.action)
+        { method: route.method, path: route.declared_pattern, name: route.name, file:, line: }
+      end
       rows.uniq.sort_by { |row| [row[:path], row[:method], row[:name].to_s] }
+    end
+
+    # Where a route's block is, from the app's directory. Nothing for one that a gem wrote.
+    def self.place(action)
+      file, line = action.source_location
+      return unless file && File.file?(file)
+
+      path = File.realpath(file)
+      root = "#{File.realpath(Dir.pwd)}/"
+      [path.delete_prefix(root), line] if path.start_with?(root)
     end
 
     def self.lines(rows)
       return "no routes yet" if rows.empty?
 
-      width = rows.map { |row| row[:path].length }.max
-      rows.map { |row| "#{row[:method].ljust(7)} #{row[:path].ljust(width)}  #{row[:name]}".rstrip }
+      path = rows.map { |row| row[:path].length }.max
+      name = rows.map { |row| row[:name].to_s.length }.max
+      rows.map do |row|
+        place = "#{row[:file]}:#{row[:line]}" if row[:file]
+        "#{row[:method].ljust(7)} #{row[:path].ljust(path)}  #{row[:name].to_s.ljust(name)}  #{place}".rstrip
+      end
     end
 
     def self.usage(program, err, message)

@@ -1,7 +1,9 @@
+Road's part is the whole file: true
 guides named: 7, missing from the gem: []
-guides in the gem: README authentication caching coming-from-sinatra-or-roda contract deploy-many-apps getting-started guide launch live-pages operations pagination requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
-Spinoff guides named: 3, missing: []
+guides in the gem: README authentication caching coming-from-sinatra-or-roda containers contract deploy-many-apps getting-started guide launch live-pages operations pagination recipes requests-and-responses road-api road-cli routing sessions testing time-and-text workers-and-commands
+Spinoff guides named: 2, missing: []
 packaged guides that do not exist: []
+recipes: shown, lines that no probe runs: []
 generate resource book title:string pages:integer: exit 0, files changed
   create models/
   create routes/
@@ -62,14 +64,15 @@ verify --ruby-only: exit 0, nothing changed
   migrations ok        every migration ran on an empty database
   models     ok        they match the migrated database
   generated  ok        views.rb up to date
+  sql        ok        no computed value is part of SQL text
   frontend   skipped   the app has no frontend
   ruby       ok        4 of 4 test files ran
   native     skipped   left out by --ruby-only
   verify: all checks pass on Ruby. The native tests were left out
 help verify: exit 0, nothing changed
   road verify [--ruby-only] [--json] [--timeout SECONDS]
-    In an app made by road new: checks its gems, migrations, models, generated files and
-    frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
+    In an app made by road new: checks its gems, migrations, models, generated files, SQL
+    text and frontend, then runs its tests on Ruby and natively. Each stage is ok, FAILED, TIMED
     OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
     and changes nothing outside build/. Migrations run on a temporary database.
     --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
@@ -113,6 +116,9 @@ road new tea_shop: exit 0, files changed
     test/app_test.rb
     bin/check
   next: cd <tmp>/tea_shop && road spin-up
+  the same guide: true
+agents: exit 0, files changed
+  create AGENTS.md
   the same guide: true
 with a guide of its own: exit 0, files changed
   create views/password_reset/

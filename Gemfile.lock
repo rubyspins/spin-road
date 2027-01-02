@@ -9,7 +9,7 @@ GIT
 PATH
   remote: .
   specs:
-    spin-road (0.20.2)
+    spin-road (0.21.0)
       prism (>= 0.19)
 
 GEM
@@ -19,6 +19,7 @@ GEM
     bcrypt (3.1.22)
     bigdecimal (4.1.4)
     concurrent-ruby (1.3.8)
+    csv (3.4.0)
     debride (1.15.2)
       path_expander (~> 2.0)
       prism (~> 1.7)
@@ -141,6 +142,7 @@ PLATFORMS
 
 DEPENDENCIES
   bcrypt (= 3.1.22)
+  csv
   fiddle (= 1.1.8)
   rack (= 3.2.9)
   spin-jobs (~> 0.4.1)
@@ -156,6 +158,7 @@ CHECKSUMS
   bcrypt (3.1.22) sha256=1f0072e88c2d705d94aff7f2c5cb02eb3f1ec4b8368671e19112527489f29032
   bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
+  csv (3.4.0) sha256=b5f6653536dc787c8c8b9fe10ca6b8b9d2a8382ff93ee147662b3a085c7a21b2
   debride (1.15.2) sha256=5e5c50b150a37c418a7d48a2137ebb9f29d8a72fa550e626a4e1f8d418b79538
   dry-configurable (1.4.1) sha256=c33edcf23b471ae4281f41e4ac62eefd5d1146e86b985b25eb32b9d86488409e
   dry-core (1.2.0) sha256=0cc5a7da88df397f153947eeeae42e876e999c1e30900f3c536fb173854e96a1
@@ -194,7 +197,7 @@ CHECKSUMS
   spin-lint (0.3.1) sha256=622ec32e2f1b90273ed55c3a4dd7f2880d6cd1ece18f3e75192dff14561568ac
   spin-mail (0.1.1) sha256=a994b4dd05d6b055e5ba1a667877351dfde4627225e79b226d0dfbeeb0dfe75c
   spin-off (0.17.0)
-  spin-road (0.20.2)
+  spin-road (0.21.0)
   spin-totp (0.1.1) sha256=893d601fe1f3f6536a689cdc6bae277a72e91b79d1b947ea01d709f1c2dea2aa
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-arm64-darwin) sha256=5b0d235ea037e6dcd1b8387a19d73be571917db9f93044d35741cf933a21a37d

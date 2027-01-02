@@ -1,10 +1,14 @@
+<!-- road:start -->
+<!-- Road's part. Write your own rules outside the two markers. -->
 # Working on this app
 
 A Road service on one SQLite database, through Spinoff. The same files run on CRuby and compile into one
 native executable with Spinel.
 
-The guides for the installed versions are on this machine: Road's in `$(bundle show spin-road)/docs/`, Spinoff's, for the
-database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of guessing an API or searching the source.
+**Read `$(bundle show spin-road)/docs/recipes.md` first.** It is one short page of working code for routes, JSON, queries,
+transactions, migrations, CSV and tests, and is enough for most changes. The other guides are long: open one only for what
+that page lacks, and only the section you need (`grep -n '^#' FILE`). Road's are in the same folder and Spinoff's, for the
+database, in `$(bundle show spin-off)/docs/`. Don't search the source or guess an API.
 
 | To | Run or read |
 | --- | --- |
@@ -14,10 +18,11 @@ database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of g
 | Change a table | `bundle exec road generate migration add_isbn_to_books`, then fill in the new file |
 | Update the database | `bundle exec road db migrate` |
 | Start the app | `bundle exec road server` |
-| Write routes, forms and JSON | `docs/routing.md`, `docs/requests-and-responses.md`, and `docs/road-api.md` to look up a name |
-| Write a query, an insert or a transaction | Spinoff's `getting-started.md`, and `queries.md` for lists in pages |
-| Change a table that has rows | Spinoff's `migrations.md` |
-| Write a test | `docs/testing.md` |
+| Write a route, a query, a transaction, a migration, a CSV import or a test | `docs/recipes.md` |
+| Use filters, forms, uploads, cookies or streaming | `docs/routing.md`, `docs/requests-and-responses.md` |
+| Look up one name | `grep` it in `docs/road-api.md` |
+| Show a list in pages | Spinoff's `queries.md` |
+| Roll back or rehearse an upgrade | Spinoff's `migrations.md` |
 | Put the app online | `docs/deploy-many-apps.md`, then every step of `docs/launch.md` |
 | Check your work | `bundle exec road verify --ruby-only` while you work, `bundle exec road verify` before you finish |
 
@@ -51,3 +56,4 @@ database, in `$(bundle show spin-off)/docs/`. Read the one you need instead of g
   requests can race. The index allows any number of NULLs, so old rows can keep NULL.
 - To test an upgrade, migrate a throwaway database part way with
   `Spinoff::Migrator.run(db, Spinoff.migrations, target: 1)`, add old rows, then run the rest.
+<!-- road:end -->

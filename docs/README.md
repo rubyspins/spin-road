@@ -9,6 +9,7 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 ## Build
 
+- [Recipes](recipes.md): one page of working code for routes, JSON, queries, transactions, migrations, CSV and tests
 - [Routing](routing.md): routes, `on`, `mount`, filters, errors, CORS, rate limits, and `on: :loop`
 - [Requests and responses](requests-and-responses.md): params, JSON, uploads, cookies, files, streaming, forms, and i18n
 - [Lists in pages](pagination.md): numbered pages, long feeds, and links that keep the search
@@ -28,6 +29,7 @@ New to Road? Read the first two in order. The others stand on their own, so take
 
 - [Deploying](deploy-many-apps.md): one program, one service and one database file for each app
 - [Before you launch](launch.md): who may open what, settings, HTTPS, backups, and what to try from outside
+- [Run it in a container](containers.md): an image with only the native program, your data, and going back
 - [Running the server](operations.md): how it starts, stops, restarts and copes with slow requests
 
 ## Look up

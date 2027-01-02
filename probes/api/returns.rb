@@ -25,8 +25,8 @@ class ReturnsApp < Road
   end
 
   get "/string" do
-    set_header "x-trace", "returned a String"
-    "a returned String is not a body"
+    set_header "x-trace", "returned a String" # not sent either way; probes/tools/unsent_string.rb has the warning
+    "returned a String"
   end
 
   get "/halt/:code" do |code|

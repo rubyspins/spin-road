@@ -10,6 +10,31 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
+### Added
+
+- On CRuby, Road warns when a route returns a String and sends nothing, as Sinatra and Roda apps do: use `text` or `html`. The answer itself is unchanged: 200 with an empty body.
+- `road profile` runs the app in development and, when you stop it, shows each route's time and number of queries, and the line of a query that repeats in a loop. It needs the [spin-profiler](https://github.com/rubyspins/spin-profiler) gem in the `development` group, and no change to the app.
+- `road new --ci` adds a GitHub Actions workflow that runs `road verify`, and `road new --docker` a `Dockerfile` for an image with only the native program: [Run it in a container](docs/containers.md). Neither deploys anything.
+- `road agents` brings `AGENTS.md`, which tells coding agents what to run and read, up to date with the installed Road, and adds it to an app without one. It changes only the part between its two markers, which new apps have too. `--check` is for CI, and `road doctor` warns when that part is old. [road agents](docs/road-cli.md#road-agents) explains it.
+- `road routes` shows the file and line of each route, in mounted apps too. `--json` has them as `file` and `line`.
+- `road verify` has a new stage, `sql`, which fails when a computed value is part of the SQL text given to Spinoff, and names the file and line. Constants are fine. [road verify](docs/road-cli.md#road-verify) shows what it finds.
+- [Recipes](docs/recipes.md): one page of tested code for routes, JSON, queries, transactions, migrations, CSV and tests. The `AGENTS.md` of an app sends coding agents there first, so that they read less.
+
+### Changed
+
+- **Upgrading:** once the app uses this version, run `bundle exec road agents`. An `AGENTS.md` that you never changed is replaced, and in any other Road adds its part at the end.
+- `road server`, `road db`, `road verify` and `road test` start Ruby with `--enable-frozen-string-literal`, as Spinel compiles every app. Changing a string literal now raises `FrozenError` on Ruby too, not first in the native build. A new app's `bin/check` does the same.
+- The README of a new app is shorter and uses `road test` and `road build`, which install the compiler by themselves.
+- **Upgrading:** if the app or one of its gems changes a literal, build that string with `+"text"` or `String.new`. To go back while you fix it, set `RUBYOPT=--disable-frozen-string-literal`. In production on CRuby, set `RUBYOPT=--enable-frozen-string-literal` yourself: [Run it on CRuby](docs/getting-started.md#run-it-on-cruby).
+
+### Fixed
+
+- The native server keeps to `SHUTDOWN_TIMEOUT` while it writes a large chunk of a stream to a slow client. It used to finish the chunk first.
+- With `road/threads`, a stream cut off at `SHUTDOWN_TIMEOUT` runs its `ensure` blocks before the worker exits, which waits up to half a second for them.
+- With `WORKERS`, a burst of new connections is shared evenly on machines where a short sleep lasts far longer than asked, as on some virtual machines. One worker could take over half of them.
+
 ## [0.20.2] - 2027-01-01
 
 ### Added
@@ -750,7 +775,8 @@ First server PoC (milestone M0, `docs/server-poc.md`).
 - Board example app, k6 load kit, guarded staging deploy and the temporary VPS tooling.
 - Verified on Spinel `300660eb1`.
 
-[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.20.2...HEAD
+[Unreleased]: https://github.com/rubyspins/spin-road/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/rubyspins/spin-road/compare/v0.20.2...v0.21.0
 [0.20.2]: https://github.com/rubyspins/spin-road/compare/v0.20.1...v0.20.2
 [0.20.1]: https://github.com/rubyspins/spin-road/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/rubyspins/spin-road/compare/v0.19.1...v0.20.0

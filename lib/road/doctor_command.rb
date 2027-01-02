@@ -8,6 +8,7 @@
 require "json"
 require "rbconfig"
 require_relative "version"
+require_relative "agents_command"
 require_relative "argon2"
 require_relative "frontend"
 require_relative "rack_middleware"
@@ -64,7 +65,7 @@ class Road
     def initialize(dir, env)
       @dir = dir
       @env = env
-      made = [ruby, road, *gems, spinel, openssl, c_compiler, git, sqlite, argon2id, middleware, frontend].compact
+      made = [ruby, road, *gems, spinel, openssl, c_compiler, git, sqlite, argon2id, middleware, frontend, agents].compact
       @checks = made + self.class.provided(dir, env, skip: made.map(&:id))
       @failed = @checks.count { |check| check.status == :failure }
     end
@@ -162,6 +163,13 @@ class Road
 
       state = spec.installed? ? "dependencies installed" : "dependencies not installed (run road spin-up)"
       check("app.frontend", "frontend", true, "#{spec.dir}/ (#{spec.package_manager}, #{state})")
+    end
+
+    # nil unless an older Road wrote what the file says about Road.
+    def agents
+      return unless AgentsCommand.old?(@dir)
+
+      Check.new("app.agents", :warning, AgentsCommand::FILE, "Road's part is not the one of this version", "Run road agents")
     end
   end
 end

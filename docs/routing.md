@@ -359,14 +359,3 @@ the route's own work dominates, there is nothing to save.
 - **Validation errors at boot.** Invalid `max_body:`, invalid `on:`, non-trailing `*splat`, invalid `as:`
   route names, more than 6 optional groups, `;`/CR/LF in `content_security_policy`, and invalid `request_ids`
   options raise `ArgumentError` when the class loads.
-
-## Probes
-
-`probes/api/routing.rb`, `probes/api/typed.rb`, `probes/api/hooks.rb`, `probes/api/around.rb`,
-`probes/around_http.rb`, `probes/rack/around_threads.rb`, `probes/api/default_headers.rb`,
-`probes/api/content_security_policy.rb`, `probes/api/request_log.rb`, `probes/api/request_ids.rb`,
-`probes/rack/request_ids.rb`, `probes/api/cors.rb`, `probes/api/rate_limit.rb`, `probes/rate_limit_http.rb`,
-`probes/rack/rate_limit.rb`, `probes/api/method_override.rb`, `probes/rack/method_override.rb`,
-`probes/api/optional_routes.rb`, `probes/api/paths.rb`, `probes/tools/paths_command.rb`,
-`probes/loop_routes.rb`, `probes/body_limit.rb`, `probes/rack/body_limit.rb`, `probes/chunked.rb`,
-`probes/api/chunked_decoder.rb`, `probes/rack/isolation.rb`.

@@ -38,6 +38,11 @@ with a broken spin-doctor:
   same JSON again: true
   standard error: ""
   missing  spin-doctor     is in the bundle and broke (RuntimeError). Update it, or take it out of the Gemfile
+an AGENTS.md of an older road: app.agents, warning, AGENTS.md, Road's part is not the one of this version, Run road agents
+an AGENTS.md with an old part: app.agents, warning, AGENTS.md, Road's part is not the one of this version, Run road agents
+an AGENTS.md without Road's part: nothing to say
+an AGENTS.md with a broken part: nothing to say
+an AGENTS.md of this road: nothing to say
 ran nothing of the app: true
 road spin-up with a good spin-doctor goes on: true
   road: warning: Required Ruby: asked with ruby. Switch

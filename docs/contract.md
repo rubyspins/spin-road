@@ -82,7 +82,7 @@ supported.
 | `csrf_protection`, `csrf_token` | A per-session token, checked on unsafe methods: 403 without it | [api/session](../probes/api/session.rb) |
 | `same_origin_writes` | Refuses unsafe methods from other sites with 422, by `Sec-Fetch-Site`, else `Origin`. Needs no session. Requests with neither header pass, and so does `same-site` unless `subdomains: false`. | [api/web_helpers](../probes/api/web_helpers.rb) |
 | `server_sessions` and its helpers (`road/server_sessions`, `road/sqlite_sessions`) | Opaque cookie identifier backed by a store; details below and in [sessions.md](sessions.md) | [api/server_sessions](../probes/api/server_sessions.rb), [rack/server_sessions](../probes/rack/server_sessions.rb) |
-| The `SessionStore` hooks `load_session(ctx)`, `save_session(ctx)` | **Experimental.** The names changed after 0.5.2. | [api/session](../probes/api/session.rb) |
+| The `SessionStore` hooks `load_session(ctx)`, `save_session(ctx)` | **Experimental** | [api/session](../probes/api/session.rb) |
 | OpenSSL without `road/session` | HMAC works independently. Accessing a disabled session raises. | [api/openssl_no_sessions](../probes/api/openssl_no_sessions.rb) |
 
 **Cookie sessions (`road/session`).** The secret must be 32 bytes or more. The cookie is
@@ -237,48 +237,11 @@ across threads (class instance variables, caches) is not made thread-safe by Roa
 
 | Tool | Level | Check |
 |---|---|---|
-| `road` (new, generate migration, generate resource, generate authentication, generate password-reset, generate email-confirmation, generate two-factor, db migrate, db seed, routes, views, paths, i18n, emails, server, build, test, verify, setup, doctor) | experimental in 1.0: generators may grow | `bin/cli-check`, [tools/paths_command](../probes/tools/paths_command.rb), [tools/i18n_command](../probes/tools/i18n_command.rb), [tools/dev_server](../probes/tools/dev_server.rb), [tools/db_migrate](../probes/tools/db_migrate.rb), [tools/generate_resource](../probes/tools/generate_resource.rb), [tools/generate_resource_access](../probes/tools/generate_resource_access.rb), [tools/generate_password_reset](../probes/tools/generate_password_reset.rb), [tools/generate_email_confirmation](../probes/tools/generate_email_confirmation.rb), [tools/generate_two_factor](../probes/tools/generate_two_factor.rb), [tools/test_database](../probes/tools/test_database.rb), [tools/verify](../probes/tools/verify.rb), [tools/emails](../probes/tools/emails.rb), [tools/generate_resource_lists](../probes/tools/generate_resource_lists.rb), [tools/agent_guide](../probes/tools/agent_guide.rb), [tools/setup_command](../probes/tools/setup_command.rb), [tools/doctor_command](../probes/tools/doctor_command.rb) |
+| `road` (new, generate migration, generate resource, generate authentication, generate password-reset, generate email-confirmation, generate two-factor, db migrate, db seed, routes, views, paths, i18n, emails, server, build, test, verify, setup, agents, doctor) | experimental in 1.0: generators may grow | `bin/cli-check`, [tools/paths_command](../probes/tools/paths_command.rb), [tools/i18n_command](../probes/tools/i18n_command.rb), [tools/dev_server](../probes/tools/dev_server.rb), [tools/db_migrate](../probes/tools/db_migrate.rb), [tools/generate_resource](../probes/tools/generate_resource.rb), [tools/generate_resource_access](../probes/tools/generate_resource_access.rb), [tools/generate_password_reset](../probes/tools/generate_password_reset.rb), [tools/generate_email_confirmation](../probes/tools/generate_email_confirmation.rb), [tools/generate_two_factor](../probes/tools/generate_two_factor.rb), [tools/test_database](../probes/tools/test_database.rb), [tools/verify](../probes/tools/verify.rb), [tools/emails](../probes/tools/emails.rb), [tools/generate_resource_lists](../probes/tools/generate_resource_lists.rb), [tools/agent_guide](../probes/tools/agent_guide.rb), [tools/agents_command](../probes/tools/agents_command.rb), [tools/setup_command](../probes/tools/setup_command.rb), [tools/doctor_command](../probes/tools/doctor_command.rb) |
 | `road build` and `road-build` refuse when `config.ru` (beside the entry or at the project root) adds Rack middleware or cannot be checked; `--allow-rack-middleware` builds anyway. `road doctor` warns. config.ru is parsed, never run | stable | [rack/middleware_warning](../probes/rack/middleware_warning.rb), `bin/cli-check` |
 | `road-build ENTRY -o OUT` | stable | `bin/installed-pair`, `bin/starter-check` |
 | `road-build` with gems that bring C code, named in `spin.toml` | experimental | `bin/probe` (`c_package`), `probes/tools/build_spin_manifest.rb` |
 | `road-views` and `road views [--check] [--module NAME] [VIEWS_DIR] [OUT.rb]`: one parser, the same bytes; VIEWS_DIR defaults to `views`, OUT.rb to `VIEWS_DIR.rb`; `--check` writes nothing and exits 1 on a missing or stale file. Both ship as gem executables | stable | [tools/views_command](../probes/tools/views_command.rb), `bin/probe` (generated/...), `bin/cli-check` |
-
-## Gates
-
-| Gate | Command | Where | When |
-|---|---|---|---|
-| CRuby fast check | `bin/probe --ruby-only` | 3.4, 4.1 on Ubuntu (hosted); 4.0 weekly | every PR |
-| Native parity | `SPINEL_ROOT=... bin/probe` | macOS arm64 and Linux amd64; hosted runners when the compiler builds there, else a required local run | every PR that touches lib/ or probes/, and before a tag |
-| Installed packages | `bin/installed-pair`, `bin/starter-check`, `bin/cli-check` | macOS arm64 | before a tag |
-| Compiler canary | `bin/probe --edge` | any | advisory, weekly |
-| spin-off release | `bin/spinoff-check --latest` | any | fails weekly once RubyGems has a spin-off outside the range |
-| Load and benchmarks | `probes/bench/run`, `bin/membench` | local | never a gate (not deterministic) |
-
-**What fails a gate:**
-
-- A probe whose CRuby output differs from `probes/expected/NAME.txt`.
-- A native output that differs from the CRuby output.
-- A probe without an expected file, or an expected file without a probe.
-- A refused or failed native build.
-- A Spinel checkout at another revision.
-- A `Road::VERSION` that disagrees with the CHANGELOG.
-- A spin-off range, `Gemfile.lock` or doc that disagrees with the others (`bin/spinoff-check`).
-
-Each run's `build/matrix.json` records the platform, the Ruby, the compiler revision and
-version string, and every check's status and diagnostic. Archive it with the candidate's
-package checksums (`bin/support/installed-gems.sh` prints them) as the evidence for a
-release.
-
-## Upgrading to 1.0
-
-For apps upgrading from 0.5.x:
-
-- **Custom `SessionStore` subclasses:** rename `load(ctx)` to `load_session(ctx)` and
-  `save(ctx)` to `save_session(ctx)`. The built-in stores are already renamed.
-- **spin-off:** move to `~> 0.17.0` if you use `road/sqlite`.
-- **Spinel:** rebuild your compiler at the new `Road::SPINEL`. `road doctor` checks it.
-- **Apps made from the starter:** in the original inventory example, the starter's `bin/check` exited 0 when a
-  test failed. Take the new `bin/check` from `road new`.
 
 ## Reporting a problem
 

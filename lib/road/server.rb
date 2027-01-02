@@ -69,6 +69,7 @@ class Road
     ACCEPT_PATIENCE = 0.003 # seconds a worker leaves a new connection to one that has fewer
     ACCEPT_PAUSE = 0.0001   # and how long it sleeps between looks when it has nothing else to do
     FILES_PAUSE = 0.01 # the same, when no open file is left for a new connection
+    PAUSE_RETRY = 1.0 # seconds without ACCEPT_PAUSE once it took far longer than asked
     EVEN_WORKERS = 16 # up to this many workers share connections evenly (accept_quota)
     CONNECTION_CLOSE = /^connection:[^\r\n]*close/i
 
@@ -317,6 +318,7 @@ class Road
       @out_of_files = false # said once
       @broken_lookups = {} # cached_get prefixes whose lookup raised, already reported
       @accept_since = 0.0 # when this worker first left a waiting connection to another
+      @no_pause_until = 0.0 # when accept_pause may sleep again
       @counts = nil # WorkerCounts, when forked workers share connections evenly
       @worker_index = 0
       @counted = 0
@@ -1326,6 +1328,21 @@ class Road
       spare < ACCEPT_BATCH ? spare + 1 : ACCEPT_BATCH
     end
 
+    # A short sleep while another worker takes the connection. On some virtual machines any
+    # sleep lasts 15 ms. That would use up the patience above while the other workers sleep
+    # too, and the first to wake would take all that wait. So a sleep that long does not count,
+    # and for the next second the worker looks again at once.
+    def accept_pause(now)
+      return if now < @no_pause_until
+
+      sleep ACCEPT_PAUSE
+      woke = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      return if woke - now < ACCEPT_PATIENCE
+
+      @accept_since += woke - now
+      @no_pause_until = woke + PAUSE_RETRY
+    end
+
     # A client refused in the middle of its body is still sending it. Closing now would answer
     # those bytes with a reset, and the client would lose the refusal (a 413, say) before
     # reading it. So nothing more is written, and what comes is thrown away until the client
@@ -1444,7 +1461,7 @@ class Road
             # overflow the listen backlog, and clients then see connect timeouts.
             accepted = 0
             quota = accept_quota(bufs.length, now)
-            sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
+            accept_pause(now) if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
               out_of_files(ready.length == 1) if client == -2

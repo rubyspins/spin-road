@@ -54,12 +54,18 @@ end
 GUIDE = File.read(File.join(ROOT, "examples/starter/AGENTS.md"))
 packaged = Dir.chdir(ROOT) { Gem::Specification.load("spin-road.gemspec").files }
 named = GUIDE.scan(%r{docs/[\w-]+\.md}).uniq
+puts "Road's part is the whole file: #{GUIDE.start_with?("<!-- road:start -->\n") && GUIDE.end_with?("\n<!-- road:end -->\n")}"
 puts "guides named: #{named.size}, missing from the gem: #{named - packaged}"
 puts "guides in the gem: #{packaged.grep(%r{\Adocs/}).map { |file| File.basename(file, ".md") }.sort.join(" ")}"
 spinoff = GUIDE.scan(/Spinoff's `([\w-]+\.md)`|and `([\w-]+\.md)` for lists/).flatten.compact.uniq
 puts "Spinoff guides named: #{spinoff.size}, missing: #{spinoff.reject { |file| File.file?(File.join(SPINOFF, "docs", file)) }}"
 broken = packaged.grep(%r{\Adocs/}).reject { |file| File.file?(File.join(ROOT, file)) }
 puts "packaged guides that do not exist: #{broken}"
+
+# docs/recipes.md shows the code that probes/api/recipes.rb runs, line by line.
+tested = File.readlines(File.join(ROOT, "probes/api/recipes.rb"), encoding: "UTF-8").map(&:strip)
+shown = File.read(File.join(ROOT, "docs/recipes.md"), encoding: "UTF-8").scan(/^```ruby\n(.*?)^```$/m).flatten.flat_map(&:lines).map(&:strip)
+puts "recipes: #{shown.size > 80 ? "shown" : "too few"}, lines that no probe runs: #{shown - tested}"
 
 commands = GUIDE.scan(/`bundle exec road ([^`]+)`/).flatten.uniq
 app = starter("my app")
@@ -70,11 +76,16 @@ commands.each do |command|
   run app, command, ROAD, *words, env: { "INVENTORY_DB" => File.join(TMP, "app.sqlite3") }
 end
 
-# Whatever the app is called, the guide is the same, and Road never writes to it again.
+# Whatever the app is called, the guide is the same. Only road agents writes to it again.
 %w[bookstore tea_shop].each do |name|
   run TMP, "road new #{name}", ROAD, "new", name, env: { "BUNDLE_GEMFILE" => nil }
   puts "  the same guide: #{File.read(File.join(TMP, name, "AGENTS.md")) == GUIDE}"
 end
+other = File.join(TMP, "by hand")
+FileUtils.mkdir_p(other)
+File.write(File.join(other, "Gemfile"), "")
+run other, "agents", ROAD, "agents"
+puts "  the same guide: #{File.read(File.join(other, "AGENTS.md")) == GUIDE}"
 File.write(File.join(app, "AGENTS.md"), "My own rules\n")
 generate app, "with a guide of its own", "password-reset"
 puts "  my guide: #{File.read(File.join(app, "AGENTS.md"))}"

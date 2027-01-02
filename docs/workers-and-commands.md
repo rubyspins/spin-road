@@ -108,8 +108,3 @@ exit cli.run(ARGV)
 - `Road::CLI` raises `ArgumentError` at boot if you register a command, task, or check twice; register a
   command whose first word shadows `doctor`, `help`, `task`, or `version`; set `default` to an unregistered
   command; or define a task named `"list"` or containing spaces.
-
-## Probes
-
-`probes/server/check.rb`, `probes/lifecycle/check.rb`, `probes/worker.rb`, `examples/outbox/check.rb`,
-`probes/cli/check.rb`.

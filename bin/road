@@ -9,6 +9,7 @@
 #   road generate email-confirmation [--dry-run]  a link that confirms the address of an account
 #   road generate two-factor [--dry-run]      codes from an authenticator app after the password
 #   road generate model NAME --table TABLE [--db PATH] [--dry-run]  emit or update literal model columns from SQLite
+#   road profile [ENTRY]                     road server with spin-profiler attached, then a report
 #   road views [--check] [VIEWS_DIR] [OUT.rb]  the templates in views/ into views.rb, as road-views does
 #   road routes [--json] [ENTRY.rb]          the app's routes, with their names
 #   road build ENTRY.rb -o OUTPUT [...]       road-build, with its options and its exit status
@@ -18,6 +19,7 @@
 #   road verify [--ruby-only] [--json]       every check of the app, saying which ran
 #   road spin-up [--dry-run] [--check-native] [...]  prepare and start an app in local development
 #   road setup [--dry-run]                    install the pinned Spinel compiler into the user cache
+#   road agents [--check]                     Road's part of AGENTS.md, for the installed version
 #   road doctor [--json]                      Ruby, gems, the compiler pin and tools: ok, or what is missing
 #   road help [COMMAND]
 #
@@ -26,6 +28,7 @@
 require "fileutils"
 require "rbconfig"
 require_relative "../lib/road/version"
+require_relative "../lib/road/agents_command"
 require_relative "../lib/road/argon2"
 require_relative "../lib/road/authentication_command"
 require_relative "../lib/road/email_confirmation_command"
@@ -36,6 +39,7 @@ require_relative "../lib/road/paths_command"
 require_relative "../lib/road/routes_command"
 require_relative "../lib/road/i18n_command"
 require_relative "../lib/road/dev_server"
+require_relative "../lib/road/profile_command"
 require_relative "../lib/road/migration_plan"
 require_relative "../lib/road/file_batch"
 require_relative "../lib/road/db_command"
@@ -62,9 +66,15 @@ module RoadCommand
   RESERVED = %w[road spinoff spin_off rack puma sqlite3 json test app bin db build lib config server
                 object kernel class module string].freeze
 
+  # What road new adds for a flag: path in the app => file in examples/delivery.
+  DELIVERY = {
+    "--ci" => { ".github/workflows/ci.yml" => "ci.yml" },
+    "--docker" => { "Dockerfile" => "Dockerfile", ".dockerignore" => "dockerignore" }
+  }.freeze
+
   HELP = {
     "new" => <<~TEXT,
-      road new NAME [--frontend NAME] [--path DIR] [--source URL] [--dry-run]
+      road new NAME [--ci] [--docker] [--frontend NAME] [--path DIR] [--source URL] [--dry-run]
         Creates DIR/NAME (DIR defaults to the current directory) from the starter: a JSON
         service on SQLite with one Spinoff migration, a test and bin/check. Add
         --frontend NAME (for example, --frontend solid with the spin-solid gem installed)
@@ -75,7 +85,9 @@ module RoadCommand
         lists the files and writes nothing. Installs nothing: run bundle install yourself.
         The Gemfile asks for exactly this road's version (a road run from a source checkout
         writes a path: line instead) and the spin-off versions it supports. --source URL
-        takes both gems from that gem server.
+        takes both gems from that gem server. --ci adds a GitHub Actions workflow that runs
+        road verify, and --docker a Dockerfile, for Docker or Podman, that builds an image
+        with the native program. Neither deploys anything, and neither goes with --frontend yet.
     TEXT
     "generate" => <<~TEXT,
       road generate migration NAME [--dry-run]
@@ -106,6 +118,7 @@ module RoadCommand
     "i18n" => Road::I18nCommand.help("road i18n"),
     "spin-up" => Road::SpinUpCommand.help("road spin-up"),
     "server" => Road::DevServer.help("road server"),
+    "profile" => Road::ProfileCommand.help,
     "db" => Road::DbCommand.help("road db"),
     "build" => <<~TEXT,
       road build ENTRY.rb -o OUTPUT [--gem NAME]... [-I DIR]... [--timeout SECONDS] [--allow-rack-middleware] [--no-assets] [--no-rbs] [--offline] [--allow-native-build] [-- COMPILER_FLAG...]
@@ -135,6 +148,7 @@ module RoadCommand
     "emails" => Road::EmailsCommand.help("road emails"),
     "verify" => Road::VerifyCommand.help("road verify"),
     "setup" => Road::SetupCommand.help("road setup"),
+    "agents" => Road::AgentsCommand.help("road agents"),
     "doctor" => Road::DoctorCommand.help("road doctor"),
     "help" => "road help [COMMAND]\n"
   }.freeze
@@ -152,12 +166,14 @@ module RoadCommand
     when "i18n" then Road::I18nCommand.run(argv, "road i18n")
     when "spin-up" then Road::SpinUpCommand.run(argv, "road spin-up")
     when "server" then Road::DevServer.run_cli(argv, "road server")
+    when "profile" then Road::ProfileCommand.run_cli(argv)
     when "db" then Road::DbCommand.run(argv, "road db")
     when "build" then build(argv)
     when "test" then test_app(argv)
     when "emails" then Road::EmailsCommand.run(argv)
     when "verify" then Road::VerifyCommand.run(argv)
     when "setup" then Road::SetupCommand.run(argv, "road setup")
+    when "agents" then Road::AgentsCommand.run(argv, "road agents")
     when "doctor" then Road::DoctorCommand.run(argv, "road doctor")
     when nil, "help", "-h", "--help" then help(argv.first)
     when "-v", "--version"
@@ -191,6 +207,7 @@ module RoadCommand
   def new_app(argv)
     argv = argv.dup
     dry = !argv.delete("--dry-run").nil?
+    delivery = DELIVERY.keys.select { |flag| argv.delete(flag) }
     parent = Dir.pwd
     if (at = argv.index("--path"))
       parent = argv[at + 1]
@@ -217,6 +234,7 @@ module RoadCommand
       end
       return refuse("--frontend needs a lowercase name (for example: solid)", 2) unless frontend && FRONTEND_NAME.match?(frontend)
     end
+    return refuse("#{delivery.first} doesn't build a frontend yet: leave out one of the two", 2) if frontend && delivery.any?
     return refuse("usage: #{HELP["new"].lines.first.strip}", 2) unless argv.length == 1 && !argv[0].start_with?("-")
 
     name = argv[0]
@@ -233,7 +251,7 @@ module RoadCommand
       return refuse(err) if err
     end
 
-    entries = starter_entries(adapter, frontend:)
+    entries = starter_entries(adapter, frontend:) + delivery_entries(delivery)
     puts "#{dry ? "would create" : "create"} #{dest}"
     entries.each { |entry| puts "  #{entry[:path]}" }
     return 0 if dry
@@ -317,6 +335,12 @@ module RoadCommand
     entries[index["app.rb"]][:mount_assets] = true if !adapter_paths["app.rb"] && index.key?("app.rb")
 
     entries
+  end
+
+  def delivery_entries(flags)
+    flags.flat_map do |flag|
+      DELIVERY.fetch(flag).map { |path, file| { path:, source: File.join(ROOT, "examples", "delivery", file), verbatim: false, mount_assets: false } }
+    end
   end
 
   def frontend_manifest_for(adapter, frontend, entries)
@@ -482,6 +506,7 @@ module RoadCommand
 
     env = Road::Verify::Tests.databases(Dir.pwd).to_h { |variable| [variable, nil] }
     env["SPINEL_ROOT"] = toolchain.root if toolchain.ok?
+    env.merge!(Road::FrozenLiterals.env(ENV.to_h.slice("RUBYOPT")))
     system(env, [check, check]) # the array form: no shell, so a path with spaces stays one path
     status_of($?)
   end

@@ -12,6 +12,7 @@ Road version the app asks for.
 | [`road new NAME`](#road-new) | Creates an app |
 | [`road spin-up`](#road-spin-up) | Installs what's missing, prepares the database and starts the app |
 | [`road server`](#road-server) | Starts an app that is already set up |
+| [`road profile`](#road-profile) | Starts the app, and reports slow routes and repeated queries when it stops |
 | [`road generate resource`](#road-generate-resource) | Writes a table, a model, routes, pages and tests |
 | [`road generate authentication`](#road-generate-authentication) | Writes accounts and sign-in |
 | [`road generate password-reset`](#road-generate-password-reset) | Lets people choose a new password by email |
@@ -27,10 +28,11 @@ Road version the app asks for.
 | [`road verify`](#road-verify) | Runs every check and says which ones ran |
 | [`road build`](#road-build) | Builds the native program |
 | [`road setup`](#road-setup) | Installs the compiler |
+| [`road agents`](#road-agents) | Updates what `AGENTS.md` tells coding agents about Road |
 | [`road doctor`](#road-doctor) | Says what is missing on this machine |
 | `road help [COMMAND]`, `road --version` | |
 
-Commands that write files take `--dry-run`, which shows what they would do and changes nothing. They write every file or
+Commands that write files take `--dry-run` or `--check`, which change nothing. They write every file or
 none, so a mistake never leaves you with half a feature.
 
 Every command exits with 0 when it worked, 1 when it refused or failed, and 2 when it didn't understand its arguments.
@@ -45,11 +47,16 @@ Creates `bookstore/` from [the starter app](../examples/starter), under your nam
 `BOOKSTORE_DB` for the database's path. It installs nothing. The Gemfile asks for the version of Road that made the app.
 
 `AGENTS.md` tells coding agents which command to run or which guide to read for each task. The guides come with the gem, in
-`$(bundle show spin-road)/docs/`. The file is yours: Road never changes it again.
+`$(bundle show spin-road)/docs/`. Write your own rules outside Road's two markers, and run [`road agents`](#road-agents)
+after you update Road.
 
 A name has up to 40 lowercase letters, digits and `_`, and starts with a letter. Road refuses names that clash with a gem,
 and never writes into a folder that exists.
 
+- `--ci` adds `.github/workflows/ci.yml`, which runs [`road verify`](#road-verify) on GitHub for every push to `main` and
+  every pull request, with the compiler your version of Road was tested with.
+- `--docker` adds a `Dockerfile` and `.dockerignore`, for [an image with only the native program](containers.md). Podman
+  takes them too.
 - `--path DIR` creates the app in another folder.
 - `--frontend solid` adds a Solid frontend, from the optional `spin-solid` gem. Without it, your app needs no Node.
 - `--source URL` takes the gems from your own gem server, over HTTP or as `file:///path/to/index`.
@@ -103,6 +110,30 @@ Rack keeps serving on CRuby. Road checks once at startup and again after changes
 and views. It ignores build outputs and discards results for older edits. The status shows the last successful
 check and compiler errors. A pass means the app compiled. Run `road test` separately for tests. Add `--no-reload` for a
 startup-only check. The executable stays in a temporary directory and is never started by the watcher.
+
+## road profile
+
+```sh
+bundle exec road profile
+```
+
+Runs your app like `road server`. Use it in a browser, then press Ctrl-C to see its routes, their times, and how many queries
+each made:
+
+```
+METHOD  ROUTE            REQUESTS  MEDIAN     P95  MAX QUERIES
+GET     /books                  3   501us  1702us            4
+[spin-profiler] FAIL possible_n_plus_one GET /books stmt=#6 op=select source=app.rb:40 count=3 ...
+```
+
+The second part names the line of a query that repeats in a loop. Times come from Ruby on your machine, so compare them with
+each other, not with the native build. The first request also opens the database, which counts as a few queries.
+
+It needs a gem, in development only: `gem "spin-profiler", "~> 0.5", group: :development`. Your app's code stays as it is, and
+the native program contains none of this. Each start writes a file in `build/profile/`, without SQL text, parameters or other
+values. Compare two with `bundle exec spin-profiler diff BEFORE AFTER`.
+
+It takes `--port`, `--bind`, `--no-reload` and `--poll`, and needs a Ruby entry such as `server.rb`, not `config.ru`.
 
 ## road generate resource
 
@@ -225,12 +256,13 @@ bundle exec road routes
 ```
 
 ```text
-GET     /books           books
-POST    /books
-GET     /books/:id(int)  book
+GET     /books           books  app.rb:12
+POST    /books                  app.rb:16
+GET     /books/:id(int)  book   app.rb:24
 ```
 
-Lists every route in `app.rb`: its method, its path and the name it got from [`as:`](routing.md#optional-segments-and-named-routes).
+Lists every route in `app.rb`: its method, its path, the name it got from [`as:`](routing.md#optional-segments-and-named-routes), and
+the file and line of its block. A route that a gem adds has no place to show.
 Routes of mounted apps are included. It loads the file but starts no server.
 
 - `road routes other_app.rb` reads another file.
@@ -283,7 +315,9 @@ bundle exec road test
 Runs the app's `bin/check`: every test on Ruby, then the build and the same tests natively. The first run installs the
 compiler. `--offline` skips that and tests on Ruby only while there is no compiler. With a frontend, its checks run first.
 
-Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`.
+Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`. Ruby runs with
+`--enable-frozen-string-literal`, as it does for `road server`, `road db` and `road verify`, because Spinel freezes literals
+too. An option in your own `RUBYOPT` wins.
 
 ## road verify
 
@@ -291,8 +325,8 @@ Tests use databases of their own in `build/`, never the one in `BOOKSTORE_DB`.
 bundle exec road verify
 ```
 
-Is the app ready to hand over? This checks its gems, migrations, models, generated files and frontend, then runs the tests on
-Ruby and natively:
+Is the app ready to hand over? This checks its gems, migrations, models, generated files, SQL text and frontend, then runs
+the tests on Ruby and natively:
 
 ```
 gems       ok        the bundle is complete
@@ -300,6 +334,7 @@ migrations ok        every migration ran on an empty database
 models     ok        they match the migrated database
 generated  FAILED    views.rb: road views: views.rb is stale (changed: hello.erb): run road views
            next: bundle exec road views
+sql        ok        no computed value is part of SQL text
 frontend   skipped   the app has no frontend
 ruby       ok        2 of 2 test files ran
 native     NOT RUN   waits for generated
@@ -309,6 +344,18 @@ verify: generated, native did not pass
 
 `skipped` means the app has nothing to check there. `NOT RUN` means a check is needed and didn't happen, for example because the
 compiler isn't installed, so it never counts as a pass.
+
+`sql` finds values put into the SQL text you give Spinoff, where a visitor could write SQL of their own:
+
+```ruby
+DB.fetch_all("SELECT * FROM books WHERE title = '#{title}'")        # found
+DB.fetch_all("SELECT * FROM books WHERE title = ?", [title])        # bound
+DB.fetch_all("SELECT * FROM books ORDER BY #{ORDERS.fetch(order)}") # picked from a constant
+```
+
+It helps, but proves nothing: it looks inside one method at a time, so a text that another method makes is not found.
+Migrations and tests are left out. If a value is safe for a reason it can't see, say so on that line or the one above:
+`# sql: allow REASON`.
 
 It installs nothing, changes nothing outside `build/`, and runs the migrations on a temporary database. The tests are the ones
 your `bin/check` runs: it must write each one's output to `build/NAME-ruby.txt` and `build/NAME-native.txt`, as a new app's does.
@@ -358,6 +405,26 @@ Road then checks that it is the right version and never changes it. A stalled do
 Apps with accounts need OpenSSL's headers when the compiler is built: `libssl-dev` on Debian and Ubuntu, `openssl-devel` on
 Fedora, `openssl@3` from Homebrew. If they were missing, `road setup` says so. Install them and run it again.
 
+## road agents
+
+```sh
+bundle exec road agents
+```
+
+Brings Road's part of `AGENTS.md` up to date with the Road version in your bundle. Run it after you update Road,
+or in an app that has no `AGENTS.md` yet. It needs no connection.
+
+Road's part stands between `<!-- road:start -->` and `<!-- road:end -->`. Everything outside them is yours and stays as it is.
+Changes you make between them are lost at the next update.
+
+Apps made before Road 0.21 have no markers. If you never changed the file, Road replaces it. Otherwise it adds its part at the
+end and leaves your text alone: remove what is now there twice.
+
+`--check` changes nothing, and exits with 1 when Road's part is missing or old, for example in CI.
+
+Most coding agents read `AGENTS.md`. Claude Code does too, from version 2.1.277, unless the project has a `CLAUDE.md`. In that
+case add a line with `@AGENTS.md` to it.
+
 ## road doctor
 
 ```sh
@@ -366,6 +433,7 @@ bundle exec road doctor
 
 Checks Ruby, the gems, the compiler, a C compiler, git and SQLite, and prints a line for each: ok, or what is missing. It
 exits with 1 if anything is, and with 2 if a check itself broke. It also warns about Rack middleware that a native program won't run.
+It warns too when `AGENTS.md` has text from another version of Road, which [`road agents`](#road-agents) updates.
 
 `--json` prints one JSON document instead: a `schema` number, `ok`, and `results` with an `id`, a `status` (`pass`, `warning`,
 `failure` or `skipped`), a `title`, the `evidence` and a `remedy`.

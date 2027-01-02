@@ -10,7 +10,8 @@
 #   1. road new: help, a dry run that writes nothing, bad and reserved names, a refused
 #      existing destination, and the app it makes equals the starter with its names
 #      replaced (compared by an independent sed);
-#   2. road doctor names what it checks and prints no environment values;
+#   2. road agents writes the same guide as road new, and road doctor names what it checks and prints no
+#      environment values;
 #   3. the app boots: road test and road verify (CRuby, then native), and the same requests on Rack and
 #      on the native binary;
 #   4. road generate migration add_stock_to_items: the generated migration, once filled in,
@@ -110,6 +111,11 @@ for guide in $(grep -o 'docs/[a-z-]*\.md' "$APP/AGENTS.md" | sort -u); do
   [ -s "$ROAD_GUIDES/$guide" ] || fail "AGENTS.md names $guide, which the installed gem lacks"
 done
 echo "  AGENTS.md names only guides in the installed gem"
+expect_status 0 "road agents --check in a new app" road_in_app agents --check
+rm "$APP/AGENTS.md"
+expect_status 1 "road agents --check without the file" road_in_app agents --check
+expect_status 0 "road agents" road_in_app agents
+cmp "$APP/AGENTS.md" "$ROAD_ROOT/examples/starter/AGENTS.md" || fail "road agents and road new write different guides"
 road_in_app doctor | tee "$WORK/doctor.txt" | sed 's/^/    /'
 grep -q '^doctor: all checks pass$' "$WORK/doctor.txt" || fail "road doctor found something missing"
 if grep -qF "$SPINEL_ROOT" "$WORK/doctor.txt"; then fail "road doctor printed SPINEL_ROOT's value"; fi

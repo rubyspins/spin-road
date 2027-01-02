@@ -45,6 +45,7 @@ end
 | Sinatra / Roda | Road | Where to read more |
 | --- | --- | --- |
 | `params`, `request.body`, `json_parser` | `params`, `query`, `form`, `body`, `json_body` | [Requests and responses](requests-and-responses.md#reading-the-request) |
+| Return a `String` | `text(string)` or `html(string)`: a returned `String` is not sent | [Requests and responses](requests-and-responses.md#writing-the-response) |
 | `json` plugin / `sinatra-contrib` | `json(value)`, or return a `Hash`/`Array` from a block | [Requests and responses](requests-and-responses.md#writing-the-response) |
 | `throw :halt` / `r.halt` | `halt`, `redirect`, `not_found!` (`Road::Halt < Exception`) | [Requests and responses](requests-and-responses.md#writing-the-response) |
 | `request.cookies`, `set_cookie` | `cookie`, `cookies`, `set_cookie`, `delete_cookie` | [Requests and responses](requests-and-responses.md#cookies) |
@@ -146,8 +147,3 @@ class App < Road
   end
 end
 ```
-
-## Probes
-
-`probes/rack/middleware_warning.rb`, `probes/api/around.rb`, `probes/around_http.rb`,
-`probes/rack/around_threads.rb`.

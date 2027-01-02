@@ -152,7 +152,8 @@ The native server refuses bodies over `MAX_BODY` (64 KiB by default); set `max_b
 | --- | --- |
 | `text(s)`, `html(s)` | Sets body with `text/plain` or `text/html; charset=utf-8` |
 | `json(value)` | Sends a `String` as-is with `application/json`; encodes a `Hash` or `Array` with `JSON.generate` |
-| Return a `Hash` or `Array` | Encoded as JSON when the route, `not_found`, or `error` block wrote no body; other return values are ignored |
+| Return a `Hash` or `Array` | Encoded as JSON when the route, `not_found`, or `error` block wrote no body |
+| Return a `String` | **Not sent**, unlike Sinatra and Roda: use `text` or `html`. On CRuby, Road warns once for each such route |
 | `status(code)` | Sets the HTTP status code |
 | `content_type(type)`, `set_header(name, value)` | Sets response headers (names lowercased; CR or LF raises `ArgumentError`) |
 | `halt(status = nil, body = nil)` | Stops the route or filter at once (`after` filters still run); a `Hash` or `Array` body is sent as JSON |
@@ -275,14 +276,3 @@ end
 - `stream` raises `Road::StreamClosed` (`< Exception`) if the client disconnects or stalls past
   `WRITE_TIMEOUT`.
 - `accepts` halts with `406 Not Acceptable` when no offered format matches `Accept`.
-
-## Probes
-
-`probes/api/request.rb`, `probes/api/json_body.rb`, `probes/api/returns.rb`, `probes/api/client.rb`,
-`probes/api/web_helpers.rb`, `probes/api/route_pattern.rb`, `probes/api/memo.rb`, `probes/isolation.rb`,
-`probes/api/typed_params.rb`, `probes/nested_params.rb`, `probes/api/multipart.rb`, `probes/server/check.rb`,
-`probes/api/cookie_domain.rb`, `probes/api/static.rb`, `probes/api/byte_ranges.rb`,
-`probes/rack/byte_ranges.rb`, `probes/api/assets.rb`, `probes/rack/assets.rb`, `probes/streaming.rb`,
-`probes/rack/streaming.rb`, `probes/api/formats.rb`, `probes/api/flash.rb`, `probes/api/forms.rb`,
-`probes/api/i18n.rb`, `probes/tools/i18n_command.rb`, `probes/views/probe.rb`, `probes/api/jwt.rb`,
-`probes/api/bearer_token.rb`, `bin/membench`.

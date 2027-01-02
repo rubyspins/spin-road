@@ -17,11 +17,12 @@ Gem::Specification.new do |s|
   # road new copies the starter's files, as its FILES list names them.
   starter = File.readlines(File.join(__dir__, "examples/starter/FILES"), chomp: true)
     .reject { |line| line.empty? || line.start_with?("#") }.map { |file| "examples/starter/#{file}" }
+  delivery = Dir["examples/delivery/*"] # road new --ci and --docker
   # The guides that an app's AGENTS.md names, for people and agents without a connection.
   guides = Dir["docs/*.md"] - ["docs/benchmarks.md"]
   s.files = Dir["lib/**/*.rb", "road/*.rb", "sig/**/*.rbs"] + ["spin.toml", "road.rb", "spin-road.rb"] +
             ["bin/road", "bin/road-build", "bin/road-views", "README.md", "CHANGELOG.md", "LICENSE",
-             "examples/starter/FILES"] + starter + guides
+             "examples/starter/FILES"] + starter + delivery + guides
   s.bindir = "bin"
   s.executables = %w[road road-build road-views]
   s.required_ruby_version = ">= 3.4"

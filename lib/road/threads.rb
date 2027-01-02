@@ -278,6 +278,8 @@ class Road
       done_lock = Mutex.new
       done = []
       ws_writes = []
+      @streams = 0 # stream blocks running in the pool; this and the next are under done_lock
+      @streams_closed = false
       pool = Array.new(@threads) { Thread.new { pool_worker(work_q, done_lock, done, ws_writes, wake_w) } }
       tick = @idle_timeout < 1.0 ? @idle_timeout : 1.0
       next_sweep = Process.clock_gettime(Process::CLOCK_MONOTONIC) + tick
@@ -324,7 +326,7 @@ class Road
           if fd == listener
             accepted = 0
             quota = accept_quota(bufs.length, now)
-            sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
+            accept_pause(now) if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
               out_of_files(ready.length == 1) if client == -2
@@ -457,6 +459,7 @@ class Road
     # @rbs head: String
     def run_pooled_stream(fd, conn_id, head, block, chunked, done_lock, ws_writes, wake_w)
       ack = Queue.new
+      done_lock.synchronize { @streams += 1 }
       return false unless send_pooled_bytes(fd, conn_id, head, ack, done_lock, ws_writes, wake_w)
 
       out = Road::StreamWriter.new(lambda do |bytes|
@@ -473,6 +476,8 @@ class Road
     rescue StandardError => e
       warn "stream: #{e.message} (#{e.class})"
       false
+    ensure
+      done_lock.synchronize { @streams -= 1 }
     end
 
     # @rbs fd: Integer
@@ -484,8 +489,12 @@ class Road
 
       should_wake = done_lock.synchronize do
         was_empty = ws_writes.empty?
-        ws_writes << PendingFrame.new(fd, conn_id, bytes, ack)
-        was_empty
+        if @streams_closed
+          ack << false # the loop has ended, and nothing would answer
+        else
+          ws_writes << PendingFrame.new(fd, conn_id, bytes, ack)
+        end
+        was_empty && !@streams_closed
       end
       Road::WakePipe.wake(wake_w) if should_wake
       ack.pop == true
@@ -775,6 +784,10 @@ class Road
       idle.each { |fd| close_threaded_conn(net, bufs, seen, conns, in_flight, fd) }
     end
 
+    # How long the worker waits, past the deadline, for the ensure blocks of streams it cut
+    # off. Less than the second after which the parent kills it (stop_children).
+    STREAM_GRACE = 0.5
+
     def finish_stop_threaded(net, bufs, seen, conns, in_flight, pending, work_q, pool, done_lock, ws_writes, wake_r, wake_w)
       @wake_w = -1
       work_q.close
@@ -783,11 +796,22 @@ class Road
       leftover = done_lock.synchronize do
         batch = ws_writes.dup
         ws_writes.clear
+        @streams_closed = true
         batch
       end
       leftover.each { |frame| frame.ack << false if frame.ack }
+      wait_for_streams(done_lock)
       pool.each(&:join) if pending[0] == 0
       Road::WakePipe.close(wake_r, wake_w)
+    end
+
+    def wait_for_streams(done_lock)
+      limit = Process.clock_gettime(Process::CLOCK_MONOTONIC) + STREAM_GRACE
+      while done_lock.synchronize { @streams } > 0
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= limit
+
+        sleep 0.01
+      end
     end
 
     def sweep_idle_threaded(net, bufs, seen, conns, in_flight, done_lock, ws_writes, now)

@@ -103,7 +103,7 @@ by its own pages. It does not sign anyone in: check that separately.
 It reads `Sec-Fetch-Site` and allows `same-origin` and, unless `subdomains: false`, `same-site`. Browsers leave that header out
 on plain HTTP, except on localhost, and old ones never send it. Then `Origin` must equal the app's own
 address (`base_url`), so a proxy that ends HTTPS must pass on `Host` and set
-`X-Forwarded-Proto: https`, or those browsers get a 422. Probe: `probes/api/web_helpers.rb`.
+`X-Forwarded-Proto: https`, or those browsers get a 422.
 
 ## Server-side sessions
 
@@ -155,8 +155,7 @@ in a cookie of its own, `<cookie>.csrf` (HttpOnly, with the same Path, Domain, S
 and Max-Age), and is checked against the form field or `X-CSRF-Token` header as usual.
 The first change beyond the token, or a login, creates the stored session and deletes
 that cookie. Logging out deletes it too. Anonymous traffic therefore cannot grow the
-table, at the cost of one more cookie for signed-out visitors. Probe:
-`probes/api/server_sessions.rb`.
+table, at the cost of one more cookie for signed-out visitors.
 
 ### Rules
 
@@ -188,7 +187,7 @@ table, at the cost of one more cookie for signed-out visitors. Probe:
 
 ### Database cost (SQLite, per request)
 
-Measured by `probes/api/server_sessions.rb`, counting this process's statements:
+How many statements each request runs:
 
 | Request | Statements |
 |---|---:|

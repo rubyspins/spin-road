@@ -1,0 +1,32 @@
+# Runs road verify on every push and pull request: the tests on Ruby and natively, the
+# migrations, and whether generated files such as views.rb are up to date.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libssl-dev
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.1"
+          bundler-cache: true
+      # The compiler is the exact commit that the app's version of Road was tested with.
+      - id: spinel
+        run: echo "commit=$(bundle exec ruby -e 'require "road/version"; print Road::SPINEL')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/spin-road/spinel
+          key: spinel-${{ runner.os }}-${{ runner.arch }}-${{ steps.spinel.outputs.commit }}
+      - run: bundle exec road setup
+      - run: bundle exec road verify

@@ -71,6 +71,15 @@ Dir.mktmpdir do |base|
   show "installed, but not in the bundle", app, lib: good, activate: false
   show "with spin-doctor", app, lib: good
   show "with a broken spin-doctor", app, lib: broken
+  guide = File.join(app, "AGENTS.md")
+  old = File.read(File.join(__dir__, "agents_command/0.20.1.md"))
+  { "of an older road" => old, "with an old part" => "Mine\n<!-- road:start -->\nOld\n<!-- road:end -->\n", "without Road's part" => "Mine\n",
+    "with a broken part" => "<!-- road:start -->\n", "of this road" => File.read(File.join(ROOT, "examples/starter/AGENTS.md")) }.each do |name, text|
+    File.write(guide, text)
+    results = JSON.parse(doctor(app, "--json").first)["results"]
+    puts "an AGENTS.md #{name}: #{results.find { |result| result["id"] == "app.agents" }&.values&.join(", ") || "nothing to say"}"
+  end
+  File.delete(guide)
   puts "ran nothing of the app: #{Dir.children(app).sort == %w[Gemfile config.ru server.rb]}"
   spin_up = File.join(ROOT, "lib/road/spin_up_command.rb")
   { "good" => good, "broken" => broken }.each do |name, lib|

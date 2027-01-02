@@ -50,6 +50,7 @@ Each worker does the following:
      before the deadline.
    - A file response or `stream` response being sent finishes if it completes before the
      deadline; otherwise it stops without the final chunk and runs its `ensure` block.
+     With `road/threads`, the worker waits up to half a second past the deadline for it.
 
    A connection closes after its last response, even if it asked for keep-alive.
 5. It exits 0 when nothing is left, or at the deadline. Whatever is left at the deadline
@@ -68,27 +69,6 @@ parent logs `process PID still running ... killing it` to stderr. The parent the
 exits 0. Repeated SIGTERMs change nothing. This matters because systemd's default
 `KillMode=control-group` sends SIGTERM to every process of the unit, and the parent
 passes on another.
-
-### Measured stop times
-
-The probe sets `SHUTDOWN_TIMEOUT=2`. Times run from the first SIGTERM to the parent's exit
-and are the same on CRuby and native within a few hundredths of a second (December 2026,
-Spinel 2cee0d01). Linux amd64 ran emulated in Docker on the same Mac.
-
-| What was open at SIGTERM | macOS arm64 | Linux amd64 |
-| --- | --- | --- |
-| Idle keep-alive connection, 1 / 2 workers | 0.01 s / 0.04 s | 0.01 s / 0.03 s |
-| Handler sleeping 0.8 s (response delivered) | 0.78–0.79 s | 0.80–0.83 s |
-| SIGTERM to every process at once, handler sleeping 0.8 s | 0.8 s, response delivered | 0.8 s, response delivered |
-| Upload stalled halfway (cancelled, temporary file removed) | 2.05 s | 2.03–2.06 s |
-| Download, client stopped reading, 2 workers | 3.0 s (deadline plus the parent's second) | 2.03 s |
-| Download, client stopped reading, 1 worker | 5.0 s (the write's stall limit) | 2.02 s |
-| WebSocket open (1001 sent) | 0.01–0.04 s | 0.01–0.03 s |
-| Job running 0.9 s (the job finishes) | 0.87 s | 0.93 s |
-| Worker killed: replacement serving | 1.03–1.07 s | 1.01–1.02 s |
-
-Over four start/stop cycles, the process and descriptor counts were the same every
-time, and no temporary file was left.
 
 ### Limits
 
@@ -160,7 +140,7 @@ Road::Server.from_env(App.handler).run   # THREADS=8 QUEUE_LIMIT=256
   connections pinned to the same worker (~920 ms p99). With `WORKERS=1 THREADS=8`,
   1 or 7 concurrent 1 s requests keep another route's p99 within 3% of baseline
   (0.21–0.22 ms), while apps without `require "road/threads"` keep the single-threaded
-  runtime (linking Spinel's threaded archive costs 5–9% on `probes/bench/run`).
+  runtime (linking Spinel's threaded archive costs 5–9%).
 - **Queue and ordering:** the event loop keeps all sockets and hands complete requests to
   the pool, returning responses over a wake-up pipe. Pipelined requests on one connection
   stay strictly ordered. When active plus queued requests reach `THREADS + QUEUE_LIMIT`
@@ -249,12 +229,5 @@ Argon2id (`Road::Password.use(:argon2id)`, OWASP `m=19456` KiB / 19 MiB, `t=2`, 
   base RSS. `Road::Password` bounds concurrent derivations per process via a semaphore
   (`max_concurrent: 2` by default, configurable in `use(:argon2id, max_concurrent: N)`).
   Size container RAM for `WORKERS × (base RSS + max_concurrent × memory)`.
-- **Measured (Apple M1 Max, macOS, OpenSSL 3.6.5 native / 4.1.1 CRuby):**
-  - Single OWASP Argon2id verify (`m=19456, t=2, p=1`): **23.0 ms** native (26.6 MB peak
-    RSS) / **21.8 ms** CRuby, vs **71.4 ms** native / **68.1 ms** CRuby for PBKDF2 600k.
-  - 8 concurrent native threads (`road/threads`): **65.4 MB** peak RSS (91.3 ms total)
-    with default `max_concurrent: 2`, vs **177.3 MB** peak RSS uncapped (`max_concurrent: 8`).
-- **Measured (Linux Debian 13, 2 vCPU container, OpenSSL 3.5.9, CRuby 4.0.10):**
-  - Single OWASP Argon2id verify (`m=19456, t=2, p=1`): **39.8 ms** (25.1/s, 42.1 MB
-    VmHWM), vs **131.2 ms** (7.6/s) for PBKDF2 600k; 8 concurrent threads with
-    `max_concurrent: 2` completed in **220.6 ms** (36.3/s).
+- **Cost:** one Argon2id check takes about 23 ms on an Apple M1 Max and 40 ms on a small Linux server, a third of what PBKDF2
+  takes there. With 8 threads, the default limit keeps the peak at 65 MB instead of 177 MB.

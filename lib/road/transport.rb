@@ -355,33 +355,30 @@ if RUBY_ENGINE == "spinel"
       }
       int road_read_status(void) { return road_read_state; }
 
-      /* Writes every byte, waiting up to road_write_wait_ms (5 s; less while the
-         server stops) per stall for a slow reader.
-         A wait that times out is a stall only if the next send is refused too: Linux
-         reports POLLOUT only once about a third of the send buffer is free.
-         Returns 1 when all went out. */
-      static int road_write_wait_ms = 5000;
-      int road_set_write_wait(int ms) { road_write_wait_ms = ms < 0 ? 0 : ms; return 0; }
-      int road_write(int fd, const char *buf, long len) {
-        long off = 0;
-        int timed_out = 0;
+      /* Writes buf from off until the socket takes no more, then waits once, up to
+         wait_ms, for a slow reader. Returns the new offset (len when all went out), or
+         -1. It comes back after each wait, and on a signal, because Ruby's TERM trap
+         runs only outside C. A wait that times out is a stall only if the next send is
+         refused too: Linux reports POLLOUT only once about a third of the send buffer
+         is free. */
+      long road_write(int fd, const char *buf, long off, long len, int wait_ms) {
+        int waited = 0;
         while (off < len) {
       #ifdef MSG_NOSIGNAL
           ssize_t n = send(fd, buf + off, (size_t)(len - off), MSG_NOSIGNAL);
       #else
           ssize_t n = send(fd, buf + off, (size_t)(len - off), 0);
       #endif
-          if (n > 0) { off += n; timed_out = 0; continue; }
-          if (n < 0 && errno == EINTR) continue;
-          if (n < 0 && !timed_out && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            struct pollfd p; p.fd = fd; p.events = POLLOUT; p.revents = 0;
-            int r = poll(&p, 1, road_write_wait_ms);
-            if (r == 0) { timed_out = 1; continue; }
-            if (r > 0 || (r < 0 && errno == EINTR)) continue; /* a signal is not a slow reader */
-          }
-          return 0;
+          if (n > 0) { off += n; if (waited) return off; continue; }
+          if (n < 0 && errno == EINTR) return off;
+          if (waited || n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) return -1;
+          struct pollfd p; p.fd = fd; p.events = POLLOUT; p.revents = 0;
+          int r = poll(&p, 1, wait_ms);
+          if (r > 0 || (r < 0 && errno == EINTR)) return off; /* a signal is not a slow reader */
+          if (r < 0) return -1;
+          waited = 1;
         }
-        return 1;
+        return off;
       }
 
       /* Non-blocking single send: returns bytes sent (>0), 0 on EAGAIN, -1 on error. */
@@ -579,7 +576,7 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_peer, [:int], :str
     ffi_func :road_read, [:int], :binstr
     ffi_func :road_read_status, [], :int
-    ffi_func :road_write, %i[int binstr long], :int
+    ffi_func :road_write, %i[int binstr long long int], :long
     ffi_func :road_try_write, %i[int binstr long], :long
     ffi_func :road_close, [:int], :int
     ffi_func :road_finish, [:int], :int
@@ -590,7 +587,6 @@ if RUBY_ENGINE == "spinel"
     ffi_func :road_poll_flags, [:int], :int
     ffi_func :road_poll_watch, %i[int int int int], :int
     ffi_func :road_poll_del, %i[int int], :int
-    ffi_func :road_set_write_wait, [:int], :int
     ffi_func :road_bus_pair, [], :int
     ffi_func :road_bus_outbox, [], :int
     ffi_func :road_bus_send, %i[int binstr long], :int
@@ -612,6 +608,8 @@ if RUBY_ENGINE == "spinel"
         @writable = []
         @writing = {} # fds watched for writability
         @deaf = {} # fds whose peer has sent everything: no longer watched for reading
+        @write_wait = 5.0
+        @stop_at = 0.0 # the shutdown deadline, once the server is stopping
       end
 
       # wake_one: a new connection wakes one worker, not all of them. Workers that share
@@ -673,17 +671,30 @@ if RUBY_ENGINE == "spinel"
         status == 0 ? "" : chunk
       end
 
-      def write(fd, str) = RoadNet.road_write(fd, str, str.bytesize) == 1
+      def write(fd, str)
+        size = str.bytesize
+        sent = 0
+        while sent < size
+          wait = @write_wait
+          if @stop_at > 0
+            left = @stop_at - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            return false if left <= 0
+
+            wait = left if left < wait
+          end
+          sent = RoadNet.road_write(fd, str, sent, size, (wait * 1000).ceil)
+          return false if sent < 0
+        end
+        true
+      end
 
       def try_write(fd, str) = RoadNet.road_try_write(fd, str, str.bytesize)
 
       # Seconds a write waits for a reader that has stopped reading.
-      def write_wait=(seconds)
-        RoadNet.road_set_write_wait((seconds * 1000).to_i)
-      end
+      attr_writer :write_wait
 
-      # A signal already ends kevent and epoll_wait early (EINTR).
-      def wake(_deadline) = nil
+      # A signal already ends kevent, epoll_wait and a write's poll early (EINTR).
+      def wake(deadline) = (@stop_at = deadline)
 
       # Stops watching the listener (the server is stopping); the caller closes it.
       def unlisten

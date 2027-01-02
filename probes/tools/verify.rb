@@ -92,6 +92,12 @@ broken(app, "a migration that fails", migration) do |path|
 end
 
 broken(app, "a stale view", "views/hello.erb") { |path| File.write(path, "<p>Hi</p>\n") }
+broken(app, "a value in SQL text", "models/search.rb") do |path|
+  File.write(path, <<~'RUBY')
+    def search(db, name) = db.fetch_all("SELECT * FROM notes WHERE title = '#{name}'", [])
+    def sorted(db, by) = db[:notes].where("#{by} > 1")
+  RUBY
+end
 broken(app, "a missing gem", "Gemfile") { |path| File.write(path, "gem \"road-no-such-gem\"\n", mode: "a") }
 broken(app, "a failing test", "test/more_test.rb") do |path|
   File.write(path, "puts \"FAIL sum: 3 (expected 4)\"\nputs \"1 checks failed\"\nexit 1\n")
