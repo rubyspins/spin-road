@@ -41,7 +41,9 @@ class Road
     def self.body_values(req, name)
       if req.multipart?
         values = NestedParams.parse(req.form.map { |key, value| "#{Road.query_component(key)}=#{Road.query_component(value)}" }.join("&"))
-        req.uploads.each { |key, file| NestedParams.assign(values, key.delete("]").split("[", -1), file) }
+        raise Malformed, "too many uploads" if req.uploads.size > NestedParams::MAX_FIELDS
+
+        req.uploads.each { |key, file| NestedParams.assign(values, NestedParams.path(key), file) }
         values
       elsif req.form? then NestedParams.parse(req.body)
       elsif req.header("content-type").to_s.downcase.match?(%r{\Aapplication/(?:[a-z0-9.+-]+\+)?json\b}) then json_values(req.body, name)

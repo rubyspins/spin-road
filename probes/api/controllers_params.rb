@@ -103,3 +103,5 @@ show ParamsApp, "not permitted", "POST", "/unsafe", JSON_TYPE, '{"admin":true}'
 parts = "--b\r\nContent-Disposition: form-data; name=\"book[title]\"\r\n\r\nT\r\n" \
         "--b\r\nContent-Disposition: form-data; name=\"book[cover]\"; filename=\"c.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--b--\r\n"
 show ParamsApp, "an upload", "POST", "/upload", "content-type: multipart/form-data; boundary=b\r\n", parts
+deep = parts.sub("book[cover]", "a#{"[b]" * 5000}")
+show ParamsApp, "an upload nested too deeply", "POST", "/upload", "content-type: multipart/form-data; boundary=b\r\n", deep

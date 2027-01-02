@@ -52,3 +52,4 @@ the path wins: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-opt
 POST /unsafe: these params are not permitted yet: write params.permit(:title) or params.expect(book: [:title]) (Road::Params::Unpermitted)
 not permitted: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
 an upload: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] c.png ["cover"]
+an upload nested too deeply: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"error":"form field nested too deeply"}
