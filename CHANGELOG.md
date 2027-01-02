@@ -10,6 +10,10 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/recipes.md` has recipes for changing tables that have rows, partial and dropped indexes, many-to-many, lists that only their members see, and testing an upgrade. `AGENTS.md` names the section for each task: update yours with `bundle exec road agents`.
+
 ## [0.21.0] - 2027-01-02
 
 ### Added

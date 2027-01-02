@@ -1,6 +1,7 @@
 # The code of docs/recipes.md. probes/tools/agent_guide.rb checks that the page shows this code.
 require_relative "../../lib/road"
 require_relative "../../lib/road/testing"
+require_relative "../../lib/road/session"
 require "spinoff"
 require "csv"
 
@@ -19,11 +20,47 @@ Spinoff.migration(1) do |schema|
   schema.add_index :books, %i[author_id title], unique: true
 end
 
-# The next change is a new file. Rows that are already there get a value too.
+# The next change is a new file. Books that are already there go on a first shelf.
 Spinoff.migration(2) do |schema|
-  schema.add_column :books, :shelf, :string
-  schema.run "UPDATE books SET shelf = 'A'"
-  schema.set_column_not_null :books, :shelf
+  schema.create_table(:shelves) do |t|
+    t.primary_key :id
+    t.string :name, null: false, unique: true
+  end
+  schema.run "INSERT INTO shelves (name) VALUES ('New')"
+  schema.add_foreign_key :books, :shelf_id, :shelves # nullable at first
+  schema.run "UPDATE books SET shelf_id = 1"
+  schema.set_column_not_null :books, :shelf_id
+end
+# end
+
+# recipe: indexes
+Spinoff.migration(3) do |schema|
+  schema.drop_index :books, %i[author_id title] # by its columns, or name: "books_title"
+  schema.add_index :books, %i[author_id title shelf_id], unique: true
+  schema.add_column :books, :isbn, :string
+  schema.add_column :books, :sold_at, :datetime
+  schema.run "CREATE UNIQUE INDEX books_isbn ON books (isbn) WHERE sold_at IS NULL"
+end
+# end
+
+Spinoff.migration(5) do |schema|
+  schema.create_table(:readers) do |t|
+    t.primary_key :id
+    t.string :name, null: false
+  end
+end
+
+# recipe: join table
+Spinoff.migration(4) do |schema|
+  schema.create_table(:lists) do |t|
+    t.primary_key :id
+    t.string :name, null: false
+  end
+  schema.create_table(:list_readers) do |t|
+    t.foreign_key :list_id, :lists, null: false, on_delete: :cascade
+    t.foreign_key :reader_id, :readers, null: false, on_delete: :cascade
+    t.primary_key %i[list_id reader_id] # nobody is in a list twice
+  end
 end
 # end
 
@@ -48,7 +85,71 @@ module Books
 end
 # end
 
+# recipe: visible
+module Lists
+  # With generated accounts it is Authentication.account&.id.
+  def self.reader_id = Road.session["reader_id"]&.to_i
+
+  # Only the lists that this reader is in. Every query for a list starts here.
+  def self.mine = Library.db[:lists].where(id: Library.db[:list_readers].where(reader_id:).select(:list_id))
+  def self.find(id) = mine.where(id:).first || Road.halt(404, { error: "not_found" })
+  def self.readers(list_id) = Library.db[:list_readers].where(list_id:)
+end
+# end
+
 class LibraryApp < Road
+  sessions secret: "0123456789abcdef" * 4
+
+  post "/sign-in/:id(int)" do |id|
+    session["reader_id"] = id.to_s
+    status 204
+  end
+
+  post "/lists" do
+    id = Library.db.transaction do
+      list_id = Library.db[:lists].insert(name: json_body["name"].to_s)
+      Library.db[:list_readers].insert(list_id:, reader_id: Lists.reader_id)
+      list_id
+    end
+    status 201
+    { id: }
+  end
+
+  get "/lists/:list_id(int)/readers" do |list_id|
+    Lists.find(list_id)
+    { readers: Lists.readers(list_id).join(:readers, id: :reader_id).order(readers: :id).select(readers: %i[id name]).all }
+  end
+
+  # recipe: lists
+  before "/lists" do
+    halt 401, { error: "sign_in" } if Lists.reader_id.nil?
+  end
+
+  get "/lists" do
+    { lists: Lists.mine.order(:name, :id).all }
+  end
+
+  on "/lists/:list_id(int)/readers" do
+    put ":id(int)" do |list_id, id|
+      Lists.find(list_id)
+      Library.db[:list_readers].insert_conflict.insert(list_id:, reader_id: id) # nil when already there
+      status 204
+    rescue Spinoff::ForeignKeyConstraintViolation
+      halt 404, { error: "not_found" }
+    end
+
+    delete ":id(int)" do |list_id, id|
+      Library.db.transaction(immediate: true) do
+        Lists.find(list_id)
+        halt 404, { error: "not_found" } if Lists.readers(list_id).where(reader_id: id).empty?
+        halt 409, { error: "last_reader" } if Lists.readers(list_id).count == 1
+        Lists.readers(list_id).where(reader_id: id).delete
+      end
+      status 204
+    end
+  end
+  # end
+
   # recipe: routes
   on "/authors/:author_id(int)/books" do
     get do |author_id|
@@ -65,7 +166,7 @@ class LibraryApp < Road
       fields = Books.errors(title, copies)
       halt 422, { error: "invalid", fields: } unless fields.empty?
       halt 404, { error: "not_found" } if Library.db[:authors].where(id: author_id).empty?
-      id = Books.table.insert(author_id:, title:, copies:, shelf: "A")
+      id = Books.table.insert(author_id:, title:, copies:, shelf_id: 1)
       status 201
       { id:, title:, copies: }
     rescue Spinoff::UniqueConstraintViolation
@@ -102,7 +203,7 @@ class LibraryApp < Road
     halt 422, { error: "unreadable" } if title_at.nil?
     titles = rows.drop(1).map { |row| row[title_at].to_s.strip }
     Library.db.transaction(immediate: true) do
-      titles.each { |title| Books.table.insert(author_id:, title:, shelf: "A") }
+      titles.each { |title| Books.table.insert(author_id:, title:, shelf_id: 1) }
     end
     status 201
     { imported: titles.size }
@@ -165,3 +266,53 @@ show "export", csv
 puts csv.header("content-type")
 show "deleted", client.request("DELETE", "/books/1")
 show "gone", client.request("DELETE", "/books/1")
+
+%w[Ada Bo Cy].each { |name| Library.db[:readers].insert(name:) }
+sign_in = lambda do |id|
+  res = client.request("POST", "/sign-in/#{id}")
+  puts "sign in: #{res.status}"
+  res.header("set-cookie").split(";").first
+end
+ask = ->(who, method, path, body = "") { client.request(method, path, headers: json.merge("cookie" => who), body:) }
+show "signed out", client.get("/lists")
+show "signed out, one list", client.get("/lists/1/readers")
+ada = sign_in.call(1)
+bo = sign_in.call(2)
+show "new list", ask.call(ada, "POST", "/lists", '{"name":"Summer"}')
+show "her lists", ask.call(ada, "GET", "/lists")
+show "not his", ask.call(bo, "GET", "/lists")
+show "someone else's list", ask.call(bo, "GET", "/lists/1/readers")
+show "no such list", ask.call(bo, "GET", "/lists/9/readers")
+show "he can't add himself", ask.call(bo, "PUT", "/lists/1/readers/2")
+show "nor remove her", ask.call(bo, "DELETE", "/lists/1/readers/1")
+show "the last reader", ask.call(ada, "DELETE", "/lists/1/readers/1")
+show "add", ask.call(ada, "PUT", "/lists/1/readers/2")
+show "add again", ask.call(ada, "PUT", "/lists/1/readers/2")
+show "add nobody", ask.call(ada, "PUT", "/lists/1/readers/9")
+show "readers", ask.call(bo, "GET", "/lists/1/readers")
+show "not in it", ask.call(ada, "DELETE", "/lists/1/readers/3")
+show "remove", ask.call(ada, "DELETE", "/lists/1/readers/1")
+show "gone from hers", ask.call(ada, "GET", "/lists")
+
+def check(passed, label) = puts("#{passed ? "ok" : "FAIL"}: #{label}")
+
+# recipe: upgrade
+db = Spinoff.sqlite(":memory:", foreign_keys: true)
+Spinoff::Migrator.run(db, Spinoff.migrations, target: 1) # as the last release left it
+db[:authors].insert(name: "Ada")
+db[:books].insert(author_id: 1, title: "Old")
+Spinoff::Migrator.run(db, Spinoff.migrations)
+check db[:books].get(:shelf_id) == 1, "old books are on the first shelf"
+# end
+
+isbn = ->(title, sold_at = nil) { db[:books].insert(author_id: 1, title:, shelf_id: 1, isbn: "1", sold_at:) }
+isbn.call("Sold", Time.at(0))
+isbn.call("For sale")
+begin
+  isbn.call("Another")
+rescue Spinoff::UniqueConstraintViolation
+  puts "one unsold book for each isbn"
+end
+last = isbn.call("Last", Time.at(0))
+db[:books].where(id: last).delete
+check isbn.call("Next", Time.at(0)) == last + 1, "an id is not given out again"
