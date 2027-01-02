@@ -2,30 +2,52 @@
   <img src="docs/assets/spin-road-logo.png" alt="Spin Road" width="160">
 </p>
 
-# Spin Road
+<h1 align="center">Spin Road</h1>
 
-Road is a small web framework for Ruby. You write and test your app in ordinary Ruby, and when it is
-ready, [Spinel](https://github.com/matz/spinel) compiles the same code into one native program. Copy that
-file to a server and run it: the server needs no Ruby and no gems.
+<p align="center">
+  A small Ruby web framework. Write ordinary Ruby, ship one native program.
+</p>
+
+<p align="center">
+  <a href="https://rubyspins.org/spin-road/">Website</a> ·
+  <a href="docs/getting-started.md">Getting Started</a> ·
+  <a href="docs/README.md">Guides</a> ·
+  <a href="https://rubyspins.org/api/spin-road/">API</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+Here is a live chat in one file:
 
 ```ruby
 # app.rb
 require "road"
+require "road/events"
 
-class App < Road
-  get "/hello/:name" do |name|
-    text "Hello, #{name}!"
-  end
+class Chat < Road
+  on "/rooms/:id(int)" do
+    get "live" do |id|
+      events { |stream| stream.subscribe "room:#{id}" }
+    end
 
-  get "/posts/:id(int)" do |id|
-    halt 404, {error: "not_found"} unless id == 1
-    {id: id, title: "First post"} # a Hash is sent as JSON
+    post "messages" do |id|
+      message = params["message"].to_s.strip
+      halt 422, {error: "Say hello"} if message.empty?
+
+      Road.broadcast "room:#{id}", message, event: "chat"
+      {room: id, message: message} # a Hash is sent as JSON
+    end
   end
 end
 ```
 
-If you know Sinatra or Roda, you can already read this. Road keeps their feel, but leaves out the
-metaprogramming that a compiler can't follow.
+It reads like Sinatra and routes like Roda, without the metaprogramming that a compiler can't follow. So you develop on
+Ruby with live reload, and [Spinel](https://github.com/matz/spinel) compiles the same code into one file for your server.
+
+- **Nothing to install on the server.** It needs no Ruby and no gems. A small app uses [about 7 MB of memory](docs/deploy-many-apps.md#memory).
+- **The same answers in production.** Every feature is checked on Ruby and as a native program, byte for byte.
+- **Fast on Ruby, faster compiled.** See the [benchmarks](docs/benchmarks.md) against Rails, Sinatra, Hanami and Roda.
+
+Road is young. Until 1.0, a minor release may change the API, and the [changelog](CHANGELOG.md) says what to do about it.
 
 ## Start an app
 
@@ -38,34 +60,37 @@ cd bookstore
 road spin-up
 ```
 
-`road spin-up` installs the gems, prepares the database and starts a server that reloads as you edit.
-[Getting Started](docs/getting-started.md) goes on from here: your first route, a page backed by a table,
-a test, and the finished program. Add `--check-native` to `road spin-up` to check native builds
-in the background while CRuby serves requests. See the [CLI guide](docs/road-cli.md#road-server) for native search paths.
+The app is now running with a database, and reloads as you edit. These commands take you the rest of the way:
 
-Road is still experimental. Until 1.0, a minor release may change the API, and the
-[changelog](CHANGELOG.md) says what to do about it.
+| Command | What you get |
+| --- | --- |
+| `road generate resource book title:string --html` | A table, a model, pages and tests |
+| `road generate authentication` | Sign-up and sign-in pages, in your app, for you to change |
+| `road profile` | The slow routes and repeated queries, while you use the app |
+| `road verify` | Every check, on Ruby and as a native program |
+| `road build server.rb -o build/bookstore` | The program to copy to your server |
 
-## What you can build with it
+Inside an app, start them with `bundle exec`. The first native build also builds the compiler, once per machine, so give it
+a few minutes. `road new bookstore --ci --docker` adds a GitHub workflow and a `Dockerfile`.
 
-- **Pages and JSON APIs.** Routes, filters, forms, file uploads, and ERB, Haml or Slim views compiled ahead of time.
-- **Apps people sign in to.** `road generate authentication` writes the sign-up and sign-in pages into
-  your app, where you can change them. [Sessions](docs/sessions.md) and protection against forged forms
-  are part of Road.
-- **Apps that keep data.** `road generate resource book title:string --html` gives you a table, a model,
-  pages and tests, on SQLite through [Spinoff](https://github.com/rubyspins/spinoff).
-- **Live pages.** WebSockets, server-sent events, and Action Cable's protocol.
-- **Many small apps on one small server.** A native app needs about 7 MB of memory
-  ([measured](docs/deploy-many-apps.md#memory)).
+## What's built in
 
-You can trust that what works in development works in production: each feature has a check that runs on
-Ruby and as a native program, and the two answers must be the same, byte for byte.
+| | |
+| --- | --- |
+| **[Routes](docs/routing.md)** | Typed parameters, filters, named routes, CORS, rate limits |
+| **[Pages and JSON](docs/requests-and-responses.md)** | Forms, uploads, translations, and ERB, Haml or Slim views compiled ahead of time |
+| **[Accounts](docs/authentication.md)** | Sign-in, password reset, confirmed addresses, two-factor codes |
+| **[Sessions](docs/sessions.md)** | Signed cookies or SQLite, and protection against forged forms |
+| **[Live pages](docs/live-pages.md)** | Server-sent events, WebSockets, Action Cable's protocol |
+| **[Caching](docs/caching.md)** | Pages, fragments and files, compressed and kept in memory |
+| **[Background work](docs/workers-and-commands.md)** | Scheduled jobs, workers, and commands for your program |
+| **Database** | SQLite, with models and migrations from [Spinoff](https://github.com/rubyspins/spinoff) |
 
 ## Add Road to a project you have
 
 ```sh
-bundle add spin-road                        # then require "road"
-bundle add spin-off --version "~> 0.17.0"   # only for SQLite (road/sqlite)
+bundle add spin-road
+bundle add spin-off --version "~> 0.17.0"   # only for SQLite
 ```
 
 With the `app.rb` above, one more file starts the server:
@@ -75,51 +100,34 @@ With the `app.rb` above, one more file starts the server:
 require_relative "app"
 require "road/server"
 
-Road::Server.from_env(App.handler).run
+Road::Server.from_env(Chat.handler).run
 ```
-
-Run it with Ruby while you work, then build it. Both listen on http://127.0.0.1:4592 unless you set `PORT`.
 
 ```sh
-bundle exec ruby --enable-frozen-string-literal server.rb # literals are frozen, as in the build
-
-bundle exec road build server.rb -o build/app
-build/app
+bundle exec road server                      # on Ruby, at http://127.0.0.1:4592
+bundle exec road build server.rb -o build/chat
+build/chat                                   # the same app, without Ruby
 ```
 
-The first build also downloads and builds the compiler, once per machine, so give it a few minutes. Road
-uses available gem signatures by default. Pass `--no-rbs` to skip automatic signatures.
-Road is also a Rack app: `run App` in a `config.ru` works with Puma and the rest.
+Road is a Rack app too: `run Chat` in a `config.ru` works with Puma and the rest.
 
-## Where to go next
+## Learn more
 
 - [Getting Started](docs/getting-started.md): from an empty folder to a running program
 - [Build a booking app](docs/guide.md): tables, pages, access rules, and two people wanting the last seat
-- [Accounts and sign-in](docs/authentication.md), also for people coming from a Rails app
-- [App API](docs/road-api.md): quick reference linking to guides on routing, requests, caching, live pages, workers, and testing
-- [Coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md): what matches, what differs, and replacing Rack middleware
-- [Deploying](docs/deploy-many-apps.md) and [running the server](docs/operations.md)
-- [Benchmarks](docs/benchmarks.md) against Rails, Sinatra, Hanami and Roda
-- [All documentation](docs/README.md)
-
-To work on Road itself, start with [Developing](DEVELOPING.md).
+- [Coming from Sinatra or Roda](docs/coming-from-sinatra-or-roda.md): what matches and what differs
+- [Deploying](docs/deploy-many-apps.md), [containers](docs/containers.md), and what to check [before you launch](docs/launch.md)
+- [All guides](docs/README.md), and [how to work on Road itself](DEVELOPING.md)
 
 ## Why "Spin Road"?
 
-This project started as an attempt to port a Ruby [Roda](https://roda.jeremyevans.net) app to
-[Spinel](https://github.com/matz/spinel). Roda wasn't compatible with Spinel, so we rebuilt the
-parts we loved into a small new library. **Road** is a play on **Roda** and **Rails**—because you
-end up on the road when you go off rails.
-
-Adding **Spin** was purely about grouping our gems under the `spin-` prefix. Discovering afterward
-that [**Spin Road**](https://www.tfu.info/1992/Autobot/Flash/flash.htm) is an actual 1992 G1
-Autobot Turbomaster—fast, modular, and red—was an accidental naming blessing (no affiliation, just
-serendipity). The character's motto fits the framework a little too well:
-
-> *"Don't blink, I was that blur on the horizon."*
+It began as an attempt to compile a [Roda](https://roda.jeremyevans.net) app with Spinel. Roda itself didn't compile, so we
+rebuilt the parts we loved. When you go off the Rails, you end up on the Road. Then our gems got their `spin-` prefix, and by
+pure chance [Spin Road](https://www.tfu.info/1992/Autobot/Flash/flash.htm) is also a 1992 Autobot with a fitting motto:
+*"Don't blink, I was that blur on the horizon."* (No affiliation.)
 
 ![Spin Road](docs/assets/spin-road-banner.png)
 
 ## License
 
-MIT; see [LICENSE](LICENSE).
+[MIT](LICENSE)
