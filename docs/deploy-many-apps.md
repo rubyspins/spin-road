@@ -53,7 +53,7 @@ that are already running get `SHUTDOWN_TIMEOUT` seconds to finish ([what happens
 - **Uploads**: the server refuses bodies over `MAX_BODY` (64 KiB), so raise it per app
   (`Environment=MAX_BODY=10485760` for 10 MB photos, matching nginx's
   `client_max_body_size`). Bodies over `SPOOL_AT` (1 MiB) go to owner-only temp files in
-  `TMPDIR`, and `send_file` streams from diskso a 1 GB upload and download peaks at 48 MB
+  `TMPDIR`, and `send_file` streams from disk, so a 1 GB upload and download peaks at 48 MB
   natively.
 
 ## Memory
