@@ -9,12 +9,17 @@ class Author
   def to_api = { name: @name, secret: nil }
 end
 
+class Account
+  def to_h = { email: "ada@example.com", password_digest: "secret" }
+end
+
 Pages = Struct.new(:page, :total)
 
 class AnswersController < Road::Controller
   def hash = render(json: { title: "Tea & <co>", tags: %i[a b], at: Time.at(0, 123_456, :usec), price: 1.5, none: nil })
   def record = render(json: Author.new("Ada"), status: :created, location: "/authors/1")
   def records = render(json: { authors: [Author.new("Ada"), Author.new("Bo")], pages: Pages.new(1, 9) })
+  def no_to_api = render(json: { account: Account.new })
   def json_text = render(json: "[1,2]")
   def json_nil = render(json: nil)
   def json_list = render(json: [])
@@ -50,7 +55,7 @@ class AnswersController < Road::Controller
 end
 
 ANSWERS = %w[
-  hash record records json_text json_nil json_list plain page teapot gone made away see same_site other_site nothing early
+  hash record records no_to_api json_text json_nil json_list plain page teapot gone made away see same_site other_site nothing early
   own_text own_status only_status own_halt twice redirect_then_render unsafe unsafe_slashes unsafe_prefix not_a_path bad_status empty_render
 ].freeze
 

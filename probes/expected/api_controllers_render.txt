@@ -1,3 +1,4 @@
+GET /no_to_api: render json: cannot send a Account: give it a method to_api that returns a Hash of what to send (ArgumentError)
 GET /twice: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...` (Road::Controller::DoubleRenderError)
 GET /redirect_then_render: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...` (Road::Controller::DoubleRenderError)
 GET /unsafe: redirect_to "https://example.com/" leaves this site: pass allow_other_host: true if it should (Road::Controller::UnsafeRedirectError)
@@ -9,6 +10,7 @@ GET /empty_render: render takes json:, plain: or html: (ArgumentError)
 hash: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 95] {"title":"Tea & <co>","tags":["a","b"],"at":"1970-01-01T00:00:00.123Z","price":1.5,"none":null}
 record: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /authors/1 | content-type: application/json | content-length: 28] {"name":"Ada","secret":null}
 records: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 99] {"authors":[{"name":"Ada","secret":null},{"name":"Bo","secret":null}],"pages":{"page":1,"total":9}}
+no_to_api: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 110] ArgumentError: render json: cannot send a Account: give it a method to_api that returns a Hash of what to send
 json_text: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 5] [1,2]
 json_nil: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 4] null
 json_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 2] []

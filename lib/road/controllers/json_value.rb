@@ -2,8 +2,9 @@ require "json"
 
 class Road
   module Controllers
-    # What render json: sends. A record is its to_api, which a generated model has, or else all
-    # its columns. A String is JSON already, as in Rails.
+    # What render json: sends. A record is its to_api, which a generated model has: without one it
+    # raises, so that a password's digest is never sent by accident. A String is JSON already, as
+    # in Rails.
     module JsonValue
       def self.text(value) = value.is_a?(String) ? value : JSON.generate(plain(value))
 
@@ -18,12 +19,14 @@ class Road
         end
       end
 
-      # :reek:ManualDispatch -- an app's class says how it is sent by having one of these methods.
+      # :reek:ManualDispatch -- an app's class says how it is sent by having to_api.
       def self.object(value)
         return plain(value.to_api) if value.respond_to?(:to_api)
-        return plain(value.to_h) if value.respond_to?(:to_h)
+        return plain(value.to_h) if value.is_a?(Struct) || value.is_a?(Data)
+        return value.iso8601 if value.respond_to?(:iso8601)
+        return value.to_s if value.is_a?(Numeric)
 
-        value.to_s
+        raise ArgumentError, "render json: cannot send a #{value.class}: give it a method to_api that returns a Hash of what to send"
       end
     end
   end
