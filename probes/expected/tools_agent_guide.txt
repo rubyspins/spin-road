@@ -77,9 +77,9 @@ help verify: exit 0, nothing changed
     OUT, NOT RUN or skipped (it does not apply), with what to do next. Installs nothing
     and changes nothing outside build/. Migrations run on a temporary database.
     --ruby-only leaves out the native tests. --json prints one JSON document. --timeout
-    is for each stage (default: 1800). Exits 0 when every stage that is needed
-    passed, 1 when one failed, 3 when none failed but one did not run, and 2 for wrong
-    arguments.
+    is for each stage, native builds included (default: 1800). Exits 0 when every
+    stage that is needed passed, 1 when one failed, 3 when none failed but one did not
+    run, and 2 for wrong arguments.
 help setup: exit 0, nothing changed
   road setup [--dry-run]
     Installs the pinned Spinel compiler (<commit>) from https://github.com/rubyspins/spinel.git

@@ -24,8 +24,8 @@ class Road
         @names = Dir.glob(File.join(dir, "test/*_test.rb")).map { |file| File.basename(file, ".rb") }
       end
 
-      # spinel is the compiler's directory, or nil for the tests on Ruby.
-      def stage(spinel: nil)
+      # env is added to bin/check's. Without SPINEL_ROOT in it, the tests run on Ruby only.
+      def stage(env = {})
         return Stage.not_run("there is no test/*_test.rb", "write a test in test/", "test") if @names.empty?
 
         check = File.join(@dir, "bin/check")
@@ -33,7 +33,7 @@ class Road
 
         FileUtils.rm_f(@names.map { |name| output(name) })
         hidden = self.class.databases(@dir).to_h { |variable| [variable, nil] }
-        judge(@runner.run("/bin/sh", check, env: hidden.merge("SPINEL_ROOT" => spinel)))
+        judge(@runner.run("/bin/sh", check, env: { "SPINEL_ROOT" => nil, **hidden, **env }))
       end
 
       private

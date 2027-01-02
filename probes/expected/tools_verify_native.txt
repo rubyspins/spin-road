@@ -1,0 +1,18 @@
+usual: exit 0
+native     ok        1 of 1 test files ran
+verify: all checks pass, on Ruby and natively
+  each build had 1800 seconds
+more time: exit 0
+native     ok        1 of 1 test files ran
+verify: all checks pass, on Ruby and natively
+  each build had 2000 seconds
+a limit for each build: exit 0
+native     ok        1 of 1 test files ran
+verify: all checks pass, on Ruby and natively
+  each build had 70 seconds
+a compiler that takes too long: exit 1
+native     TIMED OUT bin/check: stopped after 8 seconds. ruby:   app_test: app_test: all checks pass
+           next: find what hangs, or give it longer: road verify --timeout 16
+verify: native did not pass
+  each build had 8 seconds
+  the compiler is gone

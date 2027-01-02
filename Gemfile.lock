@@ -9,7 +9,7 @@ GIT
 PATH
   remote: .
   specs:
-    spin-road (0.21.0)
+    spin-road (0.21.1)
       prism (>= 0.19)
 
 GEM
@@ -197,7 +197,7 @@ CHECKSUMS
   spin-lint (0.3.1) sha256=622ec32e2f1b90273ed55c3a4dd7f2880d6cd1ece18f3e75192dff14561568ac
   spin-mail (0.1.1) sha256=a994b4dd05d6b055e5ba1a667877351dfde4627225e79b226d0dfbeeb0dfe75c
   spin-off (0.17.4)
-  spin-road (0.21.0)
+  spin-road (0.21.1)
   spin-totp (0.1.1) sha256=893d601fe1f3f6536a689cdc6bae277a72e91b79d1b947ea01d709f1c2dea2aa
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-arm64-darwin) sha256=5b0d235ea037e6dcd1b8387a19d73be571917db9f93044d35741cf933a21a37d

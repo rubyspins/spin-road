@@ -364,7 +364,8 @@ It installs nothing, changes nothing outside `build/`, and runs the migrations o
 your `bin/check` runs: it must write each one's output to `build/NAME-ruby.txt` and `build/NAME-native.txt`, as a new app's does.
 
 - `--ruby-only` leaves out the native tests, for a quick look while you work.
-- `--timeout SECONDS` stops a stage that takes longer (default 1800).
+- `--timeout SECONDS` stops a stage that takes longer (default 1800). The native stage builds the app and each test within it,
+  unless `ROAD_BUILD_TIMEOUT` sets a limit for each build.
 - `--json` prints one JSON document: a `schema` number, `ok`, the `target` (`native` or `ruby`) and `stages`, each with a `stage`,
   an `outcome` (`passed`, `failed`, `timed_out`, `not_run` or `skipped`), and the `location`, `evidence`, `next` step and `seconds`.
 

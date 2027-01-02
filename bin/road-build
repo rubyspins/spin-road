@@ -206,7 +206,8 @@ unless result.ok?
   when :timeout
     abort "road-build: spinel exceeded the #{timeout}-second budget on #{entry}; #{kept}. " \
           "A first build on a small host can take minutes: retry with a larger budget, " \
-          "for example --timeout #{[timeout * 2, Road::Build::DEFAULT_TIMEOUT].max}"
+          "for example --timeout #{more = [timeout * 2, Road::Build::DEFAULT_TIMEOUT].max}, or ROAD_BUILD_TIMEOUT=#{more} " \
+          "before a command that builds, such as road test"
   when :failed
     hint = if !openssl
              ". #{Road::Toolchain::NO_OPENSSL}. #{Road::Toolchain::OPENSSL_REMEDY}"
