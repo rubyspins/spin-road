@@ -5,6 +5,7 @@ broadcast: ok
 cable: ok
 cli: ok
 conditional_get: ok
+controllers: ok
 cors: ok
 events: ok
 flash: ok
