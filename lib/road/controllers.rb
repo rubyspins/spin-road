@@ -36,9 +36,10 @@ class Road
 
     # One action of one controller: what a route runs.
     class Endpoint
-      attr_reader :controller, :action, :label
+      attr_reader :controller, :action, :label, :path, :record_name
 
       def initialize(path, action)
+        @path = path
         @label = "#{path}##{action}"
         @controller = Endpoint.find(path, @label)
         @action = action.to_sym
@@ -68,7 +69,7 @@ class Road
         block
       end
 
-      def run = @controller.new.process(@action, @record_name)
+      def run = @controller.new.process(self)
 
       def self.find(path, label)
         name = Names.controller(path)

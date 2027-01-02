@@ -6,7 +6,10 @@ GET /unsafe_slashes: redirect_to "//example.com/" leaves this site: pass allow_o
 GET /unsafe_prefix: redirect_to "http://road.test.example.com/" leaves this site: pass allow_other_host: true if it should (Road::Controller::UnsafeRedirectError)
 GET /not_a_path: redirect_to takes a path such as "/books/1", not Integer (ArgumentError)
 GET /bad_status: no status is called :creatd: use its number (ArgumentError)
-GET /empty_render: render takes json:, plain: or html: (ArgumentError)
+GET /empty_render: render takes one of a template such as :new, json:, plain: and html: (ArgumentError)
+GET /xml: render has no xml: it takes a template such as :new, json:, plain: or html: (ArgumentError)
+GET /two_kinds: render takes one of a template such as :new, json:, plain: and html: (ArgumentError)
+GET /no_views: no template views/answers/new.erb: add it, run road views, and include Views::Actions in ApplicationController (ArgumentError)
 hash: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 95] {"title":"Tea & <co>","tags":["a","b"],"at":"1970-01-01T00:00:00.123Z","price":1.5,"none":null}
 record: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /authors/1 | content-type: application/json | content-length: 28] {"name":"Ada","secret":null}
 records: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 99] {"authors":[{"name":"Ada","secret":null},{"name":"Bo","secret":null}],"pages":{"page":1,"total":9}}
@@ -36,4 +39,7 @@ unsafe_slashes: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN 
 unsafe_prefix: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 141] Road::Controller::UnsafeRedirectError: redirect_to "http://road.test.example.com/" leaves this site: pass allow_other_host: true if it should
 not_a_path: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 71] ArgumentError: redirect_to takes a path such as "/books/1", not Integer
 bad_status: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 58] ArgumentError: no status is called :creatd: use its number
-empty_render: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 50] ArgumentError: render takes json:, plain: or html:
+empty_render: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 83] ArgumentError: render takes one of a template such as :new, json:, plain: and html:
+xml: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 90] ArgumentError: render has no xml: it takes a template such as :new, json:, plain: or html:
+two_kinds: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 83] ArgumentError: render takes one of a template such as :new, json:, plain: and html:
+no_views: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 125] ArgumentError: no template views/answers/new.erb: add it, run road views, and include Views::Actions in ApplicationController

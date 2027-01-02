@@ -52,11 +52,15 @@ class AnswersController < Road::Controller
   def not_a_path = redirect_to(7)
   def bad_status = render(plain: "x", status: :creatd)
   def empty_render = render(status: 200)
+  def xml = render(xml: "<a/>")
+  def two_kinds = render(json: 1, plain: "1")
+  def no_views = render(:new)
 end
 
 ANSWERS = %w[
   hash record records no_to_api json_text json_nil json_list plain page teapot gone made away see same_site other_site nothing early
   own_text own_status only_status own_halt twice redirect_then_render unsafe unsafe_slashes unsafe_prefix not_a_path bad_status empty_render
+  xml two_kinds no_views
 ].freeze
 
 class AnswersApp < Road

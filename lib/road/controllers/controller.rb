@@ -33,14 +33,15 @@ class Road
     # the receiver is named.
     def self.call_on(controller, name, *args) = controller.send(name, *args)
 
-    # Runs one action. The route has checked that it is a public method. Without an answer it
-    # is a 204, as in Rails. record_name is "book" in BooksController, for params.
-    def process(action, record_name)
-      @record_name = record_name
+    # Runs one action. The route has checked that it is a public method. Without an answer
+    # it is its template, or else a 204, as in Rails.
+    def process(endpoint)
+      @endpoint = endpoint
+      action = endpoint.action
       return if run_before(action)
 
       Controller.call_on(self, action)
-      head :no_content unless performed? || response.status != 200
+      render_own_template unless performed?
       run_after(action)
     rescue StandardError => e
       return if rescued?(e)
@@ -51,23 +52,48 @@ class Road
 
     private
 
-    def params = @params ||= Params.from(request, @record_name)
+    def params = @params ||= Params.from(request, @endpoint.record_name)
     def request = Road.req
     def response = Road.res
 
-    # One of json:, plain: and html:. status: takes a number or a name such as :created.
-    def render(json: NOTHING, plain: nil, html: nil, status: nil, location: nil)
+    # A template, such as :new, or one of json:, plain: and html:. status: takes a number or a
+    # name such as :created, and layout: false leaves the layout out.
+    def render(template = nil, status: nil, location: nil, layout: nil, **content)
       raise DoubleRenderError if performed?
 
       response.status = status_code(status) if status
       response["location"] = location if location
-      if !plain.nil? then response.text(plain.to_s)
-      elsif !html.nil? then response.html(html)
-      elsif json.equal?(NOTHING) then raise ArgumentError, "render takes json:, plain: or html:"
-      else response.json(Controllers::JsonValue.text(json))
-      end
+      template ? response.html(template_html(template.to_s, layout != false)) : render_content(content)
       @performed = true
       nil
+    end
+
+    def render_content(content)
+      kind, value = content.first
+      raise ArgumentError, "render takes one of a template such as :new, json:, plain: and html:" if content.length != 1
+
+      case kind
+      when :json then response.json(Controllers::JsonValue.text(value))
+      when :plain then response.text(value.to_s)
+      when :html then response.html(value.to_s)
+      else raise ArgumentError, "render has no #{kind}: it takes a template such as :new, json:, plain: or html:"
+      end
+    end
+
+    # Views::Actions, which road views writes, has the app's templates in place of this.
+    def view_html(_name, _layout) = nil
+
+    def template_html(template, layout)
+      name = template.include?("/") ? template : "#{@endpoint.path}/#{template}"
+      view_html(name, layout) ||
+        raise(ArgumentError, "no template views/#{name}.erb: add it, run road views, and include Views::Actions in ApplicationController")
+    end
+
+    def render_own_template
+      html = view_html("#{@endpoint.path}/#{@endpoint.action}", true)
+      return response.html(html) if html
+
+      head :no_content if response.status == 200
     end
 
     # A status without a body.
