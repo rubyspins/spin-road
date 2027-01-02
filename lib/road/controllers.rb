@@ -42,6 +42,7 @@ class Road
         @label = "#{path}##{action}"
         @controller = Endpoint.find(path, @label)
         @action = action.to_sym
+        @record_name = Names.singular(path.split("/").last.to_s)
         @controller.check_hooks
       end
 
@@ -66,7 +67,7 @@ class Road
         block
       end
 
-      def run = @controller.new.process(@action)
+      def run = @controller.new.process(@action, @record_name)
 
       def self.find(path, label)
         name = Names.controller(path)

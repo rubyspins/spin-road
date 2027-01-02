@@ -1,4 +1,5 @@
 require_relative "hooks"
+require_relative "params"
 
 class Road
   # The class that an app's ApplicationController inherits from. Each request gets a new one.
@@ -8,7 +9,7 @@ class Road
   #
   #   class BooksController < ApplicationController
   #     def show
-  #       book = Book[params["id"].to_i]
+  #       book = Book[params[:id].to_i]
   #       return head :not_found if book.nil?
   #
   #       render json: book
@@ -32,18 +33,21 @@ class Road
     def self.call_on(controller, name) = controller.send(name)
 
     # Runs one action. The route has checked that it is a public method. Without an answer it
-    # is a 204, as in Rails.
-    def process(action)
+    # is a 204, as in Rails. record_name is "book" in BooksController, for params.
+    def process(action, record_name)
+      @record_name = record_name
       return if run_before(action)
 
       Controller.call_on(self, action)
       head :no_content unless performed? || response.status != 200
       run_after(action)
+    rescue Params::Missing, Params::Malformed => e
+      Road.halt(400, { error: e.message })
     end
 
     private
 
-    def params = Road.params
+    def params = @params ||= Params.from(request, @record_name)
     def request = Road.req
     def response = Road.res
 
