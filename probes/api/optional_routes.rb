@@ -11,6 +11,12 @@ class SubOptionalApp < Road
   end
 end
 
+class LogApp < Road
+  get "/log(/:year(int))(/by/:name)" do |*values|
+    text "#{values.inspect} year=#{params["year"].inspect} name=#{params["name"].inspect}"
+  end
+end
+
 class OptionalApp < Road
   get "/posts(.:format)" do |format|
     if format == "json"
@@ -37,11 +43,16 @@ class OptionalApp < Road
   end
 
   mount "/v1", SubOptionalApp
+  mount "/shops/:shop_id(int)/:area", LogApp
 end
 
 client = Road::Testing::Client.new(OptionalApp)
 
 [
+  "/shops/3/north/log",
+  "/shops/3/north/log/2026",
+  "/shops/3/north/log/by/ada",
+  "/shops/3/north/log/2026/by/ada",
   "/posts",
   "/posts.json",
   "/posts.xml",

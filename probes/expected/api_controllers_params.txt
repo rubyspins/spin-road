@@ -1,0 +1,55 @@
+sym: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 28] {"r":["T","T","B",true,"B"]}
+json_number: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 7] {"r":3}
+req: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 19] {"r":{"title":"B"}}
+req_str: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 9] {"r":"T"}
+req_missing: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: nope"}
+req_empty: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 68] {"error":"param is missing or the value is empty or invalid: empty"}
+req_hash_empty: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 65] {"error":"param is missing or the value is empty or invalid: eh"}
+req_false: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 11] {"r":false}
+req_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 13] {"r":["T",3]}
+permit_hash_as_scalar: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 8] {"r":{}}
+permit_list_as_scalar: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 8] {"r":{}}
+permit_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 24] {"r":{"tags":["a","b"]}}
+permit_list_of_hash: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 8] {"r":{}}
+permit_nested: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"r":{"title":"T","book":{"title":"B"}}}
+permit_nested_single: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 28] {"r":{"book":{"title":"B"}}}
+permit_nested_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 45] {"r":{"authors":[{"name":"A"},{"name":"B"}]}}
+permit_nested_expl: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 45] {"r":{"authors":[{"name":"A"},{"name":"B"}]}}
+permit_nested_scalar: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 8] {"r":{}}
+permit_any: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 41] {"r":{"book":{"title":"B","admin":true}}}
+permit_list_scalar: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 8] {"r":{}}
+expect: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 19] {"r":{"title":"B"}}
+expect_scalar: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 9] {"r":"T"}
+expect_hash_as_scalar: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: book"}
+expect_missing: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: book"}
+expect_list_implicit: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 70] {"error":"param is missing or the value is empty or invalid: authors"}
+expect_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 33] {"r":[{"name":"A"},{"name":"B"}]}
+expect_list_on_hash: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: book"}
+expect_two: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 25] {"r":["T",{"title":"B"}]}
+expect_scalar_for_hash: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 68] {"error":"param is missing or the value is empty or invalid: title"}
+expect_tags: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 15] {"r":["a","b"]}
+fetch: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 13] {"r":[5,"T"]}
+fetch_missing: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: nope"}
+POST /case/to_h_unpermitted: these params are not permitted yet: write params.permit(:title) or params.expect(book: [:title]) (Road::Params::Unpermitted)
+to_h_unpermitted: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+missing: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 23] {"r":[null,false,null]}
+permit_null: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 30] {"r":{"none":null,"no":false}}
+merge: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 25] {"r":{"title":"T","x":1}}
+slice: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 19] {"r":"unpermitted"}
+keys: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 80] {"r":["authors","book","eh","empty","no","none","pages","param","tags","title"]}
+form sym: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 28] {"r":["T","T","B",true,"B"]}
+form req: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 19] {"r":{"pages":"4"}}
+query wins: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 28] {"r":["Q","Q","x",true,"x"]}
+JSON without its root: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 28] {"title":"Dune","pages":412}
+JSON with its root: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 16] {"title":"Dune"}
+form: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 30] {"title":"Dune","pages":"412"}
+nothing: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: book"}
+not JSON: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 32] {"error":"the body is not JSON"}
+a JSON list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 21] {"_json":[1,{"a":2}]}
+an empty body: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 2] {}
+a broken form: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 34] {"error":"conflicting form field"}
+the path wins: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 22] {"id":"7","title":"x"}
+POST /unsafe: these params are not permitted yet: write params.permit(:title) or params.expect(book: [:title]) (Road::Params::Unpermitted)
+not permitted: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+an upload: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 15] c.png ["cover"]
+an upload nested too deeply: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"error":"form field nested too deeply"}

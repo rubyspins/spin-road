@@ -260,6 +260,7 @@ PARITY = [
    ->(src) { [RbConfig.ruby, "probes/cli/check.rb", *bundled_ruby, src] },
    ->(bin) { [RbConfig.ruby, "probes/cli/check.rb", bin] }],
   ["views", "probes/views/probe.rb", ->(src) { [*bundled_ruby, src] }, ->(bin) { [bin] }],
+  ["controller_views", "probes/controller_views/app.rb", ->(src) { [*bundled_ruby, src] }, ->(bin) { [bin] }],
   # The transactional outbox example, step by step as separate processes (examples/outbox).
   ["outbox", "examples/outbox/app.rb",
    ->(src) { [RbConfig.ruby, "examples/outbox/check.rb", *bundled_ruby, src] },
@@ -324,7 +325,7 @@ def ruby_probes(matrix)
 end
 
 # Generated view files (bin/road-views) must match their templates.
-VIEWS = ["probes/views/views"].freeze
+VIEWS = ["probes/views/views", "probes/controller_views/views"].freeze
 
 def parity(matrix)
   VIEWS.each do |dir|

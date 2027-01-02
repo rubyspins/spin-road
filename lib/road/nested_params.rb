@@ -21,15 +21,20 @@ class Road
         raw_key, raw_value = pair.split("=", 2)
         key = Road.unescape(raw_key)
         value = Road.unescape(raw_value || "")
-        expression = FIELD.match(key)
-        raise Invalid, "invalid form field" unless expression
-
-        path = [expression[1]] + expression[2].scan(/\[([^\[\]]*)\]/).flatten
-        raise Invalid, "form field nested too deeply" if path.length > MAX_DEPTH
-
-        assign(params, path, value)
+        assign(params, path(key), value)
       end
       params
+    end
+
+    # "book[authors][]" => ["book", "authors", ""]
+    def self.path(key)
+      expression = FIELD.match(key)
+      raise Invalid, "invalid form field" unless expression
+
+      path = [expression[1]] + expression[2].scan(/\[([^\[\]]*)\]/).flatten
+      raise Invalid, "form field nested too deeply" if path.length > MAX_DEPTH
+
+      path
     end
 
     def self.assign(object, path, value)

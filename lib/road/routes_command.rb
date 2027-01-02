@@ -10,8 +10,9 @@ class Road
       <<~TEXT
         #{program} [--json] [--app CLASS] [ENTRY.rb]
           Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path,
-          for a route with `as: :name` its name, and the file and line of its block. Mounted
-          apps' routes show under their prefix. --app picks a class when ENTRY.rb defines several apps.
+          for a route with `as: :name` its name, the controller and action it runs, and the
+          file and line of its block or action. Mounted apps' routes show under
+          their prefix. --app picks a class when ENTRY.rb defines several apps.
       TEXT
     end
 
@@ -44,13 +45,14 @@ class Road
     # Sorted by path, then method.
     def self.rows(router)
       rows = router.table.map do |route|
-        file, line = place(route.action)
-        { method: route.method, path: route.declared_pattern, name: route.name, file:, line: }
+        endpoint = Road::Controllers.endpoint_of(route.action) if defined?(Road::Controllers)
+        file, line = place(endpoint ? endpoint.controller.instance_method(endpoint.action) : route.action)
+        { method: route.method, path: route.declared_pattern, name: route.name, action: endpoint&.label, file:, line: }
       end
       rows.uniq.sort_by { |row| [row[:path], row[:method], row[:name].to_s] }
     end
 
-    # Where a route's block is, from the app's directory. Nothing for one that a gem wrote.
+    # Where a route's block or action is, from the app's directory. Nothing for one that a gem wrote.
     def self.place(action)
       file, line = action.source_location
       return unless file && File.file?(file)
@@ -63,13 +65,14 @@ class Road
     def self.lines(rows)
       return "no routes yet" if rows.empty?
 
-      path = rows.map { |row| row[:path].length }.max
-      name = rows.map { |row| row[:name].to_s.length }.max
+      path, name, action = %i[path name action].map { |key| rows.map { |row| row[key].to_s.length }.max }
       rows.map do |row|
-        place = "#{row[:file]}:#{row[:line]}" if row[:file]
-        "#{row[:method].ljust(7)} #{row[:path].ljust(path)}  #{row[:name].to_s.ljust(name)}  #{place}".rstrip
+        runs = "#{row[:action].to_s.ljust(action)}  " if action.positive?
+        "#{row[:method].ljust(7)} #{row[:path].ljust(path)}  #{row[:name].to_s.ljust(name)}  #{runs}#{line_of(row)}".rstrip
       end
     end
+
+    def self.line_of(row) = row[:file] ? "#{row[:file]}:#{row[:line]}" : ""
 
     def self.usage(program, err, message)
       err.puts "#{program}: #{message}"

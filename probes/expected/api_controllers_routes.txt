@@ -1,0 +1,53 @@
+GET /hello/Ada: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 9] Hello Ada
+GET /search?q=tea: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 28] BooksController search q=tea
+GET /quiet: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff] 
+GET /books: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] BooksController index 
+POST /books: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] BooksController create 
+GET /books/new: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 20] BooksController new 
+GET /books/7/edit: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 25] BooksController edit id=7
+GET /books/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 25] BooksController show id=7
+PATCH /books/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] BooksController update id=7
+PUT /books/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] BooksController update id=7
+DELETE /books/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 28] BooksController destroy id=7
+HEAD /books/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 25] 
+POST /books/7: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: GET, PATCH, PUT, DELETE | content-length: 0] 
+GET /books/7/reviews: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 33] ReviewsController index book_id=7
+GET /books/7/reviews/2: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 37] ReviewsController show book_id=7,id=2
+DELETE /books/7/reviews/2: HTTP/1.1 405 Method Not Allowed [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | allow: GET | content-length: 0] 
+GET /people/3/notes: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 35] ReviewsController index person_id=3
+GET /people: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+GET /admin/order_items: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 34] Admin::OrderItemsController index 
+GET /api/reviews: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 24] ReviewsController index 
+GET /reviews: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+/types/7: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 18] {"id":"7 Integer"}
+/types/x: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+/types/7?id=8&page=2: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"id":"7 Integer","page":"\"2\" String"}
+/types/7/notes/a-b: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 47] {"type_id":"7 Integer","slug":"\"a-b\" String"}
+/archive/a: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 23] {"name":"\"a\" String"}
+/archive/a/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 45] {"name":"\"a\" String","year":"2026 Integer"}
+/shops/3/years/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"id":"3 Integer","year":"2026 Integer"}
+/shops/3/same/x: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 21] {"id":"\"x\" String"}
+/shops/3/log: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 18] {"id":"3 Integer"}
+/shops/3/log/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"id":"3 Integer","year":"2026 Integer"}
+/shops/3/log/by/ada?year=1: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 64] {"year":"\"1\" String","id":"3 Integer","name":"\"ada\" String"}
+/shops/3/log/2026/by/ada: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 64] {"id":"3 Integer","year":"2026 Integer","name":"\"ada\" String"}
+book review order_item person box address category status series movie hero news staff
+no controller: cats#index needs CatsController: add require_relative "controllers/cats_controller" above the app's class
+missing actions: ReviewsController has no create, new, edit, update, destroy: add public methods, or write resources :reviews, only: %i[index show]
+none of them: ReviewsController has no destroy: add public methods
+unknown action: resources has no action serach: it knows index, create, new, edit, show, update, destroy. For another one, write get "/books/:id/serach", to: "books#serach"
+only and except: resources takes only: or except:, not both
+shallow:: resources has no shallow: it takes only:, except:, path:, controller: and param:
+param:: param: "id(float)" is not a name: write param: :slug, or param: "id(int)" for whole numbers
+to: a missing action: books#nope is missing: add a public method nope to BooksController
+to: a private method: reviews#hidden is missing: add a public method hidden to ReviewsController
+to: a method of Road::Controller: books#process is missing: add a public method process to BooksController
+to: a method of Object: books#display is missing: add a public method display to BooksController
+to: no action: to: "books" does not name an action: write it as "books#index"
+to: a class name: "Books#index" does not name an action: write it as "books#index"
+to: and a block: "/x" has both to: and a block: keep one
+resource: Road has no resource :profile: write get "/profile", to: "profiles#show"
+root: Road has no root: write get "/", to: "pages#home"
+namespace: Road has no namespace :admin: write on "/admin" do resources :books, controller: "admin/books" end
+member: Road has no member: write get "/books/:id/preview", to: "books#preview", outside resources
+routes of Refused: 0

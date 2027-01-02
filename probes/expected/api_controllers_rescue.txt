@@ -1,0 +1,22 @@
+errors#lost: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"error":"not_found","message":"book 7"}
+stricter#lost: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 16] anything: book 7
+errors#key: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 20] {"error":"KeyError"}
+stricter#key: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 31] anything: key not found: "nope"
+errors#index_error: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 22] {"error":"IndexError"}
+stricter#index_error: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 48] anything: index 3 outside of array bounds: 0...0
+errors#hook: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 43] {"error":"not_found","message":"in a hook"}
+stricter#hook: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 19] anything: in a hook
+errors#missing: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 33] {"error":"Road::Params::Missing"}
+stricter#missing: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 65] anything: param is missing or the value is empty or invalid: book
+GET /errors/other: nobody takes this (RuntimeError)
+errors#other: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error
+stricter#other: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 27] anything: nobody takes this
+errors#halted: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] stop
+stricter#halted: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] stop
+errors#caused: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 43] {"error":"not_found","message":"the cause"}
+stricter#caused: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 19] anything: the error
+without a handler: HTTP/1.1 400 Bad Request [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 67] {"error":"param is missing or the value is empty or invalid: book"}
+a handler that is missing: NoHandlerController has no method nope, which rescue_from NotFound names
+a block: rescue_from NotFound takes with: :a_method, not a block
+not an error: rescue_from String takes StandardError and its subclasses, not String
+after the subclass's: rescue_from NotFound comes too late: a subclass of ErrorsController has its handlers already. Write it in the class itself

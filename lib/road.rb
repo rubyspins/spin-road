@@ -2965,38 +2965,39 @@ class Road
     # accepts in a request body, instead of the server's default (MAX_BODY natively,
     # none under Rack): post "/upload", max_body: 3 * 1024 * 1024 do ... end. A larger
     # body is answered 413 before any filter or the route runs, on both runtimes.
-    def get(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("GET", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    # With road/controllers, to: "books#index" takes the place of the block.
+    def get(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("GET", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def post(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("POST", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def post(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("POST", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def put(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("PUT", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def put(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("PUT", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def patch(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("PATCH", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def patch(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("PATCH", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
     # Registers both PATCH and PUT for the same handler.
-    def update(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      patch(pattern, max_body:, as:, on:, &action)
-      put(pattern, max_body:, on:, &action)
+    def update(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      patch(pattern, to:, max_body:, as:, on:, &action)
+      put(pattern, to:, max_body:, on:, &action)
     end
 
-    def delete(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("DELETE", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def delete(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("DELETE", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def head(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("HEAD", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def head(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("HEAD", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def options(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("OPTIONS", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def options(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("OPTIONS", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
     # Nesting, resolved at boot into plain patterns:
@@ -3016,12 +3017,17 @@ class Road
     # error handlers are not used: the mounting app's handle every request.
     def mount(prefix, app)
       base = scoped(prefix).delete_suffix("/")
+      outer = base.split("/").select { |segment| segment.start_with?(":") }
+      outer_ints = outer.each_index.select { |i| outer[i].end_with?("(int)") }
       app.router.table.each do |route|
         src = if route.source_pattern
                 Road.join(base, route.source_pattern == "/" ? "" : route.source_pattern)
               end
+        # A route with optional parts knows its values by position: the prefix's come first.
+        slots = route.slots && (outer.each_index.to_a + route.slots.map { |i| i < 0 ? i : i + outer.size })
+        ints = route.slots && (outer_ints + route.ints.map { |i| i + outer.size })
         router.add(route.method, Road.join(base, route.pattern == "/" ? "" : route.pattern), route.action,
-          route.max_body, route.name, route.slots, route.slots ? route.ints : nil, src)
+          route.max_body, route.name, slots, ints, src)
       end
       app.router.around.each { |filter| router.around << filter.under(base) }
       app.router.before.each { |filter| router.before << filter.under(base) }
@@ -3316,5 +3322,12 @@ class Road
     private
 
     def scoped(pattern) = Road.join(@prefix || "", pattern)
+
+    # What a route runs. road/controllers has one that finds the action of to:.
+    def routed(_pattern, target, block)
+      raise ArgumentError, "to: #{target.inspect} needs require \"road/controllers\" at the top of app.rb" unless target.nil?
+
+      block
+    end
   end
 end

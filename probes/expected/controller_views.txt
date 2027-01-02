@@ -1,0 +1,35 @@
+index: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 144] <!DOCTYPE html>
+<html lang="en">
+  <head><title>Library</title></head>
+  <body><ul>
+  <li>Dune</li>
+  <li>&lt;Emma&gt;</li>
+</ul></body>
+</html>
+show: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 138] <!DOCTYPE html>
+<html lang="en">
+  <head><title>One &amp; only</title></head>
+  <body><h1>Book 7</h1>
+<p>Page &lt;2&gt;</p></body>
+</html>
+new: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 145] <!DOCTYPE html>
+<html lang="en">
+  <head><title>Library</title></head>
+  <body><form method="post"><p>No variables here</p></form></body>
+</html>
+create: HTTP/1.1 422 Unprocessable Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 145] <!DOCTYPE html>
+<html lang="en">
+  <head><title>Library</title></head>
+  <body><form method="post"><p>No variables here</p></form></body>
+</html>
+another controller's: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 123] <!DOCTYPE html>
+<html lang="en">
+  <head><title>Library</title></head>
+  <body><ul>
+  <li>Ulysses</li>
+</ul></body>
+</html>
+bare: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 51] <form method="post"><p>No variables here</p></form>
+no template of its own: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+GET /lost: no template views/books/edit.erb: add it, run road views, and include Views::Actions in ApplicationController (ArgumentError)
+missing: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 21] Internal Server Error

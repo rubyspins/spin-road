@@ -1,0 +1,179 @@
+with --html: exit 2
+  road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action
+with --access: exit 2
+  road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action
+dry run: exit 0
+  would create models/
+  would create controllers/
+  would create db/migrations/002_create_books.rb
+  would create models/book.rb
+  would create controllers/application_controller.rb
+  would create controllers/books_controller.rb
+  would create test/books_test.rb
+  would update db/migrations.rb: require_relative "migrations/002_create_books"
+  would update app.rb: resources :books
+create: exit 0
+  create models/
+  create controllers/
+  create db/migrations/002_create_books.rb
+  create models/book.rb
+  create controllers/application_controller.rb
+  create controllers/books_controller.rb
+  create test/books_test.rb
+  update db/migrations.rb: require_relative "migrations/002_create_books"
+  update app.rb: resources :books
+  next: road db migrate && road test
+--- controllers/application_controller.rb
+# What every controller has. Put a before_action for all of them here.
+class ApplicationController < Road::Controller
+  private
+
+  def not_found = render(json: { error: "not_found" }, status: :not_found)
+end
+--- controllers/books_controller.rb
+# Who may use these actions is up to you: everyone may, until a before_action stops them.
+class BooksController < ApplicationController
+  before_action :set_book, only: %i[show update destroy]
+
+  def index
+    page = Book.order(:id).page(Road.page_number, per: 25)
+    Road.link_pages page # the Link header says where the next page is
+    render json: page.rows
+  end
+
+  def show
+    render json: @book
+  end
+
+  def create
+    @book = Book.new(book_params.to_h)
+    save_and_render :created
+  end
+
+  def update
+    @book.set(book_params.to_h)
+    save_and_render :ok
+  end
+
+  def destroy
+    @book.destroy
+    head :no_content
+  end
+
+  private
+
+  def set_book
+    @book = Book[params[:id]]
+    not_found if @book.nil?
+  end
+
+  def book_params
+    params.expect(book: %i[title pages])
+  end
+
+  def save_and_render(status)
+    unless @book.valid?
+      return render json: { error: "invalid", fields: Book.error_fields(@book) }, status: :unprocessable_entity
+    end
+
+    @book.save
+    render json: @book, status: status
+  end
+end
+--- models/book.rb
+# Book: editable Spinoff::Model for the books table.
+# Columns stay literal so CRuby and Spinel native builds share the same file.
+class Book < Spinoff::Model
+  PERMITTED = ["title", "pages"].freeze
+
+  def self.db = Inventory.db
+
+  table :books
+  column :id, :integer
+  column :title, :string, null: false
+  column :pages, :integer
+
+  def validate
+    errors.add(:title, "is required") if title.is_a?(String) && title.strip.empty?
+  end
+
+  def to_api
+    {id: id, title: title, pages: pages}
+  end
+
+  def self.error_fields(record)
+    fields = {}
+    (PERMITTED + ["base"]).each do |name|
+      msgs = record.errors.on(name)
+      fields[name] = msgs.join(", ") unless msgs.empty?
+    end
+    fields
+  end
+end
+again: exit 1
+  road: a migration named create_books exists already: db/migrations/002_create_books.rb
+every type: exit 0
+  create db/migrations/003_create_people.rb
+  create models/person.rb
+  create controllers/people_controller.rb
+  create test/people_test.rb
+  update db/migrations.rb: require_relative "migrations/003_create_people"
+  update app.rb: resources :people
+  next: road db migrate && road test
+with blocks: exit 0
+  create routes/
+  create db/migrations/004_create_tags.rb
+  create models/tag.rb
+  create routes/tags.rb
+  create test/tags_test.rb
+  update db/migrations.rb: require_relative "migrations/004_create_tags"
+  update app.rb: mount "/tags", TagsRoutes
+  next: road db migrate && road test
+# Inventory: a tiny Road service with one SQLite table. Literal requires only, so the same
+require "road"
+require "spinoff"
+require_relative "db/migrations"
+require "spinoff/model"
+require "road/pagination"
+require "road/controllers"
+require_relative "controllers/application_controller"
+require_relative "models/book"
+require_relative "controllers/books_controller"
+require_relative "models/person"
+require_relative "controllers/people_controller"
+require_relative "models/tag"
+require_relative "routes/tags"
+      fields[:name] = "is required" if name.empty?
+  resources :books, only: %i[index show create update destroy], param: "id(int)"
+  resources :people, only: %i[index show create update destroy], param: "id(int)"
+  mount "/tags", TagsRoutes
+    params.expect(person: [:name, :age, :height, :active, :born_on, :seen_at, :notes, { meta: {} }])
+routes: exit 0
+  GET     /books              books#index     controllers/books_controller.rb:5
+  POST    /books              books#create    controllers/books_controller.rb:15
+  DELETE  /books/:id(int)     books#destroy   controllers/books_controller.rb:25
+  GET     /books/:id(int)     books#show      controllers/books_controller.rb:11
+  PATCH   /books/:id(int)     books#update    controllers/books_controller.rb:20
+  PUT     /books/:id(int)     books#update    controllers/books_controller.rb:20
+  POST    /items                              app.rb:57
+  GET     /items/:id(int)                     app.rb:51
+  GET     /people             people#index    controllers/people_controller.rb:5
+  POST    /people             people#create   controllers/people_controller.rb:15
+  DELETE  /people/:id(int)    people#destroy  controllers/people_controller.rb:25
+  GET     /people/:id(int)    people#show     controllers/people_controller.rb:11
+  PATCH   /people/:id(int)    people#update   controllers/people_controller.rb:20
+  PUT     /people/:id(int)    people#update   controllers/people_controller.rb:20
+  GET     /tags                               routes/tags.rb:4
+  POST    /tags                               routes/tags.rb:16
+  DELETE  /tags/:id(int)                      routes/tags.rb:48
+  GET     /tags/:id(int)                      routes/tags.rb:10
+  PATCH   /tags/:id(int)                      routes/tags.rb:26
+  PUT     /tags/:id(int)                      routes/tags.rb:37
+migrate: exit 0
+  inventory: inventory.sqlite3 at schema version 4
+test: exit 0
+  ruby:   app_test: all checks pass
+  ruby:   books_test: all checks pass
+  ruby:   people_test: all checks pass
+  ruby:   tags_test: all checks pass
+  native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)

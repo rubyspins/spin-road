@@ -33,7 +33,10 @@ class Road
     def names = { app_module:, app_class:, db_env: }
 
     # Is anything at path or below it: a mount, a prefix or a route of the app's own?
-    def routes?(path) = text.match?(%r{^\s*(?:mount|on|get|post|put|patch|delete)[\s(]+["']#{Regexp.escape(path)}["'/]})
+    def routes?(path)
+      text.match?(%r{^\s*(?:mount|on|get|post|put|patch|delete)[\s(]+["']#{Regexp.escape(path)}["'/]}) ||
+        text.match?(/^\s*resources[\s(]+:#{Regexp.escape(path.delete_prefix("/"))}\b/)
+    end
 
     def requires?(path) = text.include?(%(require_relative "#{path}"))
     def sessions? = class_body.any? { |line| line.match?(/^\s*(?:sessions|server_sessions)\b/) }
@@ -55,7 +58,7 @@ class Road
     def add_class_requires(paths)
       requires = paths.map { |path| %(require_relative "#{path}"\n) }
       above = last_filled(class_index - 1, 0)
-      if above >= 0 && @lines[above].start_with?(%(require_relative "routes/))
+      if above >= 0 && @lines[above].start_with?(%(require_relative "routes/), %(require_relative "controllers/))
         @lines.insert(above + 1, *requires)
       else
         @lines.insert(class_index, *requires, "\n")
@@ -65,12 +68,14 @@ class Road
     def add_class_lines(lines) = @lines.insert(class_index + 1, *lines, "\n")
 
     # After the mounts at the end of the class, else before its not_found or its end.
-    def add_mount(path, routes_class)
-      mount = %(  mount "#{path}", #{routes_class}\n)
+    def add_mount(path, routes_class) = add_route(%(  mount "#{path}", #{routes_class}\n))
+
+    # A mount or a resources line.
+    def add_route(mount)
       not_found = ((class_index + 1)...class_end).find { |i| @lines[i].match?(/^\s*not_found\b/) }
       anchor = not_found || class_end
       above = last_filled(anchor - 1, class_index + 1)
-      if @lines[above].match?(/^\s*mount\s+/)
+      if @lines[above].match?(/^\s*(?:mount|resources)\s+/)
         @lines.insert(above + 1, mount)
       else
         @lines.insert(anchor, *spaced(mount, above:, anchor:, last: not_found.nil?))

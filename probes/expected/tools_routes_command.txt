@@ -13,6 +13,7 @@ json: exit 0
       "method": "GET",
       "path": "/",
       "name": null,
+      "action": null,
       "file": "app.rb",
       "line": 9
     },
@@ -20,6 +21,7 @@ json: exit 0
       "method": "GET",
       "path": "/archive(/:year(int))",
       "name": "archive",
+      "action": null,
       "file": "app.rb",
       "line": 10
     },
@@ -27,6 +29,7 @@ json: exit 0
       "method": "GET",
       "path": "/items",
       "name": "items",
+      "action": null,
       "file": "app.rb",
       "line": 2
     },
@@ -34,6 +37,7 @@ json: exit 0
       "method": "POST",
       "path": "/items",
       "name": null,
+      "action": null,
       "file": "app.rb",
       "line": 3
     },
@@ -41,6 +45,7 @@ json: exit 0
       "method": "DELETE",
       "path": "/items/:id(int)",
       "name": null,
+      "action": null,
       "file": "app.rb",
       "line": 5
     },
@@ -48,6 +53,7 @@ json: exit 0
       "method": "GET",
       "path": "/items/:id(int)",
       "name": "item",
+      "action": null,
       "file": "app.rb",
       "line": 4
     }
@@ -80,17 +86,52 @@ an entry that exits: exit 1
   road routes: exits.rb exits when it is loaded: name the file that defines the app, such as app.rb
 an entry that raises: exit 1
   road routes: no database here
+controllers: exit 0
+  GET     /                   home                  controllers.rb:7
+  GET     /latest             latest  books#index   controllers/books_controller.rb:2
+  GET     /library/books              books#index   controllers/books_controller.rb:2
+  PATCH   /library/books/:id          books#update  controllers/books_controller.rb:4
+  PUT     /library/books/:id          books#update  controllers/books_controller.rb:4
+controllers, json: exit 0
+  [
+    {
+      "method": "GET",
+      "path": "/books",
+      "name": null,
+      "action": "books#index",
+      "file": "controllers/books_controller.rb",
+      "line": 2
+    },
+    {
+      "method": "PATCH",
+      "path": "/books/:id",
+      "name": null,
+      "action": "books#update",
+      "file": "controllers/books_controller.rb",
+      "line": 4
+    },
+    {
+      "method": "PUT",
+      "path": "/books/:id",
+      "name": null,
+      "action": "books#update",
+      "file": "controllers/books_controller.rb",
+      "line": 4
+    }
+  ]
 an entry with a missing gem: exit 1
   road routes: cannot load such file -- routes_probe_missing_gem
 unknown option: exit 2
   road routes: invalid option: --bogus
   road routes [--json] [--app CLASS] [ENTRY.rb]
     Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path,
-    for a route with `as: :name` its name, and the file and line of its block. Mounted
-    apps' routes show under their prefix. --app picks a class when ENTRY.rb defines several apps.
+    for a route with `as: :name` its name, the controller and action it runs, and the
+    file and line of its block or action. Mounted apps' routes show under
+    their prefix. --app picks a class when ENTRY.rb defines several apps.
 two entries: exit 2
   road routes: expected at most one ENTRY.rb
   road routes [--json] [--app CLASS] [ENTRY.rb]
     Loads ENTRY.rb (default: app.rb) and lists every route: its method, its path,
-    for a route with `as: :name` its name, and the file and line of its block. Mounted
-    apps' routes show under their prefix. --app picks a class when ENTRY.rb defines several apps.
+    for a route with `as: :name` its name, the controller and action it runs, and the
+    file and line of its block or action. Mounted apps' routes show under
+    their prefix. --app picks a class when ENTRY.rb defines several apps.
