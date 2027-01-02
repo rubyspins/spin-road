@@ -1,5 +1,6 @@
 require_relative "hooks"
 require_relative "params"
+require_relative "rescues"
 
 class Road
   # The class that an app's ApplicationController inherits from. Each request gets a new one.
@@ -30,7 +31,7 @@ class Road
 
     # Spinel answers a send to self with a method of the same name from outside any class, so
     # the receiver is named.
-    def self.call_on(controller, name) = controller.send(name)
+    def self.call_on(controller, name, *args) = controller.send(name, *args)
 
     # Runs one action. The route has checked that it is a public method. Without an answer it
     # is a 204, as in Rails. record_name is "book" in BooksController, for params.
@@ -41,7 +42,10 @@ class Road
       Controller.call_on(self, action)
       head :no_content unless performed? || response.status != 200
       run_after(action)
-    rescue Params::Missing, Params::Malformed => e
+    rescue StandardError => e
+      return if rescued?(e)
+      raise unless e.is_a?(Params::Missing) || e.is_a?(Params::Malformed)
+
       Road.halt(400, { error: e.message })
     end
 

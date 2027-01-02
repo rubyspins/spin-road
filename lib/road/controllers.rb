@@ -44,6 +44,7 @@ class Road
         @action = action.to_sym
         @record_name = Names.singular(path.split("/").last.to_s)
         @controller.check_hooks
+        @controller.check_rescues
       end
 
       # A public method that the app wrote: not Road::Controller's, nor Object's, such as display.
