@@ -18,6 +18,7 @@ release (see [DEVELOPING.md](DEVELOPING.md#versioning-and-releases)), and `bin/p
 - `road agents` brings `AGENTS.md`, which tells coding agents what to run and read, up to date with the installed Road, and adds it to an app without one. It changes only the part between its two markers, which new apps have too. `--check` is for CI, and `road doctor` warns when that part is old. [road agents](docs/road-cli.md#road-agents) explains it.
 - `road routes` shows the file and line of each route, in mounted apps too. `--json` has them as `file` and `line`.
 - `road verify` has a new stage, `sql`, which fails when a computed value is part of the SQL text given to Spinoff, and names the file and line. Constants are fine. [road verify](docs/road-cli.md#road-verify) shows what it finds.
+- [Recipes](docs/recipes.md): one page of tested code for routes, JSON, queries, transactions, migrations, CSV and tests. The `AGENTS.md` of an app sends coding agents there first, so that they read less.
 
 ### Changed
 
