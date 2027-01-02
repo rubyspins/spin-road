@@ -2,6 +2,7 @@
 # routes with blocks, mounted, and what stops an app when it starts.
 require_relative "../../lib/road"
 require_relative "../../lib/road/controllers"
+require_relative "../../lib/road/optional_routes"
 require_relative "support"
 
 class RoutesController < Road::Controller
@@ -38,6 +39,23 @@ module Admin
   end
 end
 
+class TypesController < Road::Controller
+  def show = render(json: params.keys.to_h { |key| [key, "#{params[key].inspect} #{params[key].class}"] })
+end
+
+class YearsApp < Road
+  get "/years/:year(int)", to: "types#show"
+  get "/same/:id", to: "types#show"
+end
+
+class TypedApp < Road
+  resources :types, only: :show, param: "id(int)" do
+    resources :notes, only: :show, controller: "types", param: :slug
+  end
+  get "/archive/:name(/:year(int))", to: "types#show"
+  mount "/shops/:id(int)", YearsApp
+end
+
 class ApiApp < Road
   resources :reviews, only: :index
 end
@@ -65,6 +83,11 @@ end
   %w[GET /people], %w[GET /admin/order_items], %w[GET /api/reviews], %w[GET /reviews]
 ].each { |method, target| show ControllersApp, "#{method} #{target}", method, target }
 
+# :id(int) is an Integer in params too, and nothing else answers to it.
+%w[/types/7 /types/x /types/7?id=8&page=2 /types/7/notes/a-b /archive/a /archive/a/2026 /shops/3/years/2026 /shops/3/same/x].each do |target|
+  show TypedApp, target, "GET", target
+end
+
 words = %w[books reviews order_items people boxes addresses categories statuses series movies heroes news staff]
 puts words.map { |word| Road::Controllers::Names.singular(word) }.join(" ")
 
@@ -82,6 +105,8 @@ refused("missing actions") { Refused.resources :reviews }
 refused("none of them") { Refused.resources :reviews, only: :destroy }
 refused("unknown action") { Refused.resources :books, only: %i[index serach] }
 refused("only and except") { Refused.resources :books, only: :index, except: :show }
+refused("shallow:") { Refused.resources :books, shallow: true }
+refused("param:") { Refused.resources :books, param: "id(float)" }
 refused("to: a missing action") { Refused.get "/x", to: "books#nope" }
 refused("to: a private method") { Refused.get "/x", to: "reviews#hidden" }
 refused("to: a method of Road::Controller") { Refused.get "/x", to: "books#process" }

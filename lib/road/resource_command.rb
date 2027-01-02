@@ -328,7 +328,7 @@ class Road
       requires = ["models/#{name}", "controllers/#{plural}_controller"]
       requires.unshift("controllers/application_controller") unless app.requires?("controllers/application_controller")
       app.add_class_requires(requires)
-      app.add_route("  resources :#{plural}, only: %i[#{ControllerTemplates::ACTIONS.join(" ")}]\n")
+      app.add_route("  resources :#{plural}, only: %i[#{ControllerTemplates::ACTIONS.join(" ")}], param: \"id(int)\"\n")
       app.text
     end
 

@@ -35,8 +35,9 @@ class Road
 
     # Runs one action. The route has checked that it is a public method. Without an answer
     # it is its template, or else a 204, as in Rails.
-    def process(endpoint)
+    def process(endpoint, path_values)
       @endpoint = endpoint
+      @path_values = path_values
       action = endpoint.action
       return if run_before(action)
 
@@ -52,7 +53,7 @@ class Road
 
     private
 
-    def params = @params ||= Params.from(request, @endpoint.record_name)
+    def params = @params ||= Params.from(request, @endpoint.record_name, @path_values)
     def request = Road.req
     def response = Road.res
 

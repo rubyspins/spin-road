@@ -244,7 +244,7 @@ class Road
 
   # road/controllers: Rails-style routes, and the class that controllers inherit from. The methods
   # of an action are private.
-  def self.resources: (untyped name, ?only: untyped, ?except: untyped, ?path: untyped, ?controller: untyped) ?{ () -> untyped } -> void
+  def self.resources: (untyped name, ?only: untyped, ?except: untyped, **untyped options) ?{ () -> untyped } -> void
 
   class Controller
     def self.before_action: (*untyped names, ?only: untyped, ?except: untyped) -> void

@@ -63,7 +63,7 @@ class BooksController < ApplicationController
   private
 
   def set_book
-    @book = Book[params[:id].to_i]
+    @book = Book[params[:id]]
     not_found if @book.nil?
   end
 
@@ -144,31 +144,31 @@ require_relative "controllers/people_controller"
 require_relative "models/tag"
 require_relative "routes/tags"
       fields[:name] = "is required" if name.empty?
-  resources :books, only: %i[index show create update destroy]
-  resources :people, only: %i[index show create update destroy]
+  resources :books, only: %i[index show create update destroy], param: "id(int)"
+  resources :people, only: %i[index show create update destroy], param: "id(int)"
   mount "/tags", TagsRoutes
     params.expect(person: [:name, :age, :height, :active, :born_on, :seen_at, :notes, { meta: {} }])
 routes: exit 0
-  GET     /books             books#index     controllers/books_controller.rb:5
-  POST    /books             books#create    controllers/books_controller.rb:15
-  DELETE  /books/:id         books#destroy   controllers/books_controller.rb:25
-  GET     /books/:id         books#show      controllers/books_controller.rb:11
-  PATCH   /books/:id         books#update    controllers/books_controller.rb:20
-  PUT     /books/:id         books#update    controllers/books_controller.rb:20
-  POST    /items                             app.rb:57
-  GET     /items/:id(int)                    app.rb:51
-  GET     /people            people#index    controllers/people_controller.rb:5
-  POST    /people            people#create   controllers/people_controller.rb:15
-  DELETE  /people/:id        people#destroy  controllers/people_controller.rb:25
-  GET     /people/:id        people#show     controllers/people_controller.rb:11
-  PATCH   /people/:id        people#update   controllers/people_controller.rb:20
-  PUT     /people/:id        people#update   controllers/people_controller.rb:20
-  GET     /tags                              routes/tags.rb:4
-  POST    /tags                              routes/tags.rb:16
-  DELETE  /tags/:id(int)                     routes/tags.rb:48
-  GET     /tags/:id(int)                     routes/tags.rb:10
-  PATCH   /tags/:id(int)                     routes/tags.rb:26
-  PUT     /tags/:id(int)                     routes/tags.rb:37
+  GET     /books              books#index     controllers/books_controller.rb:5
+  POST    /books              books#create    controllers/books_controller.rb:15
+  DELETE  /books/:id(int)     books#destroy   controllers/books_controller.rb:25
+  GET     /books/:id(int)     books#show      controllers/books_controller.rb:11
+  PATCH   /books/:id(int)     books#update    controllers/books_controller.rb:20
+  PUT     /books/:id(int)     books#update    controllers/books_controller.rb:20
+  POST    /items                              app.rb:57
+  GET     /items/:id(int)                     app.rb:51
+  GET     /people             people#index    controllers/people_controller.rb:5
+  POST    /people             people#create   controllers/people_controller.rb:15
+  DELETE  /people/:id(int)    people#destroy  controllers/people_controller.rb:25
+  GET     /people/:id(int)    people#show     controllers/people_controller.rb:11
+  PATCH   /people/:id(int)    people#update   controllers/people_controller.rb:20
+  PUT     /people/:id(int)    people#update   controllers/people_controller.rb:20
+  GET     /tags                               routes/tags.rb:4
+  POST    /tags                               routes/tags.rb:16
+  DELETE  /tags/:id(int)                      routes/tags.rb:48
+  GET     /tags/:id(int)                      routes/tags.rb:10
+  PATCH   /tags/:id(int)                      routes/tags.rb:26
+  PUT     /tags/:id(int)                      routes/tags.rb:37
 migrate: exit 0
   inventory: inventory.sqlite3 at schema version 4
 test: exit 0

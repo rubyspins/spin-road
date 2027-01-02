@@ -55,7 +55,7 @@ class Road
           private
 
           def set_#{record}
-            @#{record} = #{model}[params[:id].to_i]
+            @#{record} = #{model}[params[:id]]
             not_found if @#{record}.nil?
           end
 

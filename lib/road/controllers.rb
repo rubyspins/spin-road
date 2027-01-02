@@ -25,8 +25,8 @@ class Road
 
     # action => verb and path after the collection's. update answers PATCH and PUT.
     ACTIONS = {
-      "index" => ["GET", ""], "create" => ["POST", ""], "new" => ["GET", "/new"], "edit" => ["GET", "/:id/edit"],
-      "show" => ["GET", "/:id"], "update" => ["PATCH", "/:id"], "destroy" => ["DELETE", "/:id"]
+      "index" => ["GET", ""], "create" => ["POST", ""], "new" => ["GET", "/new"], "edit" => ["GET", "/:param/edit"],
+      "show" => ["GET", "/:param"], "update" => ["PATCH", "/:param"], "destroy" => ["DELETE", "/:param"]
     }.freeze
 
     # Each route's block and the endpoint it runs: for road routes, on CRuby.
@@ -61,15 +61,16 @@ class Road
       # The route's block. An action's own value is not an answer, as in Rails.
       def to_proc
         endpoint = self
-        block = proc do |*_values|
-          endpoint.run
+        block = proc do |*values|
+          endpoint.run(values)
           nil
         end
         BLOCKS[block] = self unless RUBY_ENGINE == "spinel"
         block
       end
 
-      def run = @controller.new.process(self)
+      # values are the path's, with an Integer for each :id(int).
+      def run(values) = @controller.new.process(self, values)
 
       def self.find(path, label)
         name = Names.controller(path)
@@ -110,6 +111,19 @@ class Road
       ACTIONS.keys - names
     end
 
+    def self.check_options(options)
+      unknown = options.keys - %i[path controller param]
+      raise RouteError, "resources has no #{unknown.join(": or ")}: it takes only:, except:, path:, controller: and param:" unless unknown.empty?
+    end
+
+    # "id", or "id(int)" for whole numbers only.
+    def self.param_name(param)
+      name = param.to_s
+      return name if name.match?(/\A[a-z_][a-z0-9_]*(?:\(int\))?\z/)
+
+      raise RouteError, "param: #{param.inspect} is not a name: write param: :slug, or param: \"id(int)\" for whole numbers"
+    end
+
     def self.list(value) = (value.is_a?(Array) ? value : [value]).compact.map(&:to_s)
 
     # The endpoints of one resources line. They are checked together, so that the message has
@@ -127,13 +141,16 @@ class Road
 
   class << self
     # The seven routes of Rails, or those that only: and except: leave. In the block, resources
-    # are nested: their paths start with /books/:book_id.
-    def resources(name, only: nil, except: nil, path: nil, controller: nil, &nested)
-      base = "/#{(path || name).to_s.delete_prefix("/")}"
+    # are nested: their paths start with /books/:book_id. param: "id(int)" takes whole numbers
+    # only, and gives params[:id] and a nested params[:book_id] as Integers.
+    def resources(name, only: nil, except: nil, **options, &nested)
+      Controllers.check_options(options)
+      base = "/#{options.fetch(:path, name).to_s.delete_prefix("/")}"
+      key = Controllers.param_name(options.fetch(:param, :id))
       actions = Controllers.chosen(only, except)
-      endpoints = actions.empty? ? [] : Controllers.endpoints(name, (controller || name).to_s, actions)
-      endpoints.each { |endpoint| resource_route(base, endpoint) }
-      on("#{base}/:#{Controllers::Names.singular(name.to_s)}_id", &nested) if nested
+      endpoints = actions.empty? ? [] : Controllers.endpoints(name, options.fetch(:controller, name).to_s, actions)
+      endpoints.each { |endpoint| resource_route(base, key, endpoint) }
+      on("#{base}/:#{Controllers::Names.singular(name.to_s)}_#{key}", &nested) if nested
       nil
     end
 
@@ -156,9 +173,9 @@ class Road
       Controllers::Endpoint.parse(target).to_proc
     end
 
-    def resource_route(base, endpoint)
+    def resource_route(base, key, endpoint)
       verb, rest = Controllers::ACTIONS[endpoint.action.to_s]
-      pattern = scoped(base + rest)
+      pattern = scoped(base + rest.sub("param", key))
       router.add(verb, pattern, endpoint.to_proc)
       router.add("PUT", pattern, endpoint.to_proc) if verb == "PATCH"
     end

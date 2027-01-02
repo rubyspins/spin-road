@@ -11,7 +11,7 @@ require_relative "controllers/application_controller"
 require_relative "controllers/books_controller"
 
 class App < Road
-  resources :books, only: %i[index show create update destroy]
+  resources :books, only: %i[index show create update destroy], param: "id(int)"
   get "/about", to: "pages#about"
   get("/up") { text "ok" }
 end
@@ -35,7 +35,7 @@ class BooksController < ApplicationController
   private
 
   def set_book
-    @book = Book[params[:id].to_i]
+    @book = Book[params[:id]]
     head :not_found if @book.nil?
   end
 
@@ -55,6 +55,8 @@ hook that doesn't exist, and a misspelled `only:`.
 | --- | --- |
 | `resources :books` | The seven routes of Rails. `update` answers `PATCH` and `PUT` |
 | `only:`, `except:`, `path:`, `controller:` | Fewer routes, another path, another controller |
+| `param: :slug` | `/books/:slug` and `params[:slug]` |
+| `param: "id(int)"` | Whole numbers only: `/books/x` is a 404, and `params[:id]` is an Integer |
 | `resources :books do resources :reviews end` | `/books/:book_id/reviews` |
 | `get "/search", to: "books#search"` | One action, with any verb |
 | `on "/admin" do resources :books, controller: "admin/books" end` | `Admin::BooksController`, in place of `namespace` |
@@ -79,7 +81,8 @@ Every controller is required above the app's class. `road routes` shows the acti
 - `params.expect(book: [:title, { tags: [] }])` and `params.permit(:title)` pick what you name. `expect` answers 400 when something is
   missing or has another shape, and so does `params.require(:book)`.
 - **Give a record `book_params.to_h`**, as above. Without `to_h` the native program crashes, although Ruby doesn't.
-- Values from a path, a query or a form are Strings: `params[:id].to_i`.
+- A `:id(int)` in the path is an Integer, also in `get "/books/:id(int)", to: "books#show"` and as a nested `params[:book_id]`. This is
+  Road's own addition. Other values from a path, a query or a form are Strings, and a model casts what it is given.
 - On a clash the query wins over the body, as in Rails, and `Road.params` has it the other way round. Check and use a value from the
   same one.
 

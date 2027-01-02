@@ -2,6 +2,11 @@ require "json"
 require_relative "../nested_params"
 
 class Road
+  class Request
+    # The names of the path's values, in order.
+    def path_names = @param_names || []
+  end
+
   # A controller's params, as in Rails: the path's, the query's, and a form's or a JSON body's,
   # by String or Symbol. They must be permitted before a record takes them.
   #
@@ -28,11 +33,13 @@ class Road
     class Malformed < ArgumentError; end
 
     # The params of a request. name is what Rails calls the root of a JSON body that has none:
-    # {"title": "x"} is also params[:book] in BooksController.
-    def self.from(req, name)
+    # {"title": "x"} is also params[:book] in BooksController. path_values are what the route's
+    # block received: in the path's order, with nil for an optional part that is not there.
+    def self.from(req, name, path_values)
       values = body_values(req, name)
       NestedParams.parse(req.query_string).each { |key, value| values[key] = value }
-      req.path_params.each { |key, value| values[key] = value }
+      names = req.path_names
+      path_values.compact.each_with_index { |value, i| values[names[i]] = value } # the last of two with one name wins
       new(values, false)
     rescue NestedParams::Invalid => e
       raise Malformed, e.message
