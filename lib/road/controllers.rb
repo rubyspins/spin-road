@@ -15,6 +15,7 @@
 # not says at start what to write instead.
 require_relative "../road"
 require_relative "controllers/names"
+require_relative "controllers/json_value"
 require_relative "controllers/controller"
 
 class Road
@@ -43,7 +44,15 @@ class Road
         @action = action.to_sym
       end
 
-      def defined? = @controller.public_method_defined?(@action) && !Controller.public_method_defined?(@action)
+      # A public method that the app wrote: not Road::Controller's, nor Object's, such as display.
+      def defined?
+        return false unless @controller.public_method_defined?(@action)
+        return true unless Controller.public_method_defined?(@action)
+
+        klass = @controller
+        klass = klass.superclass until klass == Controller || klass.public_method_defined?(@action, false)
+        klass != Controller
+      end
 
       # The route's block. An action's own value is not an answer, as in Rails.
       def to_proc

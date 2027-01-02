@@ -1,6 +1,6 @@
 GET /hello/Ada: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 9] Hello Ada
 GET /search?q=tea: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 28] BooksController search q=tea
-GET /quiet: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+GET /quiet: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff] 
 GET /books: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 22] BooksController index 
 POST /books: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 23] BooksController create 
 GET /books/new: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 20] BooksController new 
@@ -28,6 +28,7 @@ only and except: resources takes only: or except:, not both
 to: a missing action: books#nope is missing: add a public method nope to BooksController
 to: a private method: reviews#hidden is missing: add a public method hidden to ReviewsController
 to: a method of Road::Controller: books#process is missing: add a public method process to BooksController
+to: a method of Object: books#display is missing: add a public method display to BooksController
 to: no action: to: "books" does not name an action: write it as "books#index"
 to: a class name: "Books#index" does not name an action: write it as "books#index"
 to: and a block: "/x" has both to: and a block: keep one

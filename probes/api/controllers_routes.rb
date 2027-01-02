@@ -85,6 +85,7 @@ refused("only and except") { Refused.resources :books, only: :index, except: :sh
 refused("to: a missing action") { Refused.get "/x", to: "books#nope" }
 refused("to: a private method") { Refused.get "/x", to: "reviews#hidden" }
 refused("to: a method of Road::Controller") { Refused.get "/x", to: "books#process" }
+refused("to: a method of Object") { Refused.get "/x", to: "books#display" }
 refused("to: no action") { Refused.get "/x", to: "books" }
 refused("to: a class name") { Refused.get "/x", to: "Books#index" }
 refused("to: and a block") { Refused.get("/x", to: "books#index") { nil } }

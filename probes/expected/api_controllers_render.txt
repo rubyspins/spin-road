@@ -1,0 +1,37 @@
+GET /twice: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...` (Road::Controller::DoubleRenderError)
+GET /redirect_then_render: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...` (Road::Controller::DoubleRenderError)
+GET /unsafe: redirect_to "https://example.com/" leaves this site: pass allow_other_host: true if it should (Road::Controller::UnsafeRedirectError)
+GET /unsafe_slashes: redirect_to "//example.com/" leaves this site: pass allow_other_host: true if it should (Road::Controller::UnsafeRedirectError)
+GET /unsafe_prefix: redirect_to "http://road.test.example.com/" leaves this site: pass allow_other_host: true if it should (Road::Controller::UnsafeRedirectError)
+GET /not_a_path: redirect_to takes a path such as "/books/1", not Integer (ArgumentError)
+GET /bad_status: no status is called :creatd: use its number (ArgumentError)
+GET /empty_render: render takes json:, plain: or html: (ArgumentError)
+hash: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 95] {"title":"Tea & <co>","tags":["a","b"],"at":"1970-01-01T00:00:00.123Z","price":1.5,"none":null}
+record: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /authors/1 | content-type: application/json | content-length: 28] {"name":"Ada","secret":null}
+records: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 99] {"authors":[{"name":"Ada","secret":null},{"name":"Bo","secret":null}],"pages":{"page":1,"total":9}}
+json_text: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 5] [1,2]
+json_nil: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 4] null
+json_list: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 2] []
+plain: HTTP/1.1 202 Accepted [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 5] Hello
+page: HTTP/1.1 422 Unprocessable Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/html; charset=utf-8 | content-length: 9] <p>Hi</p>
+teapot: HTTP/1.1 418 I'm a teapot [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+gone: HTTP/1.1 410 Gone [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+made: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /books/9 | content-length: 0] 
+away: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /books?q=1 | content-length: 0] 
+see: HTTP/1.1 303 See Other [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: /books | content-length: 0] 
+same_site: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: http://road.test/books | content-length: 0] 
+other_site: HTTP/1.1 302 Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | location: https://example.com/ | content-length: 0] 
+nothing: HTTP/1.1 204 No Content [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff] 
+early: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+own_text: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 9] from Road
+own_status: HTTP/1.1 201 Created [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 4] made
+only_status: HTTP/1.1 202 Accepted [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-length: 0] 
+own_halt: HTTP/1.1 403 Forbidden [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 14] {"error":"no"}
+twice: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 143] Road::Controller::DoubleRenderError: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...`
+redirect_then_render: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 143] Road::Controller::DoubleRenderError: render, head or redirect_to was called twice in one action: write `return render ...` or `return head ...`
+unsafe: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 132] Road::Controller::UnsafeRedirectError: redirect_to "https://example.com/" leaves this site: pass allow_other_host: true if it should
+unsafe_slashes: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 126] Road::Controller::UnsafeRedirectError: redirect_to "//example.com/" leaves this site: pass allow_other_host: true if it should
+unsafe_prefix: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 141] Road::Controller::UnsafeRedirectError: redirect_to "http://road.test.example.com/" leaves this site: pass allow_other_host: true if it should
+not_a_path: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 71] ArgumentError: redirect_to takes a path such as "/books/1", not Integer
+bad_status: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 58] ArgumentError: no status is called :creatd: use its number
+empty_render: HTTP/1.1 500 Internal Server Error [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: text/plain | content-length: 50] ArgumentError: render takes json:, plain: or html:
