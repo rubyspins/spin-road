@@ -44,8 +44,16 @@ class Road
       end
     RUBY
 
-    # How each generated test begins, up to its first check.
+    # How the test of an app with accounts begins, up to its first check.
     def self.test_setup(app, name)
+      <<~RUBY.chomp
+        #{plain_test_setup(app, name)}
+        Road::Password.use(:pbkdf2, iterations: 1000) # quick digests, in this test only
+      RUBY
+    end
+
+    # The same without accounts, and so without passwords.
+    def self.plain_test_setup(app, name)
       <<~RUBY.chomp
         require_relative "../app"
         require "road/testing"
@@ -65,7 +73,6 @@ class Road
         [path, "\#{path}-wal", "\#{path}-shm"].each { |f| File.delete(f) if File.exist?(f) }
         #{app.app_module}.path = path
         #{app.app_module}.migrate
-        Road::Password.use(:pbkdf2, iterations: 1000) # quick digests, in this test only
       RUBY
     end
 

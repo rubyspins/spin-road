@@ -1,7 +1,7 @@
-with --html: exit 2
-  road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action
-with --access: exit 2
-  road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action
+access without accounts: exit 1
+  road: --access owner needs accounts: run road generate authentication first, then this again
+a name that the pages use: exit 2
+  road: a controller uses @form itself: choose another name than form
 dry run: exit 0
   would create models/
   would create controllers/
@@ -148,32 +148,337 @@ require_relative "routes/tags"
   resources :people, only: %i[index show create update destroy], param: "id(int)"
   mount "/tags", TagsRoutes
     params.expect(person: [:name, :age, :height, :active, :born_on, :seen_at, :notes, { meta: {} }])
+lists: exit 0
+  create db/migrations/005_create_cities.rb
+  create models/city.rb
+  create controllers/cities_controller.rb
+  create test/cities_test.rb
+  create test/cities_list_test.rb
+  update db/migrations.rb: require_relative "migrations/005_create_cities"
+  update app.rb: resources :cities
+  next: road db migrate && road test
+accounts: exit 0
+  create views/
+  create views/authentication/
+  create db/migrations/006_create_accounts.rb
+  create models/account.rb
+  create authentication.rb
+  create routes/session.rb
+  create routes/account.rb
+  create routes/sign_up.rb
+  create test/authentication_test.rb
+  create views/authentication/account.erb
+  create views/authentication/password.erb
+  create views/authentication/sign_in.erb
+  create views/authentication/sign_up.erb
+  create views/layout.erb
+  create views.rb
+  update db/migrations.rb
+  update server.rb
+  update app.rb
+  next: road db migrate && road test
+own pages: exit 0
+  create views/notes/
+  create views/layouts/
+  create db/migrations/007_create_notes.rb
+  create models/note.rb
+  create controllers/notes_controller.rb
+  create test/notes_test.rb
+  create test/notes_list_test.rb
+  create views/layouts/application.erb
+  create views/notes/edit.erb
+  create views/notes/form.erb
+  create views/notes/index.erb
+  create views/notes/new.erb
+  create views/notes/show.erb
+  update db/migrations.rb: require_relative "migrations/007_create_notes"
+  update app.rb: resources :notes
+  update views.rb
+  next: road db migrate && road test
+own records: exit 0
+  create db/migrations/008_create_memos.rb
+  create models/memo.rb
+  create controllers/memos_controller.rb
+  create test/memos_test.rb
+  update db/migrations.rb: require_relative "migrations/008_create_memos"
+  update app.rb: resources :memos
+  next: road db migrate && road test
+shared records: exit 0
+  create db/migrations/009_create_plans.rb
+  create models/plan.rb
+  create controllers/plans_controller.rb
+  create test/plans_test.rb
+  update db/migrations.rb: require_relative "migrations/009_create_plans"
+  update app.rb: resources :plans
+  next: road db migrate && road test
+--- controllers/notes_controller.rb
+# People see and change their own records only. Others answer 404, as if they did not exist.
+class NotesController < ApplicationController
+  include Views::Actions
+
+  before_action :require_login
+  before_action :set_note, only: %i[show edit update destroy]
+
+  def index
+    @title = "Notes"
+    rows, errors = Note.list(mine.order(:id), Road.query)
+    @form = Road.form_for(values: Road.query, errors: errors)
+    @page = rows.page(Road.page_number, per: 25)
+    render :index, status: errors.empty? ? :ok : :unprocessable_entity
+  end
+
+  def show
+    @title = "Note #{@note.id}"
+  end
+
+  def new
+    @title = "New Note"
+    @form = Road.form_for(values: {}, errors: {})
+  end
+
+  def create
+    @title = "New Note"
+    @note = Note.new({})
+    @note.account_id = Authentication.account.id
+    save_or_render :new
+  end
+
+  def edit
+    @title = "Edit Note #{@note.id}"
+    @form = Road.form_for(values: Note.form_values(@note), errors: {})
+  end
+
+  def update
+    @title = "Edit Note #{@note.id}"
+    save_or_render :edit
+  end
+
+  def destroy
+    @note.destroy
+    redirect_to "/notes", status: :see_other
+  end
+
+  private
+
+  def require_login
+    Authentication.require_sign_in
+  end
+
+  def mine = Note.where(account_id: Authentication.account.id)
+
+  def set_note
+    @note = mine.where(id: params[:id]).first
+    render plain: "Not found", status: :not_found if @note.nil?
+  end
+
+  # Saves what the form sent, or shows the form again with what is wrong.
+  def save_or_render(template)
+    attrs, errors = Note.permit_form(Road.form)
+    @note.set(attrs)
+    errors = Note.error_fields(@note) if errors.empty? && !@note.valid?
+    unless errors.empty?
+      @form = Road.form_for(values: Road.form, errors: errors)
+      return render template, status: :unprocessable_entity
+    end
+
+    @note.save
+    redirect_to "/notes/#{@note.id}", status: :see_other
+  end
+end
+--- views/notes/index.erb
+<h1>Notes</h1>
+<p><a href="/notes/new">New Note</a></p>
+<%== @form.errors_summary %>
+<%== @form.open("/notes", method: "get") %>
+  <%== @form.label("done", "Done") %><%== @form.select("done", [["", "Any"], ["true", "Yes"], ["false", "No"]]) %>
+  <%== @form.label("sort", "Order") %><%== @form.select("sort", [["", "Oldest first"], ["title", "Title"], ["-title", "Title, reversed"]]) %>
+  <%== @form.submit("Show") %>
+<%== @form.close %>
+<ul>
+<% @page.rows.each do |record| %>
+  <li>
+    <a href="/notes/<%= record.id %>"><%= record.title %></a>
+    <form method="post" action="/notes/<%= record.id %>/delete">
+      <%== Road.csrf_tag %>
+      <button type="submit">Delete</button>
+    </form>
+  </li>
+<% end %>
+</ul>
+<% if Road.page_href(@page.previous_page) || Road.page_href(@page.next_page) %>
+<nav aria-label="Pages">
+  <% if Road.page_href(@page.previous_page) %><a href="<%= Road.page_href(@page.previous_page) %>" rel="prev">Previous</a><% end %>
+  <% if Road.page_href(@page.next_page) %><a href="<%= Road.page_href(@page.next_page) %>" rel="next">Next</a><% end %>
+</nav>
+<% end %>
+--- views/notes/show.erb
+<h1>Note #<%= @note.id %></h1>
+<dl>
+  <dt>Title</dt><dd><%= @note.title %></dd>
+  <dt>Done</dt><dd><%= @note.done %></dd>
+</dl>
+<p><a href="/notes/<%= @note.id %>/edit">Edit</a> · <a href="/notes">Back</a></p>
+<form method="post" action="/notes/<%= @note.id %>/delete">
+  <%== Road.csrf_tag %>
+  <button type="submit">Delete</button>
+</form>
+--- views/notes/new.erb
+<%== Views.notes_form(form: @form, action: "/notes", heading: "New Note", submit_label: "Create") %>
+--- views/notes/edit.erb
+<%== Views.notes_form(form: @form, action: "/notes/#{@note.id}", heading: "Edit Note #{@note.id}", submit_label: "Save") %>
+--- views/layouts/application.erb
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title><%= @title %> · Inventory</title>
+</head>
+<body>
+  <main><%= yield %></main>
+</body>
+</html>
+--- controllers/memos_controller.rb
+# People see and change their own records only. Others answer 404, as if they did not exist.
+class MemosController < ApplicationController
+  before_action :require_login
+  before_action :set_memo, only: %i[show update destroy]
+
+  def index
+    page = mine.order(:id).page(Road.page_number, per: 25)
+    Road.link_pages page # the Link header says where the next page is
+    render json: page.rows
+  end
+
+  def show
+    render json: @memo
+  end
+
+  def create
+    @memo = Memo.new(memo_params.to_h)
+    @memo.account_id = Authentication.account.id
+    save_and_render :created
+  end
+
+  def update
+    @memo.set(memo_params.to_h)
+    save_and_render :ok
+  end
+
+  def destroy
+    @memo.destroy
+    head :no_content
+  end
+
+  private
+
+  def require_login
+    render(json: { error: "sign_in_required" }, status: :unauthorized) if Authentication.account.nil?
+  end
+
+  def mine = Memo.where(account_id: Authentication.account.id)
+
+  def set_memo
+    @memo = mine.where(id: params[:id]).first
+    not_found if @memo.nil?
+  end
+
+  def memo_params
+    params.expect(memo: %i[title])
+  end
+
+  def save_and_render(status)
+    unless @memo.valid?
+      return render json: { error: "invalid", fields: Memo.error_fields(@memo) }, status: :unprocessable_entity
+    end
+
+    @memo.save
+    render json: @memo, status: status
+  end
+end
+  mount "/session", SessionRoutes
+  mount "/account", AccountRoutes
+  mount "/sign-up", SignUpRoutes
+  on "/notes" do
+    same_origin_writes # refuses other sites
+    csrf_protection
+  end
+  resources :notes, except: %i[update destroy], param: "id(int)"
+  post "/notes/:id(int)", to: "notes#update" # a form sends GET or POST
+  post "/notes/:id(int)/delete", to: "notes#destroy"
+  on "/memos" do
+    same_origin_writes # refuses other sites
+  end
+  resources :memos, only: %i[index show create update destroy], param: "id(int)"
+  on "/plans" do
+    same_origin_writes # refuses other sites
+  end
+  resources :plans, only: %i[index show create update destroy], param: "id(int)"
 routes: exit 0
-  GET     /books              books#index     controllers/books_controller.rb:5
-  POST    /books              books#create    controllers/books_controller.rb:15
-  DELETE  /books/:id(int)     books#destroy   controllers/books_controller.rb:25
-  GET     /books/:id(int)     books#show      controllers/books_controller.rb:11
-  PATCH   /books/:id(int)     books#update    controllers/books_controller.rb:20
-  PUT     /books/:id(int)     books#update    controllers/books_controller.rb:20
-  POST    /items                              app.rb:57
-  GET     /items/:id(int)                     app.rb:51
-  GET     /people             people#index    controllers/people_controller.rb:5
-  POST    /people             people#create   controllers/people_controller.rb:15
-  DELETE  /people/:id(int)    people#destroy  controllers/people_controller.rb:25
-  GET     /people/:id(int)    people#show     controllers/people_controller.rb:11
-  PATCH   /people/:id(int)    people#update   controllers/people_controller.rb:20
-  PUT     /people/:id(int)    people#update   controllers/people_controller.rb:20
-  GET     /tags                               routes/tags.rb:4
-  POST    /tags                               routes/tags.rb:16
-  DELETE  /tags/:id(int)                      routes/tags.rb:48
-  GET     /tags/:id(int)                      routes/tags.rb:10
-  PATCH   /tags/:id(int)                      routes/tags.rb:26
-  PUT     /tags/:id(int)                      routes/tags.rb:37
+  GET     /account                                  routes/account.rb:12
+  GET     /account/password                         routes/account.rb:18
+  POST    /account/password                         routes/account.rb:20
+  GET     /books                    books#index     controllers/books_controller.rb:5
+  POST    /books                    books#create    controllers/books_controller.rb:15
+  DELETE  /books/:id(int)           books#destroy   controllers/books_controller.rb:25
+  GET     /books/:id(int)           books#show      controllers/books_controller.rb:11
+  PATCH   /books/:id(int)           books#update    controllers/books_controller.rb:20
+  PUT     /books/:id(int)           books#update    controllers/books_controller.rb:20
+  GET     /cities                   cities#index    controllers/cities_controller.rb:5
+  POST    /cities                   cities#create   controllers/cities_controller.rb:18
+  DELETE  /cities/:id(int)          cities#destroy  controllers/cities_controller.rb:28
+  GET     /cities/:id(int)          cities#show     controllers/cities_controller.rb:14
+  PATCH   /cities/:id(int)          cities#update   controllers/cities_controller.rb:23
+  PUT     /cities/:id(int)          cities#update   controllers/cities_controller.rb:23
+  POST    /items                                    app.rb:79
+  GET     /items/:id(int)                           app.rb:73
+  GET     /memos                    memos#index     controllers/memos_controller.rb:6
+  POST    /memos                    memos#create    controllers/memos_controller.rb:16
+  DELETE  /memos/:id(int)           memos#destroy   controllers/memos_controller.rb:27
+  GET     /memos/:id(int)           memos#show      controllers/memos_controller.rb:12
+  PATCH   /memos/:id(int)           memos#update    controllers/memos_controller.rb:22
+  PUT     /memos/:id(int)           memos#update    controllers/memos_controller.rb:22
+  GET     /notes                    notes#index     controllers/notes_controller.rb:8
+  POST    /notes                    notes#create    controllers/notes_controller.rb:25
+  GET     /notes/:id(int)           notes#show      controllers/notes_controller.rb:16
+  POST    /notes/:id(int)           notes#update    controllers/notes_controller.rb:37
+  POST    /notes/:id(int)/delete    notes#destroy   controllers/notes_controller.rb:42
+  GET     /notes/:id(int)/edit      notes#edit      controllers/notes_controller.rb:32
+  GET     /notes/new                notes#new       controllers/notes_controller.rb:20
+  GET     /people                   people#index    controllers/people_controller.rb:5
+  POST    /people                   people#create   controllers/people_controller.rb:15
+  DELETE  /people/:id(int)          people#destroy  controllers/people_controller.rb:25
+  GET     /people/:id(int)          people#show     controllers/people_controller.rb:11
+  PATCH   /people/:id(int)          people#update   controllers/people_controller.rb:20
+  PUT     /people/:id(int)          people#update   controllers/people_controller.rb:20
+  GET     /plans                    plans#index     controllers/plans_controller.rb:6
+  POST    /plans                    plans#create    controllers/plans_controller.rb:16
+  DELETE  /plans/:id(int)           plans#destroy   controllers/plans_controller.rb:26
+  GET     /plans/:id(int)           plans#show      controllers/plans_controller.rb:12
+  PATCH   /plans/:id(int)           plans#update    controllers/plans_controller.rb:21
+  PUT     /plans/:id(int)           plans#update    controllers/plans_controller.rb:21
+  POST    /session                                  routes/session.rb:17
+  POST    /session/delete                           routes/session.rb:31
+  GET     /session/new                              routes/session.rb:11
+  GET     /sign-up                                  routes/sign_up.rb:11
+  POST    /sign-up                                  routes/sign_up.rb:13
+  GET     /tags                                     routes/tags.rb:4
+  POST    /tags                                     routes/tags.rb:16
+  DELETE  /tags/:id(int)                            routes/tags.rb:48
+  GET     /tags/:id(int)                            routes/tags.rb:10
+  PATCH   /tags/:id(int)                            routes/tags.rb:26
+  PUT     /tags/:id(int)                            routes/tags.rb:37
 migrate: exit 0
-  inventory: inventory.sqlite3 at schema version 4
+  inventory: inventory.sqlite3 at schema version 9
 test: exit 0
   ruby:   app_test: all checks pass
+  ruby:   authentication_test: all checks pass
   ruby:   books_test: all checks pass
+  ruby:   cities_list_test: all checks pass
+  ruby:   cities_test: all checks pass
+  ruby:   memos_test: all checks pass
+  ruby:   notes_list_test: all checks pass
+  ruby:   notes_test: all checks pass
   ruby:   people_test: all checks pass
+  ruby:   plans_test: all checks pass
   ruby:   tags_test: all checks pass
   native: skipped (SPINEL_ROOT is not set: bundle exec road test finds or installs the compiler)

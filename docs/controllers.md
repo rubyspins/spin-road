@@ -44,7 +44,8 @@ end
 ```
 
 `ApplicationController` is yours: `class ApplicationController < Road::Controller`. To start with working code, run
-`bundle exec road generate resource book title:string --controller`.
+`bundle exec road generate resource book title:string --controller`, with `--html` for pages and forms. `--access`, `--filter` and
+`--sort` work too: [road generate resource](road-cli.md#road-generate-resource).
 
 **What is here behaves as in Rails 8.1.** What is not stops the app when it starts, with the line to write instead. So do an action or a
 hook that doesn't exist, and a misspelled `only:`.
