@@ -46,6 +46,7 @@ end
 class YearsApp < Road
   get "/years/:year(int)", to: "types#show"
   get "/same/:id", to: "types#show"
+  get "/log(/:year(int))(/by/:name)", to: "types#show"
 end
 
 class TypedApp < Road
@@ -84,7 +85,8 @@ end
 ].each { |method, target| show ControllersApp, "#{method} #{target}", method, target }
 
 # :id(int) is an Integer in params too, and nothing else answers to it.
-%w[/types/7 /types/x /types/7?id=8&page=2 /types/7/notes/a-b /archive/a /archive/a/2026 /shops/3/years/2026 /shops/3/same/x].each do |target|
+%w[/types/7 /types/x /types/7?id=8&page=2 /types/7/notes/a-b /archive/a /archive/a/2026 /shops/3/years/2026 /shops/3/same/x
+   /shops/3/log /shops/3/log/2026 /shops/3/log/by/ada?year=1 /shops/3/log/2026/by/ada].each do |target|
   show TypedApp, target, "GET", target
 end
 

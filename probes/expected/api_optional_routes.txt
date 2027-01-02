@@ -1,3 +1,7 @@
+/shops/3/north/log: 200 [3, "north", nil, nil] year=nil name=nil
+/shops/3/north/log/2026: 200 [3, "north", 2026, nil] year="2026" name=nil
+/shops/3/north/log/by/ada: 200 [3, "north", nil, "ada"] year=nil name="ada"
+/shops/3/north/log/2026/by/ada: 200 [3, "north", 2026, "ada"] year="2026" name="ada"
 /posts: 200 posts fmt=nil p=nil
 /posts.json: 200 {"posts":[1,2]}
 /posts.xml: 200 posts fmt="xml" p="xml"

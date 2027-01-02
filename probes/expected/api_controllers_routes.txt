@@ -27,6 +27,10 @@ GET /reviews: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-ty
 /archive/a/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 45] {"name":"\"a\" String","year":"2026 Integer"}
 /shops/3/years/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"id":"3 Integer","year":"2026 Integer"}
 /shops/3/same/x: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 21] {"id":"\"x\" String"}
+/shops/3/log: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 18] {"id":"3 Integer"}
+/shops/3/log/2026: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 40] {"id":"3 Integer","year":"2026 Integer"}
+/shops/3/log/by/ada?year=1: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 64] {"year":"\"1\" String","id":"3 Integer","name":"\"ada\" String"}
+/shops/3/log/2026/by/ada: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | content-type: application/json | content-length: 64] {"id":"3 Integer","year":"2026 Integer","name":"\"ada\" String"}
 book review order_item person box address category status series movie hero news staff
 no controller: cats#index needs CatsController: add require_relative "controllers/cats_controller" above the app's class
 missing actions: ReviewsController has no create, new, edit, update, destroy: add public methods, or write resources :reviews, only: %i[index show]

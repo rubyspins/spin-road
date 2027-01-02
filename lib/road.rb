@@ -3017,12 +3017,17 @@ class Road
     # error handlers are not used: the mounting app's handle every request.
     def mount(prefix, app)
       base = scoped(prefix).delete_suffix("/")
+      outer = base.split("/").select { |segment| segment.start_with?(":") }
+      outer_ints = outer.each_index.select { |i| outer[i].end_with?("(int)") }
       app.router.table.each do |route|
         src = if route.source_pattern
                 Road.join(base, route.source_pattern == "/" ? "" : route.source_pattern)
               end
+        # A route with optional parts knows its values by position: the prefix's come first.
+        slots = route.slots && (outer.each_index.to_a + route.slots.map { |i| i < 0 ? i : i + outer.size })
+        ints = route.slots && (outer_ints + route.ints.map { |i| i + outer.size })
         router.add(route.method, Road.join(base, route.pattern == "/" ? "" : route.pattern), route.action,
-          route.max_body, route.name, route.slots, route.slots ? route.ints : nil, src)
+          route.max_body, route.name, slots, ints, src)
       end
       app.router.around.each { |filter| router.around << filter.under(base) }
       app.router.before.each { |filter| router.before << filter.under(base) }

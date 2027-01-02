@@ -3,8 +3,8 @@ require_relative "../nested_params"
 
 class Road
   class Request
-    # The names of the path's values, in order.
-    def path_names = @param_names || []
+    # [name, value] for each part of the path, in order.
+    def path_pairs = @param_names ? @param_names.zip(@param_values) : []
   end
 
   # A controller's params, as in Rails: the path's, the query's, and a form's or a JSON body's,
@@ -38,8 +38,8 @@ class Road
     def self.from(req, name, path_values)
       values = body_values(req, name)
       NestedParams.parse(req.query_string).each { |key, value| values[key] = value }
-      names = req.path_names
-      path_values.compact.each_with_index { |value, i| values[names[i]] = value } # the last of two with one name wins
+      typed = path_values.compact # says which are Integers; what a name holds is always the request's own
+      req.path_pairs.each_with_index { |(key, value), i| values[key] = typed[i].is_a?(Integer) ? value.to_i : value }
       new(values, false)
     rescue NestedParams::Invalid => e
       raise Malformed, e.message
