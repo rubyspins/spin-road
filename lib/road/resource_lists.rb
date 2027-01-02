@@ -79,7 +79,7 @@ class Road
       plural = access.plural
       <<~RUBY
         # The filters and order of /#{plural}: runs on CRuby and as a native binary via bin/check.
-        #{AuthenticationTemplates.test_setup(app, "#{plural}_list")}
+        #{AuthenticationTemplates.test_setup(app, "#{plural}_list", passwords: !access.public?)}
 
         def ids(response)
           #{access.html ? %(response.body.scan(/href="\\/#{plural}\\/(\\d+)"/).map { |found| found[0].to_i }) : %(JSON.parse(response.body).map { |record| record["id"] })}

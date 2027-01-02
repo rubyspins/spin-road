@@ -75,7 +75,7 @@ class Road
       not_found = ((class_index + 1)...class_end).find { |i| @lines[i].match?(/^\s*not_found\b/) }
       anchor = not_found || class_end
       above = last_filled(anchor - 1, class_index + 1)
-      if @lines[above].match?(/^\s*(?:mount|resources)\s+/)
+      if @lines[above].match?(/^\s*(?:mount|resources|post ".*to:)\s*/)
         @lines.insert(above + 1, mount)
       else
         @lines.insert(anchor, *spaced(mount, above:, anchor:, last: not_found.nil?))

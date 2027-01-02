@@ -36,7 +36,7 @@ class Road
 
     def self.help(program = "road generate resource")
       <<~TEXT
-        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html | --controller] [--access KIND] [--filter FIELDS] [--sort FIELDS] [--dry-run]
+        #{program} NAME FIELD:TYPE... [--plural PLURAL] [--html] [--controller] [--access KIND] [--filter FIELDS] [--sort FIELDS] [--dry-run]
           In an app made by road new (run it in the app's directory): adds a numbered Spinoff
           migration, a Spinoff::Model under models/, mounted routes under routes/, and tests
           under test/ (run by road test on CRuby and natively), and mounts the routes in app.rb.
@@ -44,8 +44,8 @@ class Road
           irregular names such as person --plural people). Supported types:
           #{ResourceField::TYPES.join(", ")} (add :optional for nullable, for example summary:text:optional).
           --html generates HTML forms using Road views (views/ and views.rb) and CSRF protection
-          instead of JSON routes. --controller writes the JSON API as a controller, in the style of
-          Rails, and not with the other options yet. --access says who may use the routes: public (everyone, the
+          instead of JSON routes. --controller writes a controller, in the style of Rails, in place of
+          routes with blocks. --access says who may use the routes: public (everyone, the
           default), signed-in, or owner (people see and change their own records only). The last
           two need road generate authentication first. --filter and --sort let the list be narrowed
           and ordered by these fields, as in ?published=true&sort=-title. --dry-run lists every
@@ -110,11 +110,6 @@ class Road
         else
           positional << arg
         end
-      end
-
-      if controller && (html || access || !filters.empty? || !sorts.empty?)
-        err.puts "road: --controller writes a JSON API without --html, --access, --filter or --sort: leave those out, and add a before_action"
-        return 2
       end
 
       name = positional.shift
@@ -202,6 +197,7 @@ class Road
       needed_dirs << dir if plan.make_dir?
       needed_dirs.concat(["models", File.dirname(routes_path), "test"])
       needed_dirs.concat(["views", File.join("views", plural)]) if html
+      needed_dirs << File.join("views", "layouts") if html && controller
       needed_dirs.each do |d|
         return refuse(err, "#{d} is a file, not a directory: move it away, then run this again") if File.exist?(d) && !File.directory?(d)
       end
@@ -209,21 +205,25 @@ class Road
       creates = []
       creates << [plan.path, ResourceTemplates.render_migration(plan, plural, fields, access, lists)]
       model = ResourceTemplates.render_model(model_class, plural, app_info[:app_module], fields, html:)
-      model = ControllerTemplates.model(model) if controller
-      creates << [model_path, access.owned_model(lists.model(model))]
+      model = access.owned_model(lists.model(model))
+      creates << [model_path, controller ? ControllerTemplates.model(model) : model]
       base = File.join("controllers", "application_controller.rb")
       creates << [base, ControllerTemplates.application_controller] if controller && !File.exist?(base)
-      routes = if controller
-                 ControllerTemplates.controller(model_class, plural, fields)
-               elsif html
-                 ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields)
-               else
-                 ResourceTemplates.render_json_routes(routes_class, model_class, plural)
-               end
-      creates << [routes_path, access.routes(lists.routes(routes, model_class, html:))]
+      creates << [routes_path,
+                  if controller
+                    html ? ControllerTemplates.html_controller(access, lists) : ControllerTemplates.controller(access, fields, lists)
+                  else
+                    routes = if html
+                               ResourceTemplates.render_html_routes(routes_class, model_class, plural, fields)
+                             else
+                               ResourceTemplates.render_json_routes(routes_class, model_class, plural)
+                             end
+                    access.routes(lists.routes(routes, model_class, html:))
+                  end]
       creates << [test_path,
                   if !access.public?
-                    access.test(app, fields)
+                    access_test = access.test(app, fields)
+                    controller && !html ? ControllerTemplates.access_test(access_test, access) : access_test
                   elsif html
                     ResourceTemplates.render_html_test(model_class, plural, app_info,
                       fields)
@@ -238,12 +238,17 @@ class Road
       if html
         return refuse(err, "views.rb is a directory, not a file: move it away, then run this again") if File.directory?("views.rb")
 
-        new_views = {
-          File.join(plural, "index.erb") => lists.index_view(ResourceTemplates.render_index_erb(model_class, plural, fields), plural),
-          File.join(plural, "show.erb") => ResourceTemplates.render_show_erb(model_class, plural, fields),
-          File.join(plural, "form.erb") => ResourceTemplates.render_form_erb(plural, fields)
-        }
-        new_views["layout.erb"] = ResourceTemplates.render_layout_erb(app_info[:app_module]) unless Template.exist?("views/layout")
+        index_view = lists.index_view(ResourceTemplates.render_index_erb(model_class, plural, fields), plural)
+        show_view = ResourceTemplates.render_show_erb(model_class, plural, fields)
+        form_view = ResourceTemplates.render_form_erb(plural, fields)
+        if controller
+          new_views = ControllerTemplates.views(access, app_info[:app_module], index: index_view, show: show_view, form: form_view)
+          new_views.delete("layouts/application.erb") if Template.exist?("views/layouts/application")
+        else
+          new_views = { File.join(plural, "index.erb") => index_view, File.join(plural, "show.erb") => show_view,
+                        File.join(plural, "form.erb") => form_view }
+          new_views["layout.erb"] = ResourceTemplates.render_layout_erb(app_info[:app_module]) unless Template.exist?("views/layout")
+        end
         new_views.keys.sort.each do |rel|
           creates << [File.join("views", rel), new_views[rel]]
         end
@@ -260,7 +265,7 @@ class Road
       existing = creates.map(&:first).select { |path| File.exist?(path) }
       return refuse(err, "destination already exists: #{existing.join(", ")}. Remove or rename it before running again") unless existing.empty?
 
-      new_app_text = controller ? add_controller(app, name, plural) : edit_app(app, name:, plural:, routes_class:, html:)
+      new_app_text = controller ? add_controller(app, name, access) : edit_app(app, name:, plural:, routes_class:, html:)
       route = controller ? "resources :#{plural}" : "mount \"/#{plural}\", #{routes_class}"
 
       dirs_to_create = needed_dirs.reject { |d| File.directory?(d) }
@@ -322,13 +327,16 @@ class Road
       app.text
     end
 
-    # Adds a resource with a controller to app.rb: requires and the resources line.
-    def self.add_controller(app, name, plural)
-      app.add_top_requires(['require "spinoff/model"', 'require "road/pagination"', 'require "road/controllers"'])
-      requires = ["models/#{name}", "controllers/#{plural}_controller"]
-      requires.unshift("controllers/application_controller") unless app.requires?("controllers/application_controller")
-      app.add_class_requires(requires)
-      app.add_route("  resources :#{plural}, only: %i[#{ControllerTemplates::ACTIONS.join(" ")}], param: \"id(int)\"\n")
+    # Adds a resource with a controller to app.rb: requires, sessions for the forms, and its routes.
+    def self.add_controller(app, name, access)
+      requires = ['require "spinoff/model"', 'require "road/pagination"', 'require "road/controllers"']
+      requires.push('require "road/session"', 'require "road/forms"', 'require_relative "views"') if access.html
+      app.add_top_requires(requires)
+      files = ["models/#{name}", "controllers/#{access.plural}_controller"]
+      files.unshift("controllers/application_controller") unless app.requires?("controllers/application_controller")
+      app.add_class_requires(files)
+      app.add_class_lines(SESSION_LINES) if access.html && !app.sessions?
+      app.add_route(ControllerTemplates.app_lines(access.plural, access).join)
       app.text
     end
 
