@@ -110,11 +110,13 @@ class Road
     def redirect_to(target, status: 302, allow_other_host: nil)
       raise DoubleRenderError if performed?
       raise ArgumentError, "redirect_to takes a path such as \"/books/1\", not #{target.class}" unless target.is_a?(String)
-      unless allow_other_host || Road.local_path?(target, max_bytes: 8000) || target.start_with?("#{Road.base_url}/")
-        raise UnsafeRedirectError, "redirect_to #{target.inspect} leaves this site: pass allow_other_host: true if it should"
+
+      location = target.to_s # the signatures promise a String, which the native build relies on
+      unless allow_other_host || Road.local_path?(location, max_bytes: 8000) || location.start_with?("#{Road.base_url}/")
+        raise UnsafeRedirectError, "redirect_to #{location.inspect} leaves this site: pass allow_other_host: true if it should"
       end
 
-      response.redirect(target, status_code(status))
+      response.redirect(location, status_code(status))
       @performed = true
       nil
     end
@@ -126,9 +128,10 @@ class Road
     end
 
     def status_code(status)
-      return status if status.is_a?(Integer)
+      code = status.is_a?(Integer) ? status : STATUS_CODES[status.to_sym]
+      raise ArgumentError, "no status is called #{status.inspect}: use its number" if code.nil?
 
-      STATUS_CODES[status.to_sym] || raise(ArgumentError, "no status is called #{status.inspect}: use its number")
+      code.to_i
     end
   end
 end

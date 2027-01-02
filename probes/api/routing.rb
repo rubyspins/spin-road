@@ -101,3 +101,11 @@ show NestApp, "HEAD of 404", "HEAD", "/nope"
 show NestApp, "HEAD explicit route", "HEAD", "/explicit-head"
 show NestApp, "HEAD where only POST", "HEAD", "/posts/7/comments/3/x"
 puts "join: #{Road.join("", "")} #{Road.join("", "x")} #{Road.join("/a", "")} #{Road.join("/a", ":id")} #{Road.join("/a", "/b")}"
+
+class NoControllersApp < Road; end
+
+begin
+  NoControllersApp.get "/books", to: "books#index"
+rescue ArgumentError => e
+  puts "to: without road/controllers: #{e.message}"
+end

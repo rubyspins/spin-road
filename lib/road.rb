@@ -2965,38 +2965,39 @@ class Road
     # accepts in a request body, instead of the server's default (MAX_BODY natively,
     # none under Rack): post "/upload", max_body: 3 * 1024 * 1024 do ... end. A larger
     # body is answered 413 before any filter or the route runs, on both runtimes.
-    def get(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("GET", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    # With road/controllers, to: "books#index" takes the place of the block.
+    def get(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("GET", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def post(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("POST", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def post(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("POST", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def put(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("PUT", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def put(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("PUT", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def patch(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("PATCH", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def patch(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("PATCH", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
     # Registers both PATCH and PUT for the same handler.
-    def update(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      patch(pattern, max_body:, as:, on:, &action)
-      put(pattern, max_body:, on:, &action)
+    def update(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      patch(pattern, to:, max_body:, as:, on:, &action)
+      put(pattern, to:, max_body:, on:, &action)
     end
 
-    def delete(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("DELETE", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def delete(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("DELETE", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def head(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("HEAD", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def head(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("HEAD", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
-    def options(pattern = "", max_body: nil, as: nil, on: nil, &action)
-      router.add("OPTIONS", scoped(pattern), action, Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
+    def options(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
+      router.add("OPTIONS", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
     end
 
     # Nesting, resolved at boot into plain patterns:
@@ -3316,5 +3317,12 @@ class Road
     private
 
     def scoped(pattern) = Road.join(@prefix || "", pattern)
+
+    # What a route runs. road/controllers has one that finds the action of to:.
+    def routed(_pattern, target, block)
+      raise ArgumentError, "to: #{target.inspect} needs require \"road/controllers\" at the top of app.rb" unless target.nil?
+
+      block
+    end
   end
 end

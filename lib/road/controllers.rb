@@ -126,42 +126,6 @@ class Road
   end
 
   class << self
-    # The verbs of road.rb, which also take to: "books#index" in place of a block.
-    # rubocop:disable Naming/MethodParameterName -- as: and on: are the names in road.rb
-    def get(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("GET", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def post(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("POST", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def put(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("PUT", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def patch(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("PATCH", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def delete(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("DELETE", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def head(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("HEAD", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def options(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      router.add("OPTIONS", scoped(pattern), routed(pattern, to, action), Road.body_limit(max_body), as, nil, nil, nil, Road.on_loop(on))
-    end
-
-    def update(pattern = "", to: nil, max_body: nil, as: nil, on: nil, &action)
-      patch(pattern, to:, max_body:, as:, on:, &action)
-      put(pattern, to:, max_body:, on:, &action)
-    end
-    # rubocop:enable Naming/MethodParameterName
-
     # The seven routes of Rails, or those that only: and except: leave. In the block, resources
     # are nested: their paths start with /books/:book_id.
     def resources(name, only: nil, except: nil, path: nil, controller: nil, &nested)
@@ -184,7 +148,7 @@ class Road
 
     private
 
-    # What the route runs: its block, or the action that to: names.
+    # In place of road.rb's: the route's block, or the action that to: names.
     def routed(pattern, target, block)
       return block if target.nil?
       raise Controllers::RouteError, "#{pattern.inspect} has both to: and a block: keep one" if block

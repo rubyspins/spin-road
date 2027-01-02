@@ -131,14 +131,14 @@ class Road
   # Routes. pattern segments: ":name", ":name(int)", "*splat". max_body (bytes), as: (a
   # route name) and on: (:loop or :pool) are optional. The block is the handler; its
   # value becomes the body.
-  def self.get: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.post: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.put: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.patch: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.update: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.delete: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.head: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
-  def self.options: (?String pattern, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) { (*untyped) -> untyped } -> void
+  def self.get: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.post: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.put: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.patch: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.update: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.delete: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.head: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
+  def self.options: (?String pattern, ?to: untyped, ?max_body: Integer?, ?as: untyped, ?on: Symbol?) ?{ (*untyped) -> untyped } -> void
 
   # Routes and filters declared in the block are under prefix.
   def self.on: (String prefix) { () -> untyped } -> void

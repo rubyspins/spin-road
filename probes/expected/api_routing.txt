@@ -21,3 +21,4 @@ HEAD of 404: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-typ
 HEAD explicit route: HTTP/1.1 200 OK [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: explicit | content-length: 0] 
 HEAD where only POST: HTTP/1.1 404 Not Found [x-frame-options: SAMEORIGIN | x-content-type-options: nosniff | x-trace: comments | content-length: 0] 
 join: / /x /a /a/:id /a/b
+to: without road/controllers: to: "books#index" needs require "road/controllers" at the top of app.rb
