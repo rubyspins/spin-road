@@ -1,18 +1,7 @@
 # App API
 
-Quick lookup for everything you can write in a Road app. If you are new, start with
-[Getting Started](getting-started.md). Each topic has its own guide with examples, defaults, and limits:
-
-| Topic | What it covers |
-| --- | --- |
-| [Routing](routing.md) | Verbs, `:id(int)`, `on`, `mount`, filters, errors, CORS, logging, request IDs, rate limits, `on: :loop`, body limits |
-| [Requests and responses](requests-and-responses.md) | `params`, JSON, typed/nested params, uploads, cookies, files and byte ranges, `halt`, `stream`, escaping, forms, flash, i18n |
-| [Caching](caching.md) | Conditional `304` (`etag`), `cached_static`, `page_cache`, `Road.page_part`, `road/gzip`, event-loop `cached_get` |
-| [Live pages](live-pages.md) | Server-Sent Events (`events`), WebSockets (`websocket`), `Road.broadcast`, Action Cable (`cable`) |
-| [Workers and commands](workers-and-commands.md) | `Server#every`, `Road::Worker`, and `Road::CLI` for compiled binaries |
-| [Testing](testing.md) | In-process testing on CRuby and Spinel with `Road::Testing::Client` |
-| [Coming from Sinatra or Roda](coming-from-sinatra-or-roda.md) | What is the same, what differs by design, and replacing Rack middleware |
-| [Sessions](sessions.md) | Signed cookies, SQLite server-side sessions, CSRF, `same_origin_writes`, and passwords |
+Quick lookup for everything you can write in a Road app. New here? Start with [Getting Started](getting-started.md).
+The [guides](README.md) have examples, defaults and limits.
 
 Every helper in a route or filter is a class method on `Road` reading the active request through
 `Road::CURRENT`. Write app helpers as plain `def`s in a module and `extend` your app class with it

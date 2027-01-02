@@ -147,8 +147,3 @@ class App < Road
   end
 end
 ```
-
-## Probes
-
-`probes/rack/middleware_warning.rb`, `probes/api/around.rb`, `probes/around_http.rb`,
-`probes/rack/around_threads.rb`.

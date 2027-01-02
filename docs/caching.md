@@ -202,8 +202,3 @@ cookie or touch the session (such as a flash) are never kept and therefore never
   range, and `TypeError` if the version block returns a non-Integer.
 - `cached_static` defaults to `megabytes: 32`, `entries: 1024`, max file size 1 MiB. Invalid
   `megabytes:`/`entries:` raise `ArgumentError`.
-
-## Probes
-
-`probes/api/conditional_get.rb`, `probes/api/static_cache.rb`, `probes/api/page_cache.rb`,
-`probes/api/page_parts.rb`, `probes/road_sqlite.rb`, `probes/loop_cache.rb`, `probes/concurrency.rb`.
