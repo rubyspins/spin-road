@@ -12,7 +12,8 @@ GEM_PATHS = (Gem.path + [Gem.default_dir]).uniq.join(File::PATH_SEPARATOR)
 def run_road(app, label, *args)
   tmp = File.dirname(app)
   env = (defined?(Bundler) ? Bundler.unbundled_env : ENV.to_h).merge("BUNDLE_GEMFILE" => "#{app}/Gemfile", "GEM_PATH" => GEM_PATHS,
-    "RUBYLIB" => "#{ROOT}/lib", "SPINEL_ROOT" => nil, "ROAD_OFFLINE" => "1", "INVENTORY_DB" => nil, "XDG_CACHE_HOME" => "#{tmp}/no cache")
+    "RUBYLIB" => "#{ROOT}/lib:#{SPINOFF}/lib", "SPINEL_ROOT" => nil, "ROAD_OFFLINE" => "1", "INVENTORY_DB" => nil,
+    "XDG_CACHE_HOME" => "#{tmp}/no cache")
   out, status = Open3.capture2e(env, RbConfig.ruby, "#{ROOT}/bin/road", *args, chdir: app, unsetenv_others: true)
   puts "#{label}: exit #{status.exitstatus}"
   out.gsub(tmp, "<tmp>").each_line { |line| puts "  #{line.rstrip}" }
