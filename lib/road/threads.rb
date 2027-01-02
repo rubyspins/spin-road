@@ -326,7 +326,7 @@ class Road
           if fd == listener
             accepted = 0
             quota = accept_quota(bufs.length, now)
-            sleep ACCEPT_PAUSE if quota == 0 && ready.length == 1
+            accept_pause(now) if quota == 0 && ready.length == 1
             while accepted < quota
               client = net.accept
               out_of_files(ready.length == 1) if client == -2
